@@ -6,6 +6,62 @@ love interest is a new **Sunbreaker corsair captain, Jax Strand** (a man; Mara J
 build is the **middle way** (below), the original Unity notes need not be followed, and **Astra** writes the dialogue.
 Everything marked *(proposal)* is my call and can be changed.
 
+## The story, in plain words (spoilers!)
+
+*Razzmatazz: The Inheritance* is a space adventure about a courier, a dead uncle who isn't, and a secret the whole
+galaxy runs on.
+
+**The hero.** Razz is a small-time space courier who carries other people's packages and never, ever opens them.
+Razz's real name is Rasputin (or Rasputina, if you play as a woman), and Razz hates it. One morning at six a.m. a
+nervous lawyer calls: Razz's Uncle Corwin, who Razz barely knew, has died in a "docking accident". Corwin left Razz a
+sealed case. Inside: a locked data shard, a short recorded message, and an old birthday card, the only one Corwin
+ever sent, signed with his doodle of a little ship with one crooked fin.
+
+**Chapter 1: The Inheritance.** Mara Jane, Corwin's co-pilot for six years, calls. She doesn't like Razz much: she
+flew with Corwin every day, and a near-stranger got his case. But she's sure the accident was murder, and that people
+are already hunting the shard. She points Razz to Deacon, Corwin's old smuggling partner.
+
+**Chapter 2: Old Debts.** Deacon is slippery and clearly hiding something; once he talks about Corwin as if he were
+still alive, then quickly corrects himself. A mystery ship is tailing Razz. While shaking it off, Razz meets Captain
+Jax Strand, a charming pirate who used to be an officer in the Helios Guard and now hunts the Brightline Combine, a
+giant greedy company, for money and spite.
+
+**Chapter 3: The Officer.** An honest Navy commander (or a shady broker, Mother Tallow, if things went badly) gets
+Razz Corwin's buried files. At a crystal archive, Razz finds Corwin's notes, and something chilling: the Helios sun,
+home star of a whole empire, is dimming. And it dims faster whenever more ships use the jump gates.
+
+**Chapter 4: The Discovery.** A scientist, Dr Locke, puts it together. Nobody alive built the jump gates. They were
+left by an ancient vanished people, and they run by slowly draining the stars. Corwin found a hidden cache in the
+clouds of the planet Graxis. Razz visits a giant wreck where loud, funny Morvak scavengers explain it was an
+attempt to build a ship that could travel without gates, and it failed. Deep in an alien hive, Razz finds Corwin's
+flight recorder, and proof that Brightline ordered his death, signed by their fixer, Halvarn.
+
+**Chapter 5: The Reckoning.** Halvarn offers Razz a fortune for the shard. He isn't a cartoon villain: he grew up on
+one of the outer worlds the Helios government plans to quietly abandon when the sun fails, and he thinks only
+Brightline can run an orderly escape. The cache holds the plans for the one ship that ever crossed space without
+gates, and Brightline wants to bury them and sell seats on the way out. Razz can sell out, or fight. There's a
+high-speed run down a trench on an ancient alien ship, and a battle with Halvarn's huge flagship, the Ashgrave, which
+Razz can destroy, board and capture, or let go.
+
+**Chapter 6: The Living.** Back home, a parcel is waiting for "Courier 449", posted weeks after Corwin "died". Inside
+is a star chart, signed with the little crooked-fin ship. Only Razz could know what that means: Corwin is alive. He
+faked his death with Deacon's help and sent the shard to the one person he knew would never open a sealed package.
+Razz finds him hiding with a strange silent hive-mind near a black hole. Brightline comes for him one last time. Then
+comes the real ending, a choice:
+- **Release the plans** to everyone, so anyone can escape the dying stars.
+- **Shut the gates down**: save the sun, but cut every world off from the others for a generation.
+- **Sell the plans** and let the powerful decide who gets saved.
+
+**Love, sort of.** Mara Jane and Jax both flirt with Razz along the way, and the player's replies decide who Razz
+leans toward. It never actually goes anywhere: lots of almost-moments, always interrupted. The very last scene gives
+a little nod to whoever Razz liked best.
+
+**Playing with friends.** In co-op, the other players are Razz's crew. Characters talk to them by name, tease them,
+and the crew votes on every choice, including the last one.
+
+*Questions worth asking a reader:* Which character would you want more of? Is Corwin being alive a good surprise or
+too easy? Which ending would you pick, and why? Who should Razz end up liking, Mara Jane or Jax?
+
 ## 1. Intent
 
 The campaign works mechanically (five chapters, a post-game chapter, seven endings, choices echoed at the end, a
