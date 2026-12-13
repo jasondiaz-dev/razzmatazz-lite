@@ -68,6 +68,8 @@ export interface Choice {
   credits?: number;
   /** [race id, standing change]. */
   standing?: [number, number];
+  /** Romance lean counted once when this answer is said. */
+  lean?: 'mara' | 'jax';
   /** Flags this answer sets. */
   set?: string[];
   /** On a 'talk' beat: where the story goes after this answer, instead of the beat's own `next`. */
@@ -1353,8 +1355,10 @@ export interface StorySave {
   complete: boolean;
   /** The ending reached (its beat id), or ''. */
   ending: string;
-  /** Replies whose credits and standing have been paid out ('beat:reply'), so a replayed beat never pays twice. */
+  /** Once-per-campaign reply keys for payments ('beat:reply') and lean ('lean:beat:reply'). */
   paid?: string[];
+  /** Romance counts in Mara, Jax order. */
+  lean?: [number, number];
   /** An interlude before beat `id` (its flags and record are as they stand, not as a beat began). */
   interlude?: InterludeSave;
   /** A session's campaign: its id, under which a guest's record of story payouts is kept (World.storyPayees). */
@@ -1385,6 +1389,7 @@ export class Story {
   flashOk = true;
   flashText = '';
   readonly flags = new Set<string>();
+  lean = { mara: 0, jax: 0 };
   /** The journal's record of key decisions and outcomes, oldest first. */
   readonly log: string[] = [];
   /** Seconds left on the beat's clock (-1: none). */
@@ -1398,7 +1403,7 @@ export class Story {
   /** The flags and the length of the record as the beat began: a save replays the beat from there. */
   private entryFlags: string[] = [];
   private entryLog = 0;
-  /** Replies already paid out ('beat:reply'). */
+  /** Once-per-campaign reply keys for payments and lean. */
   private readonly paid = new Set<string>();
   /** A decisive beat: Razz has answered READY (always true on any other beat). */
   ready = true;
@@ -1606,7 +1611,7 @@ export class Story {
     return b ? `CH ${b.chapter} ${b.chapterTitle}` : `THE INHERITANCE - ${this.endingTitle || 'COMPLETE'}`;
   }
 
-  /** Whether a condition holds on the story's flags or the host's pilot and crew. */
+  /** Whether a condition holds on the story's flags, romance lean, or the host's pilot and crew. */
   test(cond?: Cond): boolean {
     if (!cond) return true;
     return cond.split('|').some((alt) => alt.split('&').every((t) => {
@@ -1622,6 +1627,9 @@ export class Story {
       const race = this.host.storyRace?.();
       return race !== undefined && RACES[race]?.key === k.slice(5);
     }
+    if (k === 'lean:mara') return this.lean.mara > this.lean.jax;
+    if (k === 'lean:jax') return this.lean.jax > this.lean.mara;
+    if (k === 'lean:none') return this.lean.mara === this.lean.jax;
     return this.flags.has(k);
   }
 
@@ -1631,6 +1639,7 @@ export class Story {
     this.flags.clear();
     this.log.length = 0;
     this.paid.clear();
+    this.lean = { mara: 0, jax: 0 };
     this.complete = false;
     this.ending = '';
     this.flash = 0;
@@ -1672,7 +1681,7 @@ export class Story {
   private offer(choices: Choice[]): void {
     this.offered = choices.map((c) => {
       const text = this.substitute(c.text, true);
-      // Keep the authored reply for the once-per-campaign payment key.
+      // Keep the authored reply for once-per-campaign payment and lean keys.
       return text === c.text ? c : { ...c, text, source: c };
     });
   }
@@ -1828,6 +1837,11 @@ export class Story {
     // A beat replayed from a save never pays the same reply twice.
     const key = `${b.id}:${c.text}`, again = this.paid.has(key);
     if (c.credits || c.standing) this.paid.add(key);
+    const leanKey = `lean:${key}`;
+    if (c.lean && !this.paid.has(leanKey)) {
+      this.paid.add(leanKey);
+      this.lean[c.lean]++;
+    }
     for (const f of c.set ?? []) this.flags.add(f);
     if (c.log) this.log.push(c.log);
     if (c.go) this.go = c.go;
@@ -2251,18 +2265,19 @@ export class Story {
 
   /** The story for a saved game: as the current beat began (loading replays it), with its clock as it is now. */
   snapshot(): StorySave {
+    const lean: StorySave['lean'] = this.lean.mara || this.lean.jax ? [this.lean.mara, this.lean.jax] : undefined;
     // An interlude keeps the flags and record as they stand (no beat to replay), and what was done meanwhile.
     if (this.il) {
       return {
         id: this.id, flags: [...this.flags].filter((f) => !f.startsWith('hull:')), timer: -1, log: [...this.log],
-        complete: this.complete, ending: this.ending, paid: [...this.paid], interlude: { ...this.il },
+        complete: this.complete, ending: this.ending, paid: [...this.paid], lean, interlude: { ...this.il },
         ...(this.campaign ? { campaign: this.campaign } : {}),
       };
     }
     const done = this.complete;
     return {
       id: this.id, flags: done ? [...this.flags].filter((f) => !f.startsWith('hull:')) : this.entryFlags.slice(), timer: this.timer,
-      log: done ? [...this.log] : this.log.slice(0, this.entryLog), complete: done, ending: this.ending, paid: [...this.paid],
+      log: done ? [...this.log] : this.log.slice(0, this.entryLog), complete: done, ending: this.ending, paid: [...this.paid], lean,
       ...(this.campaign ? { campaign: this.campaign } : {}),
     };
   }
@@ -2279,12 +2294,15 @@ export class Story {
     this.flags.clear();
     this.log.length = 0;
     this.paid.clear();
+    this.lean = { mara: 0, jax: 0 };
     this.flash = 0;
     // (A session's campaign goes on under its id; a save without one leaves the id this story has.)
     if (typeof save?.campaign === 'string' && CAMPAIGN_ID.test(save.campaign)) this.campaign = save.campaign;
     if (save && BEAT[save.id]) {
       for (const f of save.flags ?? []) this.flags.add(f);
       for (const k of save.paid ?? []) this.paid.add(k);
+      const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(99, Math.floor(v))) : 0;
+      this.lean = { mara: count(save.lean?.[0]), jax: count(save.lean?.[1]) };
       this.log.push(...(save.log ?? []));
       // In an interlude: it goes on where it was (its goals and progress), the channel quiet.
       const il = save.interlude;

@@ -39,6 +39,111 @@ function check(name: string, test: () => void): void {
   catch (error) { failures++; console.error(`FAIL: ${name}`, error); }
 }
 
+function withLeanCall(run: () => void): void {
+  const beat = BEAT.call, originalLines = beat.lines, originalChoices = beat.choices;
+  beat.lines = ['Which reply?'];
+  beat.choices = [
+    { text: 'FIRST {FULLNAME}', reply: [{ if: 'lean:mara', say: 'Mara leads.' }], lean: 'mara', go: 'call' },
+    { text: 'SECOND MARA', reply: ['Second.'], lean: 'mara', go: 'call' },
+    { text: 'JAX', reply: ['Third.'], lean: 'jax', go: 'call' },
+  ];
+  try { run(); }
+  finally { beat.lines = originalLines; beat.choices = originalChoices; }
+}
+
+function advanceLine(w: World): void {
+  w.story.chars = 999;
+  w.story.advance();
+}
+
+function sayLeanReply(w: World, i: number): void {
+  advanceLine(w);
+  equal(w.story.choosing, true);
+  w.storyPick(w.host, i);
+}
+
+check('lean_counts', () => withLeanCall(() => {
+  const w = new World(models, stacks);
+  w.story.start();
+  sayLeanReply(w, 0);
+  deepEqual(w.story.channel([]).script, ['Mara leads.']);
+  advanceLine(w);
+  sayLeanReply(w, 1);
+  advanceLine(w);
+  sayLeanReply(w, 2);
+  deepEqual(w.story.lean, { mara: 2, jax: 1 });
+  equal(w.story.test('lean:mara & !lean:jax & !lean:none'), true);
+}));
+
+check('lean_tie', () => withLeanCall(() => {
+  const w = new World(models, stacks);
+  w.story.start();
+  equal(w.story.test('lean:none & !lean:mara & !lean:jax'), true);
+  sayLeanReply(w, 2);
+  equal(w.story.test('lean:jax & !lean:mara & !lean:none'), true);
+  advanceLine(w);
+  sayLeanReply(w, 0);
+  deepEqual(w.story.lean, { mara: 1, jax: 1 });
+  equal(w.story.test('lean:none & !lean:mara & !lean:jax'), true);
+}));
+
+check('lean_save', () => withLeanCall(() => {
+  const w = new World(models, stacks);
+  w.story.start();
+  sayLeanReply(w, 2);
+  const saved = w.saveState().story!;
+  deepEqual(saved.lean, [0, 1]);
+  const restored = new World(models, stacks);
+  restored.story.resume(saved);
+  deepEqual(restored.story.lean, { mara: 0, jax: 1 });
+  equal(restored.story.test('lean:jax & !lean:mara & !lean:none'), true);
+
+  restored.story.resume({ ...saved, lean: [100.9, 2.8] });
+  deepEqual(restored.story.lean, { mara: 99, jax: 2 });
+  restored.story.resume({ ...saved, lean: [-3, NaN] });
+  deepEqual(restored.story.lean, { mara: 0, jax: 0 });
+  restored.story.resume({ ...saved, lean: undefined });
+  equal(restored.story.snapshot().lean, undefined);
+  equal(restored.story.test('lean:none & !lean:mara & !lean:jax'), true);
+}));
+
+check('lean_replay', () => withLeanCall(() => {
+  const w = new World(models, stacks);
+  w.story.start();
+  sayLeanReply(w, 0);
+  equal(w.story.said, 'FIRST RASPUTIN');
+  advanceLine(w);
+  sayLeanReply(w, 0);
+  deepEqual(w.story.lean, { mara: 1, jax: 0 });
+
+  w.host.razzLook = 'f';
+  w.story.resume(w.story.snapshot());
+  sayLeanReply(w, 0);
+  equal(w.story.said, 'FIRST RASPUTINA');
+  deepEqual(w.story.lean, { mara: 1, jax: 0 });
+  w.story.start();
+  sayLeanReply(w, 0);
+  deepEqual(w.story.lean, { mara: 1, jax: 0 });
+
+  w.story.resume({ ...w.story.snapshot(), id: 'trench_run' });
+  while (w.story.line >= 0 && !w.story.choosing) advanceLine(w);
+  w.storyPick(w.host, 0);
+  const sayReady = () => {
+    while (w.story.line >= 0 && !w.story.choosing) advanceLine(w);
+    equal(w.story.readyCheck, true);
+    w.story.choices[0].lean = 'jax';
+    w.storyPick(w.host, 0);
+    while (w.story.line >= 0) advanceLine(w);
+  };
+  sayReady();
+  deepEqual(w.story.lean, { mara: 1, jax: 1 });
+  w.story.onEvent('woke');
+  equal(w.story.retries, 1);
+  equal(w.story.hail(), true);
+  sayReady();
+  deepEqual(w.story.lean, { mara: 1, jax: 1 });
+}));
+
 const solo = new World(models, stacks);
 check('race_flag', () => {
   solo.chooseStarter(solo.host, R_KAELOS, C_FIGHTER);
@@ -97,6 +202,28 @@ check('crew_condition', () => {
   equal(hw.story.test('crew'), true);
   deepEqual(openCall(hw, crewLines), ['You and Ana and Bo.']);
 });
+check('lean_vote', () => withLeanCall(() => {
+  hw.story.start();
+  advanceLine(hw);
+  pump();
+  equal(hw.storyParty().length, 3);
+  equal(guests.every((g) => g.world.story.choosing), true);
+
+  hw.storyPick(hw.host, 2);
+  const first = guests[0].world;
+  first.storyPick(first.host, 0);
+  pump();
+  equal(hw.story.choosing, true);
+  deepEqual(hw.story.lean, { mara: 0, jax: 0 });
+
+  const second = guests[1].world;
+  second.storyPick(second.host, 0);
+  pump();
+  equal(hw.story.said, 'FIRST RASPUTIN');
+  deepEqual(hw.story.lean, { mara: 1, jax: 0 });
+  deepEqual(hw.sessionState().story?.lean, [1, 0]);
+}));
+
 check('mirror_text', () => {
   const expected = openCall(hw, ['{razz}.', ...crewLines]);
   hw.story.chars = 999;
