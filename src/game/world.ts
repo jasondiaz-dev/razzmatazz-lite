@@ -6224,6 +6224,18 @@ export class World implements StoryHost {
     return this.coopStory ? this.pilots.filter((q) => !q.auto) : [this.host];
   }
 
+  storyCrew(): string[] {
+    return this.storyParty().filter((q) => q !== this.host).map((q) => q.name);
+  }
+
+  storyLook(): 'm' | 'f' {
+    return this.host.razzLook ?? 'm';
+  }
+
+  storyRace(): number {
+    return this.host.ship.race;
+  }
+
   /** A pilot picks a reply on the channel: in a session a vote (a guest's goes to the host), else Razz's answer. */
   storyPick(pilot: Pilot, i: number): void {
     if (this.mirror) this.story.choose(i);

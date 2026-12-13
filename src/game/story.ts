@@ -25,6 +25,7 @@
  * next contact calls when Razz chooses, when the goals are met, or (asking) after a long while.
  */
 import { SPREAD } from '../world/sector';
+import { RACES } from './races';
 
 /** ('hive': go down into a planet's hive on foot and carry out what is sealed in its heart; the world reports 'uncovered'.) */
 /** ('trench': fly the Seam on the Spindle and hit the Bellows while it is open (game/trench.ts); the world reports 'vent' or 'woke'.) */
@@ -1278,6 +1279,10 @@ export interface StoryHost {
   storyFlying?(): boolean;
   /** The class of hull Razz flies now (lines that mention the ship read it as the beat begins). */
   storyHull?(): 'shuttle' | 'fighter' | 'transport' | 'warship';
+  /** Guests' pilot names in join order. */
+  storyCrew?(): string[];
+  storyLook?(): 'm' | 'f';
+  storyRace?(): number;
   /** Whether story clocks run now (in flight; not in port or aboard a boarded ship). */
   storyClock?(): boolean;
   /** Credits on hand: a reply that costs money is offered only when Razz can pay. */
@@ -1367,7 +1372,7 @@ export class Story {
   /** Highlighted reply while choosing, and the reply Razz gave (shown above the answer). */
   choiceSel = 0;
   said = '';
-  private offered: Choice[] = [];
+  private offered: (Choice & { source?: Choice })[] = [];
   private pendingSpawn: Spawn | null = null;
   /** Typewriter progress (characters shown). */
   chars = 0;
@@ -1601,13 +1606,23 @@ export class Story {
     return b ? `CH ${b.chapter} ${b.chapterTitle}` : `THE INHERITANCE - ${this.endingTitle || 'COMPLETE'}`;
   }
 
-  /** Whether a condition holds on the story's flags. */
+  /** Whether a condition holds on the story's flags or the host's pilot and crew. */
   test(cond?: Cond): boolean {
     if (!cond) return true;
     return cond.split('|').some((alt) => alt.split('&').every((t) => {
       const k = t.trim();
-      return k.startsWith('!') ? !this.flags.has(k.slice(1)) : this.flags.has(k);
+      return k.startsWith('!') ? !this.hasFlag(k.slice(1)) : this.hasFlag(k);
     }));
+  }
+
+  private hasFlag(k: string): boolean {
+    if (k === 'crew') return (this.host.storyCrew?.().length ?? 0) > 0;
+    if (k === 'look:f') return this.host.storyLook?.() === 'f';
+    if (k.startsWith('race:')) {
+      const race = this.host.storyRace?.();
+      return race !== undefined && RACES[race]?.key === k.slice(5);
+    }
+    return this.flags.has(k);
   }
 
   /** A fresh story from its first beat. */
@@ -1633,10 +1648,33 @@ export class Story {
   private resolveLines(ls: Line[]): string[] {
     const out: string[] = [];
     for (const l of ls) {
-      if (typeof l === 'string') out.push(l);
-      else if (this.test(l.if)) out.push(l.say);
+      if (typeof l === 'string') out.push(this.substitute(l));
+      else if (this.test(l.if)) out.push(this.substitute(l.say));
     }
     return out;
+  }
+
+  private substitute(text: string, reply = false): string {
+    return text.replace(/\{(razz|fullname|FULLNAME|crew)\}/g, (_, token: string) => {
+      if (token === 'razz') return 'Razz';
+      if (token === 'crew') {
+        const names = (this.host.storyCrew?.() ?? []).map((name) =>
+          Array.from(name.replace(/[{}\u0000-\u001f\u007f]/g, '').trim()).slice(0, 16).join('')).filter(Boolean);
+        const last = names.pop() ?? '';
+        const crew = names.length ? `${names.join(', ')} and ${last}` : last;
+        return reply ? crew.toUpperCase() : crew;
+      }
+      const name = this.host.storyLook?.() === 'f' ? 'Rasputina' : 'Rasputin';
+      return token === 'FULLNAME' ? name.toUpperCase() : name;
+    });
+  }
+
+  private offer(choices: Choice[]): void {
+    this.offered = choices.map((c) => {
+      const text = this.substitute(c.text, true);
+      // Keep the authored reply for the once-per-campaign payment key.
+      return text === c.text ? c : { ...c, text, source: c };
+    });
   }
 
   private pick(r: Route | undefined): string | undefined {
@@ -1737,7 +1775,7 @@ export class Story {
     }
     // The READY question has been asked: its three answers.
     if (this.mode === 'lines' && this.asking && b.decisive) {
-      this.offered = this.readyChoices(b.decisive);
+      this.offer(this.readyChoices(b.decisive));
       this.mode = 'choice';
       this.choiceSel = 0;
       return;
@@ -1754,7 +1792,7 @@ export class Story {
     // The contact has finished: offer replies once, then close the channel.
     if (this.mode === 'lines' && b.choices?.length) {
       const funds = this.host.funds?.() ?? Infinity;
-      this.offered = b.choices.filter((c) => this.test(c.if) && !(c.credits && c.credits < 0 && funds < -c.credits));
+      this.offer(b.choices.filter((c) => this.test(c.if) && !(c.credits && c.credits < 0 && funds < -c.credits)));
       if (this.offered.length) {
         this.mode = 'choice';
         this.choiceSel = 0;
@@ -1784,8 +1822,9 @@ export class Story {
     }
     if (this.il) return this.chooseInterlude(i);
     const b = this.current;
-    const c = this.offered[i];
-    if (!b || this.mode !== 'choice' || !c) return null;
+    const offered = this.offered[i];
+    if (!b || this.mode !== 'choice' || !offered) return null;
+    const c = offered.source ?? offered;
     // A beat replayed from a save never pays the same reply twice.
     const key = `${b.id}:${c.text}`, again = this.paid.has(key);
     if (c.credits || c.standing) this.paid.add(key);
@@ -1795,7 +1834,7 @@ export class Story {
     this.act = c.act ?? null;
     this.asking = false;
     this.mode = 'reply';
-    this.said = c.text;
+    this.said = offered.text;
     this.script = this.resolveLines(c.reply);
     if (!this.script.length) this.script = ['...'];
     this.line = 0;
