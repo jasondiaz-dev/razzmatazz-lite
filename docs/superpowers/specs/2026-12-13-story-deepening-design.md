@@ -22,19 +22,22 @@ flew with Corwin every day, and a near-stranger got his case. But she's sure the
 are already hunting the shard. She points Razz to Deacon, Corwin's old smuggling partner.
 
 **Chapter 2: Old Debts.** Deacon is slippery and clearly hiding something; once he talks about Corwin as if he were
-still alive, then quickly corrects himself. A mystery ship is tailing Razz. While shaking it off, Razz meets Captain
+still alive, then quickly corrects himself. He also lies about where he was the night Corwin died. A mystery ship is tailing Razz. While shaking it off, Razz meets Captain
 Jax Strand, a charming pirate who used to be an officer in the Helios Guard and now hunts the Brightline Combine, a
 giant greedy company, for money and spite.
 
 **Chapter 3: The Officer.** An honest Navy commander (or a shady broker, Mother Tallow, if things went badly) gets
-Razz Corwin's buried files. At a crystal archive, Razz finds Corwin's notes, and something chilling: the Helios sun,
+Razz Corwin's buried files. They hold a docking log: Deacon's ship was berthed right beside Corwin's at Korrex the
+night he died. At a crystal archive, Razz finds Corwin's notes, and something chilling: the Helios sun,
 home star of a whole empire, is dimming. And it dims faster whenever more ships use the jump gates.
 
 **Chapter 4: The Discovery.** A scientist, Dr Locke, puts it together. Nobody alive built the jump gates. They were
 left by an ancient vanished people, and they run by slowly draining the stars. Corwin found a hidden cache in the
 clouds of the planet Graxis. Razz visits a giant wreck where loud, funny Morvak scavengers explain it was an
 attempt to build a ship that could travel without gates, and it failed. Deep in an alien hive, Razz finds Corwin's
-flight recorder, and proof that Brightline ordered his death, signed by their fixer, Halvarn.
+flight recorder, and proof that Brightline ordered his death, signed by their fixer, Halvarn. The job went to a
+hired pilot, paid in full, and the money went to a smuggler's account. Mara is sure it was Deacon. Razz has to decide
+whether to believe her.
 
 **Chapter 5: The Reckoning.** Halvarn offers Razz a fortune for the shard. He isn't a cartoon villain: he grew up on
 one of the outer worlds the Helios government plans to quietly abandon when the sun fails, and he thinks only
@@ -45,8 +48,10 @@ Razz can destroy, board and capture, or let go.
 
 **Chapter 6: The Living.** Back home, a parcel is waiting for "Courier 449", posted weeks after Corwin "died". Inside
 is a star chart, signed with the little crooked-fin ship. Only Razz could know what that means: Corwin is alive. He
-faked his death with Deacon's help and sent the shard to the one person he knew would never open a sealed package.
-Razz finds him hiding with a strange silent hive-mind near a black hole. Brightline comes for him one last time. Then
+faked his death and sent the shard to the one person he knew would never open a sealed package. Razz finds him
+hiding with a strange silent hive-mind near a black hole, and learns the truth about Deacon: Brightline really did pay
+Deacon to kill Corwin. Deacon took the money, went straight to Corwin, and the two of them staged the "accident"
+together. Brightline paid for Corwin's escape without knowing it. Brightline comes for him one last time. Then
 comes the real ending, a choice:
 - **Release the plans** to everyone, so anyone can escape the dying stars.
 - **Shut the gates down**: save the sun, but cut every world off from the others for a generation.
@@ -59,7 +64,7 @@ a little nod to whoever Razz liked best.
 **Playing with friends.** In co-op, the other players are Razz's crew. Characters talk to them by name, tease them,
 and the crew votes on every choice, including the last one.
 
-*Questions worth asking a reader:* Which character would you want more of? Is Corwin being alive a good surprise or
+*Questions worth asking a reader:* Which character would you want more of? Did you suspect Deacon? Is Corwin being alive a good surprise or
 too easy? Which ending would you pick, and why? Who should Razz end up liking, Mara Jane or Jax?
 
 ## 1. Intent
@@ -126,6 +131,10 @@ Anti-goals (a failure even if it works)
 - **The Spindle** (the pre-collapse hull in Graxis's ring, already in the game) is the one gate-free design that
   worked. The cache is its drive record. Brightline wants to bury it until the gates fail, then sell passage off the
   dying worlds.
+- **Deacon was the hired killer, and wasn't.** Brightline paid Deacon to kill Corwin at Korrex (Halvarn's order,
+  "Vann. No witnesses."). Deacon took the money and told Corwin, and together they staged the docking accident; the
+  Brightline fee paid for Corwin's disappearance. Suggested by the user's daughter (2026-12-13): the evidence points
+  at Deacon through chapters 2-5, so the player suspects him of the murder.
 - **Corwin is alive.** He was a courier for thirty years and carried the survey data that proved it. He faked his
   death at Korrex with Deacon's help, sent the shard to the one person he knew would never open a sealed case (a
   courier: Razz), and went into hiding with the silent Ixara cell near the Maw. Razz's "A docking accident? Corwin?"
@@ -140,7 +149,7 @@ Anti-goals (a failure even if it works)
 | **Mara Jane** (love interest 1) | Corwin's co-pilot for six years; flies the Lantern | Resents that a stranger got Corwin's case; grieves him; warms to Razz. Does not know he is alive | Guarded, competent, sardonic. Says "Rasputin" when annoyed. |
 | **Captain Jax Strand** (love interest 2) | Sunbreaker corsair, ex-Helios Guard | Deserted when he learned the Guard's plan abandons the outer worlds; hunts Brightline for money and spite. Rival who keeps turning up, sometimes a threat, sometimes a rescue | Roguish, flirts openly, unreliable, honest about being unreliable. Needles Mara and vice versa. |
 | **Halvarn** | Brightline's fixer | Helios-born on an outer world the Guard's plan abandons. Believes a panic would kill more people than the sun will, and that a monopoly on the way out is the only orderly evacuation. Signed "Vann. No witnesses." Wrong about the price, not the danger. One human moment | Cold, courteous, precise. Never raises his voice. |
-| **Deacon** | Smuggler, Corwin's old partner | Helped fake the death on "the Korrex run". His evasions in chapter 2 now hide that. Confesses in chapter 6 | Evasive, gallows humour, says two things meaning a third. |
+| **Deacon** | Smuggler, Corwin's old partner | The prime suspect. Brightline hired him to kill Corwin; he took the money and helped fake the death instead. His evasions in chapters 2-5 hide that, and the evidence (his lie about Korrex, the docking log, the payment) points at him as the killer. Confesses in chapter 6 | Evasive, gallows humour, says two things meaning a third. |
 | **Cmdr Reyes** | Helios Navy at Outpost Korrex | Honest. The file was classified because it touches the Guard's plan; he learns of it in chapter 3 and is shaken | Stern, by the book, dry. |
 | **Dr Sena Locke** | Archivist at Research Station Helix | Wants it understood. Connects the dimming sun to gate traffic in chapter 4. A friend, not a love interest | Excitable, earnest, talks fast when excited. |
 | **Mother Tallow** | Broker at Sunbreaker Den | Sells everything back worse. Jax drinks at her den. Comic relief with teeth | Warm, mercenary, calls everyone "dear". |
@@ -182,6 +191,7 @@ with Telk in chapter 5). Starting ship and race get a line each from contacts du
 reply about who she is changes accordingly. `deacon_meet` as now.
 
 **Chapter 2, OLD DEBTS (Sunbreaker Corsairs).** `deacon_price`, `tail` as now, with Deacon's evasions seeded (he knows).
+Deacon says he was nowhere near Korrex when Corwin died, a lie the player can catch in chapter 3.
 - New `jax_intro` (talk) after a won `tail`: Jax was hunting the same Brightline tail and is annoyed or
   amused that Razz got it first. First flirt option. Sets `met_jax`.
 - On the lost-tail route Jax is met at Sunbreaker Den instead, inside `broker` (lines and a reply), also
@@ -189,7 +199,8 @@ reply about who she is changes accordingly. `deacon_meet` as now.
 - Recording 2: Deacon has an old message from Corwin (lines in `manifest_lead` / `deacon_burned`).
 
 **Chapter 3, THE OFFICER / THE BROKER (Kaelos).** `reyes` / `broker` as now, rewritten so the file's classification
-points at the Guard. New `glasswake` (station trigger: Glasswake Archive, Origin Reach) before `archivist`: a Deep Cantor
+points at the Guard. The file includes Korrex's docking log: Deacon's ship berthed beside Corwin's that night (on
+the broker route Tallow sells the same rumour). New `glasswake` (station trigger: Glasswake Archive, Origin Reach) before `archivist`: a Deep Cantor
 shows Corwin's deposited readings: the Helios sun dimming in step with gate traffic. First real clue. Recording 3 is in
 the deposit.
 
@@ -198,7 +209,12 @@ detour as now. Locke connects the readings to the gates. New `wreck` beat before
 Queen in Ember Reach (open since stage 3), where a Morvak salvage crew (comic) explains the carrier was the Morvak
 attempt at gate-free travel and shows what went wrong. *(Trigger: the existing 'station' kind aimed at the wreck's position; a small addition if
 the trigger cannot target a wreck today. An optional short fight with Wreck Baron claim-jumpers uses the existing
-'pirates' kind.)* Recording 4 is the hive recorder (exists; rewritten to fit).
+'pirates' kind.)* Recording 4 is the hive recorder (exists; rewritten to fit). The kill order now names a hired
+pilot "paid in full" to a smuggler's account. In `hive_mara`, Mara puts it together (the lie, the docking log, the
+payment) and is sure Deacon killed him. Two new replies let Razz take a side: one sets `blame_deacon` ("Deacon did
+this"), one sets `defend_deacon` ("Not Deacon"); the existing replies stay neutral. Neither flag changes allies or
+routes; they colour chapter 5 (Deacon still turns up to help if he is an ally, which Mara finds suspicious) and
+Deacon's confession in chapter 6.
 
 **Chapter 5, THE RECKONING (Ossar, Vex).** `offer` / `offer_terms`: Halvarn's motive comes out (the evacuation). Telk's
 betrayal paid off (Halvarn mentions it; `suspicious` gets an extra reply). New `jax_warning` (talk) before `hunted`:
@@ -237,7 +253,10 @@ Replaces the current THE LONG GAME beats (`long_call`, `long_trail`, `long_found
 2. `event_horizon` (station: Event Horizon Watch, The Maw): the silent Ixara cell (the Drift Fragment) that went quiet
    because it heard the gates. It has been hiding Corwin.
 3. `corwin` (talk; new contact Corwin): the big scene. Why he faked it, why Razz (a courier never opens sealed cargo),
-   what the gates are, what he owes Mara. Answers the opening's `cold` / `warm` / `doubt`. Deacon's part comes out.
+   what the gates are, what he owes Mara. Answers the opening's `cold` / `warm` / `doubt`. Deacon's part comes out: Brightline hired Deacon for the kill,
+   he took the money and came to Corwin instead, and the fee paid for the disappearance.
+   Then a short talk beat, `confession` (contact Deacon), before `last_stand`: Deacon owns it, coloured by
+   `blame_deacon` / `defend_deacon` and by whether he fled in chapter 2 (`tail:fail`). Talk-only replies.
    Corwin teases Razz about the leading love interest.
 4. `last_stand` (boss, decisive): Brightline comes for Corwin. If the Ashgrave escaped in chapter 5 it is her (the
    existing reckoning fight and numbers); otherwise a Brightline flagship with Halvarn aboard (he got off the Ashgrave
