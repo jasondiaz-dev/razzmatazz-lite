@@ -338,3 +338,82 @@ echoes than the channel does.
 - **Left to the builder:** the trigger addition for the wreck, if needed; the chapter 6 flagship's tuning (start from
   the reckoning's numbers); portraits for Corwin and Jax; how the romance count is stored.
 - **Decided:** Captain Jax Strand is a man and Mara Jane a woman, for either Razz; the player's replies decide the lean.
+
+## 11. Chapter gates: keys plus rating
+
+Added 2026-12-13 at the user's request: "each chapter should be gated on the player succeeding in some way that allows
+the player to have a chance to battle enemies ... Think of it like Zelda - you can't make it to the next dungeon until
+you beat the first dungeon because the first dungeon gives you a tool to REACH the next dungeon." The user chose
+**keys plus rating** over a rating alone or prove-it trials.
+
+### Why (what the code does today)
+
+Interludes between chapters list goals (earn, jobs, upgrades, a frigate, a destroyer, repair), but they are
+suggestions: CONTINUE THE STORY, the READY reply and the check-in all start the next beat with no goal met
+(`story.ts` "Never a gate"). Six story fights have no interlude before them at all. Hull class is a poor measure of
+strength: in the balance sim (`tools/balance/sim.ts`) a frigate loses the chapter 5 enforcer fights at every loadout
+while a fully upgraded fighter wins 75% and a stock destroyer 100%. No single number for a ship's strength exists
+(`World.power()` uses current, not maximum, values and over-states fixed guns). No item grants access to anything;
+sectors open by story stage.
+
+### Goals and anti-goals
+
+- Before each story fight, the player has a decent-to-good chance: at the bar, the sim wins the gated chapter's
+  hardest fight at least **70%** of the time at the player's difficulty *(my number for "decent to good")*.
+- Each chapter hands Razz a **key** that the next chapter needs to get where it goes, and the key is something a
+  player can see and use (a new route, a new shop, a new way down).
+- Anti-goals: a soft-lock (a bar the player cannot reach, a key a route never gives); grinding far beyond what the
+  game already asks (the old interlude goals are the yardstick); breaking free play, multiplayer arenas or finished
+  campaigns (keys and bars only apply while a story campaign is running, as sector locks already do).
+
+### The ship rating
+
+- One whole number per ship, **SHIP RATING**, from maximum hull, maximum shield (with SHIELDS Mk and the skimmer),
+  gun damage per second (with each gun's Mk), missiles, and agility (engines, thrusters, boost, hull turn rate).
+  The formula is the builder's, under one rule: across a grid of hulls and loadouts, a higher rating must mean a
+  higher sim win rate against each gated fight (rank order checked by a test). Shown in the hangar and port screens,
+  with the change each purchase would make ("+6").
+- Bars are set per gate from the sim: the lowest rating at which the gated fights win at least 70% (32 seeds) on
+  NORMAL, with each difficulty's bar set the same way at that difficulty.
+- **Co-op** *(my call)*: the crew's rating is the sum of its pilots' ratings, and it must reach the bar times the
+  story's party scale (`storyScale`, 1 + 0.4 per extra pilot), so a weak guest helps rather than blocks.
+
+### The gates
+
+| Gate (interlude before) | Opens | Bar set by | Also required |
+|---|---|---|---|
+| `deacon_price` (ch 1 to 2) | Deacon's call, then the tail | `tail` | one upgrade fitted (the first gate teaches upgrading; the 1,500 CR start covers it) |
+| `reyes` / `broker` (ch 2 to 3) | chapter 3 | none (no fights in chapter 3) | the jump codes (key 1) |
+| `archivist` (ch 3 to 4) | chapter 4 | the harder of `cache_lost` and `hive_descent` | the skimmer (key 3) |
+| `offer` (ch 4 to 5) | chapter 5 | the harder of `hunted`, `double_cross`, `mara_run` | |
+| `trench_run` (inside ch 5) | the Seam and the Ashgrave | `ashgrave` (with the allies a typical route has) | |
+| `ghost_signal` (ch 5 to 6) | chapter 6 | `last_stand` | |
+
+- The old hull goals (`GOAL_FRIGATE`, `GOAL_DESTROYER`, `kit(n)`) give way to the rating; earn and jobs goals stay as
+  suggestions (they make the contact call sooner); repair stays required where it is listed.
+- While a gate is unmet, CONTINUE THE STORY shows what is missing instead of calling ("SHIP RATING 42 / 60"), the
+  check-in call tells Razz what is missing and closes without a READY reply, and the journal marks required goals.
+  When the gate is met, the contact calls as today.
+- Saves made inside an interlude simply re-check the gate on load. A save already past a gate is not sent back.
+
+### The keys
+
+Each key is a story flag (`key:<name>`) plus the rule it unlocks, shown in the journal under KEYS. Every route through
+the story must grant each key before the first place that needs it (checked by a route test).
+
+1. **Jump codes** *(chapter 2)*. Deacon's smuggler codes, given in `manifest_lead`; on the burned route Tallow forges
+   a copy in `broker`. They open the jump route to **Ember Reach** (today it opens at the tail, stage 3): the first
+   new region, with better-paying work for the next upgrades, and the Hollow Queen (chapter 4).
+2. **Navy clearance** *(chapter 3)*. Reyes's clearance in `reyes`, or Tallow's forgery in `broker`. Needed to dock
+   at the Glasswake Archive; opens the jump route to **Azure Spur** (today stage 6); and unlocks the military stock
+   at Navy outposts (Mk III guns, missiles), which until then sell only what a trading post sells.
+3. **Cloud-skimmer field** *(end of chapter 3)*. Corwin left it in his deposit at the Glasswake Archive with his
+   readings (`glasswake`). Needed to dive into **Graxis** (`graxis_run`) and **Lumen Shard** (the hive); it is also a
+   module that stays with Razz through hull changes and adds 15% shield capacity, counted in the rating.
+4. **Boarding clamp** *(chapter 4)*. The Morvak salvage crew's gift in `wreck`, after the claim-jumpers. Needed to
+   board a story capital ship (the Ashgrave in chapter 5, SOVEREIGN DAWN in chapter 6). Without it those fights can
+   still be won by destroying the ship; only the capture outcome needs the clamp. *(The one optional key.)*
+5. **Corwin's chart** *(chapter 6)*. In the parcel at Kestrel Haven (`ghost_signal`). Opens the jump route to
+   **The Maw** (today it opens with any chapter 5 close), where Event Horizon Watch hides Corwin.
+
+Cinder Veil keeps its stage unlock (stage 9). In co-op the keys belong to the campaign, so the whole crew has them.
