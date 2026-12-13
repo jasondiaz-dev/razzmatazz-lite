@@ -55,16 +55,21 @@ Drowned Emperor. Corwin Vann, a courier for thirty years, carried the proof, fak
 help, and sent the shard to the one person he knew would never open a sealed case: his estranged courier nephew or
 niece, Razz.
 
+Deacon's secret: Brightline paid Deacon to kill Corwin at Korrex (Halvarn's order: "Vann. No witnesses."). Deacon took
+the money, told Corwin, and the two of them staged the docking accident; the Brightline fee paid for the
+disappearance. Until chapter 6 the player should suspect Deacon of the murder, so plant the clues fairly and never
+clear him early.
+
 ### What each chapter reveals (do not reveal more than this)
 
 | Chapter | The player learns | Corwin's recording |
 |---|---|---|
 | Opening + 1 | Corwin is dead, "a docking accident" nobody believes; the case holds a shard, the birthday card with the crooked-fin ship, and a message | 1, in the case: why Razz ("you never opened anything that wasn't yours"), a joke, "don't open it" |
-| 2 | Someone is hunting the shard; Deacon is hiding something (a present-tense slip about Corwin, corrected); Jax exists and hunts Brightline | 2, via Deacon: an old message about the Korrex run, the gates "humming" |
-| 3 | The file was buried by Guard liaisons and Brightline money; at Glasswake, the Helios sun dims in step with gate traffic | 3, in Corwin's archive deposit: him counting jumps against sun readings |
-| 4 | The gates draw on stars; the cache at Graxis is pre-collapse; the Hollow Queen was a failed gate-free ship; the hive recorder and Halvarn's kill order | 4, the hive recorder (exists; rewrite to fit) |
-| 5 | Halvarn's reason; Telk sold Razz's address; the Spindle is the working gate-free ship | 5, in the Seam: Corwin flew it |
-| 6 | Corwin is alive; why he did it; what Deacon did; the choice | Corwin in person |
+| 2 | Someone is hunting the shard; Deacon is hiding something (a present-tense slip about Corwin, corrected) and says he was nowhere near Korrex when Corwin died (a lie); Jax exists and hunts Brightline | 2, via Deacon: an old message about the Korrex run, the gates "humming" |
+| 3 | The file was buried by Guard liaisons and Brightline money; its Korrex docking log puts Deacon's ship beside Corwin's that night (Tallow sells the same rumour on the broker route); at Glasswake, the Helios sun dims in step with gate traffic | 3, in Corwin's archive deposit: him counting jumps against sun readings |
+| 4 | The gates draw on stars; the cache at Graxis is pre-collapse; the Hollow Queen was a failed gate-free ship; the hive recorder and Halvarn's kill order, carried out by a hired pilot "paid in full" to a smuggler's account; in `hive_mara` Mara is sure it was Deacon, and Razz can blame him (`blame_deacon`) or defend him (`defend_deacon`) | 4, the hive recorder (exists; rewrite to fit) |
+| 5 | Deacon still flies to help if he is an ally, and Mara finds that suspicious; Halvarn's reason; Telk sold Razz's address; the Spindle is the working gate-free ship | 5, in the Seam: Corwin flew it |
+| 6 | Corwin is alive; why he did it; Deacon took Brightline's money for the kill and saved Corwin instead (`confession`); the choice | Corwin in person |
 
 ### The crooked-fin ship
 
@@ -105,10 +110,13 @@ the danger. One human moment in chapter 5 or 6.
 - "I'm told you never open what you carry. A rare discipline. Let me pay you to keep it."
 - "Somebody has to decide who gets on the boats. I volunteered."
 
-**Deacon.** Smuggler, Corwin's old partner, helped fake the death. Evasive, gallows humour, says two things meaning a
-third. In chapters 2-5 he is hiding it; in chapter 6 he confesses.
+**Deacon.** Smuggler, Corwin's old partner, and the prime suspect. Brightline hired him to kill Corwin; he took the
+money and helped fake the death instead. Evasive, gallows humour, says two things meaning a third. In chapters 2-5
+he is hiding it, and everything he says should read two ways: guilt over a murder, or guilt over a secret. In
+chapter 6 he confesses (`confession`): proud, ashamed and relieved at once.
 - "Corwin? Corwin is... was. Was a lot of things."
 - "I don't lie, kid. I just tell the truth in the wrong order."
+- (chapter 6) "They paid me to kill him. Best money I ever took. Bought him a new life and me a bad night's sleep."
 
 **Cmdr Reyes.** Helios Navy, Outpost Korrex. Stern, honest, dry. Shaken in chapter 3 when the file points at the Guard.
 - "Paperwork is how honest men fight. I've been losing for years."
