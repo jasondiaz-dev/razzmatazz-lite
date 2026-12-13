@@ -417,3 +417,30 @@ the story must grant each key before the first place that needs it (checked by a
    **The Maw** (today it opens with any chapter 5 close), where Event Horizon Watch hides Corwin.
 
 Cinder Veil keeps its stage unlock (stage 9). In co-op the keys belong to the campaign, so the whole crew has them.
+
+### Settled after the builder check *(my calls)*
+
+- **Saves.** A key counts as held if its flag is set, or the story is past the stage where every route has granted
+  it, or the campaign is complete. Old saves need no migration and keep every route they have today: a chapter 4
+  save holds the codes, the clearance and the skimmer without ever setting the flags. Sector locks become
+  "key held" for Ember Reach, Azure Spur and The Maw, which by the same rule stays open for every save past them.
+- **Bars per route, not per "typical" route.** A gate's bar is computed for the allies the coming fight will
+  actually bring (the same `ALLIES` conditions the fight uses), so a sold-out Razz with no allies faces a higher bar
+  than one flying with Mara, Deacon and Jax. The route test checks every route's bar is reachable.
+- **Where each gate sits.** All gates are interludes that exist or are planned: `deacon_price`, `reyes` / `broker`,
+  `archivist`, `offer`, `trench_run` (already an interlude inside chapter 5) and `ghost_signal` (Task 4).
+  Glasswake's dock check (the clearance) is a key check on the station trigger, not a gate: without the clearance,
+  docking at the Glasswake Archive is refused with a line saying why.
+- **Every key is guaranteed.** Every route grants every key before it is needed. The clamp is given at `wreck`
+  whatever happens there (every route visits `wreck`), so the Ashgrave can be captured on every route that can
+  capture her today; the claim-jumper fight is for the salvage crew's respect, not the clamp.
+- **What the bars assume can be bought.** Before the clearance, a bar may only assume trading-post stock (Mk II
+  lasers and cannons); military stock counts only from the `archivist` gate on. Every route gets the clearance.
+- **Sim scenarios.** New sim scenarios are built from the real encounter definitions (`cache_lost`, `hive_descent`,
+  `hunted`, `double_cross`, `mara_run`, `last_stand`); the sim's scripted pilot is the yardstick, with no extra margin.
+- **Difficulty.** The bar follows the difficulty setting live. Lowering the difficulty to pass a gate is fine: the
+  fight is easier at that setting too.
+- **First gate.** "One upgrade fitted" means any SHIELDS, ENGINES, THRUSTERS or BOOST level, or any gun above Mk I.
+  The cheapest is 140 CR; the opening's 1,500 CR covers it, and the first interlude's jobs pay more than that.
+- **Co-op.** The host's world already holds every pilot's ship, so the crew rating needs no protocol change. The sum
+  rule stands, checked with the existing co-op sim scenarios.
