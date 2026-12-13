@@ -1,0 +1,265 @@
+# The Inheritance, deepened: design
+
+Status: approved by the user (2026-12-13), with the discovery of Corwin's clue added. Decided by the user in conversation: guests are Razz's crew,
+Razz's full name is Rasputin (Rasputina for a female Razz), Mara becomes **Mara Jane** and a love interest, a second
+love interest is a new **Sunbreaker corsair captain, Jax Strand** (a man; Mara Jane is a woman, so either Razz has one of each and the player's replies decide the lean), the romance is hinted throughout and never goes anywhere, the
+build is the **middle way** (below), the original Unity notes need not be followed, and **Astra** writes the dialogue.
+Everything marked *(proposal)* is my call and can be changed.
+
+## 1. Intent
+
+The campaign works mechanically (five chapters, a post-game chapter, seven endings, choices echoed at the end, a
+balanced finale, a full co-op layer), but it reads as generic space noir:
+
+- The mystery is empty. Nobody says what Corwin found; the cache is "pre-collapse" and "a monopoly on jump drives".
+- Corwin speaks about three lines. Razz never speaks after the opening; race, look and starting ship are never
+  mentioned again. The opening's flags (`cold`, `warm`, `doubt`, `suspicious`, `trusting`) colour about nine lines.
+- Contacts mostly give directions. Most beats are "fly to X" or "kill N". Halvarn only wants money. Chapter 6 is a
+  rematch with the Ashgrave using near-identical lines.
+- Eight of nine races are scenery. Rich lore goes unused (the dying Helios sun, the Ixara Drift Fragment humming near
+  the Maw, the Kaelos archives, the three giant wrecks, the Sunbreaker deserters).
+- Co-op plays the host's campaign with votes, but every pilot is "Razz", a new session skips the opening, and lines
+  like "come alone" and "it is you and that hull" read wrong for a party.
+
+The why: the game is going in front of new players (the Reddit post promises "a better storyline, and a story you
+can play through in co-op"). The story should give them something to follow and care about, alone or with friends.
+
+## 2. Goals, non-goals, anti-goals
+
+Goals
+- A real mystery with an answer, planted in chapter 1 and paid off in chapter 6.
+- Characters with wants, secrets and turns; distinct voices; some humour (Wing Commander / Privateer grit with a
+  little King's Quest whimsy, as the user describes the game's inspirations).
+- Razz as a character: name joke, a voice of their own in the calls, reactions to race, look and starting ship.
+- Two love interests, hinted throughout, never resolved.
+- A co-op party that is visibly in the story as Razz's crew.
+- A finale that ends on a real dilemma, not a boss kill.
+
+Non-goals
+- No new combat mechanics, no rebalancing of existing fights, no new set pieces beyond what section 6 lists.
+- No voice acting, no new art beyond portraits for new contacts (the portrait generator is procedural).
+- Endings do not change the sandbox afterwards (gates keep working, sectors stay open).
+- Per-player stories in co-op (rejected: guests are crew).
+
+Anti-goals (a failure even if it works)
+- Lore dumps. The secret comes out through people and places, a piece per chapter.
+- Romance that resolves (a kiss, a confession, a relationship state), gates rewards, or turns explicit. PG only.
+- Uniform voices: everyone clipped and mannered, as now.
+- Breaking existing saves, co-op sessions, or the story / co-op test suites.
+
+## 3. Approaches
+
+1. **Words only.** Keep every beat and rewrite the dialogue, plus a few added calls. Lowest risk, but the shape stays
+   errands and chapter 6 stays a rematch.
+2. **Middle way (picked by the user).** Chapters 1-5 keep their fights and set pieces; all dialogue is rewritten; new
+   beats are inserted where new characters and races come in, using objective kinds the game already has. Chapter 6 is
+   rebuilt as the real finale. Saves partway through chapters 1-5 keep their place.
+3. **Full restructure.** Redesign chapters from scratch around the set pieces. Most freedom; most rebalancing; test
+   suites rewritten; saves probably restart.
+
+## 4. The story bible
+
+### The secret (proposal, accepted in conversation without objection)
+
+- Nobody alive built the jump gates. They were left by the people the game already calls "pre-collapse" (the writer
+  names them). The gates run by drawing on stars. Gate traffic is why the Helios sun is dimming far faster than the
+  Solaris Order admits ("ten thousand years left"; the Guard quietly plans for nine).
+- The Helios Guard and Brightline both know. The Guard's plan quietly abandons the outer worlds.
+- The three giant wrecks (Hollow Queen in Ember Reach, Drowned Emperor in Azure Spur, Silent Vigil in Cinder Veil) were
+  earlier attempts by three races to build ships that travel without gates. All failed.
+- **The Spindle** (the pre-collapse hull in Graxis's ring, already in the game) is the one gate-free design that
+  worked. The cache is its drive record. Brightline wants to bury it until the gates fail, then sell passage off the
+  dying worlds.
+- **Corwin is alive.** He was a courier for thirty years and carried the survey data that proved it. He faked his
+  death at Korrex with Deacon's help, sent the shard to the one person he knew would never open a sealed case (a
+  courier: Razz), and went into hiding with the silent Ixara cell near the Maw. Razz's "A docking accident? Corwin?"
+  in the opening was right.
+
+### Cast
+
+| Who | Role | Want / secret / turn | Voice |
+|---|---|---|---|
+| **Rasputin "Razz" Vann** (Rasputina with the female look) | Small-time courier, licence 449, Corwin's estranged nephew/niece | Wants to stay out of it; slowly decides to finish Corwin's job | Dry, wry, deflects with jokes. Hates the full name. Short lines of their own in calls. No pronouns for Razz in the script. |
+| **Corwin Vann** | The uncle | Alive. Chose Razz because a courier delivers without opening. Owes Mara an apology and Razz an explanation | Tired, funny, stubborn, regretful. Heard in one recording per chapter, in person in chapter 6. |
+| **Mara Jane** (love interest 1) | Corwin's co-pilot for six years; flies the Lantern | Resents that a stranger got Corwin's case; grieves him; warms to Razz. Does not know he is alive | Guarded, competent, sardonic. Says "Rasputin" when annoyed. |
+| **Captain Jax Strand** (love interest 2) | Sunbreaker corsair, ex-Helios Guard | Deserted when he learned the Guard's plan abandons the outer worlds; hunts Brightline for money and spite. Rival who keeps turning up, sometimes a threat, sometimes a rescue | Roguish, flirts openly, unreliable, honest about being unreliable. Needles Mara and vice versa. |
+| **Halvarn** | Brightline's fixer | Helios-born on an outer world the Guard's plan abandons. Believes a panic would kill more people than the sun will, and that a monopoly on the way out is the only orderly evacuation. Signed "Vann. No witnesses." Wrong about the price, not the danger. One human moment | Cold, courteous, precise. Never raises his voice. |
+| **Deacon** | Smuggler, Corwin's old partner | Helped fake the death on "the Korrex run". His evasions in chapter 2 now hide that. Confesses in chapter 6 | Evasive, gallows humour, says two things meaning a third. |
+| **Cmdr Reyes** | Helios Navy at Outpost Korrex | Honest. The file was classified because it touches the Guard's plan; he learns of it in chapter 3 and is shaken | Stern, by the book, dry. |
+| **Dr Sena Locke** | Archivist at Research Station Helix | Wants it understood. Connects the dimming sun to gate traffic in chapter 4. A friend, not a love interest | Excitable, earnest, talks fast when excited. |
+| **Mother Tallow** | Broker at Sunbreaker Den | Sells everything back worse. Jax drinks at her den. Comic relief with teeth | Warm, mercenary, calls everyone "dear". |
+| **Ambrose Telk** | Estate counsel | Frightened because Brightline paid him for the will's contents and he gave them Razz's address. His betrayal is paid off once (chapter 5) | Fussy, formal; reads out "Rasputin Vann?" in full. |
+| **Race witnesses** | One per chapter (section 5) | Each knows one piece of the secret | Each in its race's established voice (raceLore.ts, barTalk.ts). |
+
+### Romance rules
+
+- Two interests: Mara Jane (a woman) and Jax Strand (a man), the same whichever Razz is played. Hints only: teasing, reply choices that let Razz flirt a little,
+  almost-moments interrupted (a call, an ambush, Tallow), and the two noticing each other.
+- The story counts Razz's flirt replies per interest (*proposal:* flags such as `lean:mara` / `lean:jax` with a
+  count kept in the story state and its save). Characters may react to a lean ("Is that her again?").
+- Near-moments, at least: Jax's introduction (chapter 2 or 3), Mara on the escort run (`mara_run`), Jax
+  before `hunted` (chapter 5), and Corwin teasing Razz in chapter 6 about whichever leads.
+- The ending's last scene nods to whichever interest leads (a call that ends unresolved, e.g. "another time,
+  Rasputin"); a tie or no flirting gives a neutral close. Nothing resolves; nothing gates rewards or allies beyond
+  what section 5 lists.
+- Selling out (`sold_out`) cools Mara as it does now (`mara_cuts`); Jax is amused by it.
+- In co-op the crew votes on flirt replies like any other; contacts may notice ("your crew voted for that line,
+  didn't they?").
+
+## 5. Chapter outline (middle way)
+
+Existing beat ids, triggers, fights, flags and routes stay unless listed. Every existing line is rewritten. Inserted
+beats take the `stage` of their neighbours so the jump routes (sector.ts `unlockBeat` 0/3/6/9/11) open exactly as now.
+Each chapter carries one Corwin recording (in a new or existing beat).
+
+**Opening (src/ui/opening.ts).** Telk reads "Rasputin Vann?" (Rasputina with the female look); Razz: "Razz." The case
+holds the shard, a short recording from Corwin (recording 1: why the case, a joke, a warning), and **a keepsake that
+only Razz would recognise** (decided by the user: Razz must later discover on their own that Corwin is alive, from
+something Corwin left that only Razz would know). *(Proposal:)* the only birthday card Corwin ever sent young Rasputin,
+signed with a doodle of a little ship with one crooked fin, the private joke between them (Corwin's own ship had a
+bent fin). Razz half remembers it. Nobody else knows the doodle. The opening flags
+keep their meaning and now pay off later (Corwin in chapter 6 answers `cold` / `warm` / `doubt`; `suspicious` pays off
+with Telk in chapter 5). Starting ship and race get a line each from contacts during the campaign (Deacon already reads
+`hull:*`; extend that to race).
+
+**Chapter 1, THE INHERITANCE (Helios).** `call`: Mara Jane, Corwin's co-pilot, not family. She is cool to Razz. Her
+reply about who she is changes accordingly. `deacon_meet` as now.
+
+**Chapter 2, OLD DEBTS (Sunbreaker Corsairs).** `deacon_price`, `tail` as now, with Deacon's evasions seeded (he knows).
+- New `jax_intro` (talk) after a won `tail`: Jax was hunting the same Brightline tail and is annoyed or
+  amused that Razz got it first. First flirt option. Sets `met_jax`.
+- On the lost-tail route Jax is met at Sunbreaker Den instead, inside `broker` (lines and a reply), also
+  setting `met_jax`.
+- Recording 2: Deacon has an old message from Corwin (lines in `manifest_lead` / `deacon_burned`).
+
+**Chapter 3, THE OFFICER / THE BROKER (Kaelos).** `reyes` / `broker` as now, rewritten so the file's classification
+points at the Guard. New `glasswake` (station trigger: Glasswake Archive, Origin Reach) before `archivist`: a Deep Cantor
+shows Corwin's deposited readings: the Helios sun dimming in step with gate traffic. First real clue. Recording 3 is in
+the deposit.
+
+**Chapter 4, THE DISCOVERY (Dreyne and Morvak).** `archivist`, `graxis_run`, `cache_found` / `cache_lost`, the hive
+detour as now. Locke connects the readings to the gates. New `wreck` beat before `hive_call`: fly to the Drowned
+Emperor in Azure Spur, where a Morvak salvage crew (comic) explains the wreck was a Dreyne attempt at gate-free travel
+and shows what went wrong. *(Trigger: the existing 'station' kind aimed at the wreck's position; a small addition if
+the trigger cannot target a wreck today. An optional short fight with Wreck Baron claim-jumpers uses the existing
+'pirates' kind.)* Recording 4 is the hive recorder (exists; rewritten to fit).
+
+**Chapter 5, THE RECKONING (Ossar, Vex).** `offer` / `offer_terms`: Halvarn's motive comes out (the evacuation). Telk's
+betrayal paid off (Halvarn mentions it; `suspicious` gets an extra reply). New `jax_warning` (talk) before `hunted`:
+Jax tips Razz off about the enforcers; a near-moment; sets `jax:trust` unless Razz sold out. New ally
+Jax's ship in ALLIES when `jax:trust` (a fighter, same rules as the others). `mara_run`: Mara's
+near-moment, interrupted by the interceptors. `trench_run`: recording 5 (Corwin flew the Seam; exists in part).
+`rally`, `ashgrave` rewritten; "bring friends" and "you and that hull" lines become crew-aware (section 7).
+
+**Chapter 5 endings become chapter closes.** `end_legacy`, `end_captain`, `end_ashes`, `end_escape`, `end_pawn` keep
+their ids and their conditions but are no longer the campaign's end: each closes chapter 5 and leads, through an
+interlude, into chapter 6. Their epilogue text becomes a short close; the full epilogue moves to the chapter 6 endings.
+*(My calls, from the review:)*
+- They lose `ending`, so they no longer set `complete`; `complete` is set only by a chapter 6 ending. They still pay the
+  chapter's `STORY_PAY` and log their record as now. No ending screen.
+- The interlude after them is an ordinary chapter break of the existing kind (goals, the contact calls when they are
+  met or on CONTINUE, a check-in later), the same mechanism the other chapter breaks use. Its goals: repair and a
+  modest sum; it is skippable with CONTINUE as every interlude is.
+- The jump routes need nothing: chapter 6 sits at stage 11 like the closes, so everything stays open.
+- Jax is met on every route (the won tail through `jax_intro`, the lost tail inside `broker`); only
+  `jax:trust` can be missing (no trust when Razz sold out or refused the warning).
+
+## 6. Chapter 6, rebuilt (Ixara)
+
+Replaces the current THE LONG GAME beats (`long_call`, `long_trail`, `long_found`, `reckoning`, `end_reckoning`,
+`end_loose`). New title *(proposal)*: THE LIVING. Reached from every chapter 5 close.
+
+1. `ghost_signal` (Razz alone; decided by the user: Razz discovers it on their own, from something only Razz would
+   recognise). *(Proposal:)* a courier's parcel waits at Kestrel Haven, Razz's home dock, addressed to "Courier 449",
+   posted weeks after Corwin's "death". Inside: a star chart to the Maw, signed with the crooked-fin doodle from the
+   birthday card. A 'station' trigger (Kestrel Haven), contact Razz, mostly Razz's own lines (Razz's voice matters
+   here), ending with Razz deciding whom to tell. In co-op the crew watches Razz work it out. The doodle should also
+   appear once or twice earlier where only an attentive player would notice it (scratched on the Spindle in the
+   Seam, on the cache's beacon), so the reveal is earned.
+   Then a short talk beat, `ghost_tell` (Mara, or Jax if Mara cut ties, or Locke if neither will talk to Razz): Razz
+   tells them. Mara does not believe it, then does, and is angry with Corwin.
+2. `event_horizon` (station: Event Horizon Watch, The Maw): the silent Ixara cell (the Drift Fragment) that went quiet
+   because it heard the gates. It has been hiding Corwin.
+3. `corwin` (talk; new contact Corwin): the big scene. Why he faked it, why Razz (a courier never opens sealed cargo),
+   what the gates are, what he owes Mara. Answers the opening's `cold` / `warm` / `doubt`. Deacon's part comes out.
+   Corwin teases Razz about the leading love interest.
+4. `last_stand` (boss, decisive): Brightline comes for Corwin. If the Ashgrave escaped in chapter 5 it is her (the
+   existing reckoning fight and numbers); otherwise a Brightline flagship with Halvarn aboard (he got off the Ashgrave
+   in her launch, or Brightline bought him out of Navy custody after `end_captain`), tuned like the reckoning. Allies by
+   the existing rules plus `jax:trust`. The concession leads to `end_quiet`. *(My calls, from the review:)* being
+   shot down retries, as every decisive fight does; the concession (e.g. LET THEM TAKE HIM) is the only way to
+   `end_quiet`, a defeat ending in which Brightline takes Corwin and buries the design. Halvarn is aboard in both
+   versions. Destroying or boarding the ship both lead on to `the_choice`; boarding sets `halvarn:taken` (he is in
+   Razz's hands for the epilogue), destroying sets `halvarn:dead`. Whether the flagship version can be boarded follows
+   what the game allows for that hull; if it cannot, destroying is the only win.
+5. `the_choice` (talk; Corwin, with the cast patched in): the dilemma, as three replies (a crew vote in co-op):
+   - **RELEASE IT**: give the Spindle's design to everyone. Ending `end_open`.
+   - **SHUT THE GATES**: Corwin's own plan; save the sun, strand trade across five sectors for a generation. Ending
+     `end_dark`.
+   - **SELL IT**: to Brightline, or to the Guard. Ending `end_sold`.
+
+Endings (`end_open`, `end_dark`, `end_sold`, `end_quiet`) carry the full epilogue, coloured by chapter 5's outcome
+(who held the shard, whether the cache opened, the Ashgrave's fate), allies, Telk, Tallow, Deacon, the opening flags,
+the romance lean's nod, and in co-op the crew's split if the vote was not unanimous. The shutdown is gradual ("over
+the next twenty years"), so the post-game sandbox stays as it is.
+
+*Ending budget (my call):* each ending is said on the channel in about 10-16 lines. Not every input gets a line: the
+writer picks what matters for the route (chapter 5's outcome and the choice always; then the two or three most
+relevant of Mara, Jax, Deacon, Halvarn, Telk, Tallow and the crew split), and the romance nod is always the
+last line or two. The journal epilogue keeps its present form (conditional `Line[]`), and may carry more of the
+echoes than the channel does.
+
+## 7. Co-op: the guests are Razz's crew
+
+- The script gains substitutions resolved on the host before lines go out *(the mirror receives finished text today;
+  the builder confirms)*: `{razz}` (Razz), `{fullname}` (Rasputin / Rasputina by the host's look), `{crew}` (the
+  guests' names, joined), and a condition `crew` that is true while the party has guests. *(My calls, from the
+  review:)* the condition and the substitutions are evaluated only on the host, as every condition is (a mirror
+  decides nothing); a line already on the channel keeps its text if a guest leaves mid-line; a solo player who later
+  hosts simply gets the crew variants from then on. If the mirror does not in fact receive finished text, the builder
+  may bump `PROTOCOL` (and the pads test's pinned number) as earlier story changes did.
+- Every line that assumes one person gets a crew-aware variant: "come alone" becomes "leave your crew at home";
+  "it is you and that hull" becomes "you, your crew and that hull"; "bring friends, if you have any" acknowledges them.
+- Contacts occasionally address or tease the crew by name (a few lines per chapter, never more).
+- A new session no longer skips the setup: a short session-only prologue beat, `crew_call`, before `call`: Telk's call
+  on speaker with the crew listening, the Rasputin joke, and the `cold` / `warm` / `doubt` reply by crew vote.
+- The final choice is a crew vote (existing machinery). Ending text can note a split.
+- Everything else in docs/coop-story.md stands (votes, ready checks, scaling, payouts, triggers, saves).
+
+## 8. Saves and compatibility
+
+- Chapters 1-5 beat ids stay, so saves there load in place. Their flags keep their meaning.
+- A save on a retired chapter 6 beat moves to `ghost_signal`. A save whose story already ended (any of the five old
+  chapter 5 endings, or the old `end_reckoning` / `end_loose`) is offered the new chapter 6 the way THE LONG GAME
+  reopens today (`Story.longGame`): the contact calls a while after loading. *(My call:)* players who finished the old
+  chapter 6 get the new one too; it is new story, and they can ignore the call. The old LONG GAME reopening logic is
+  replaced by this one rule.
+- *(My call:)* the romance count lives in the story state as two small numbers, saved with the story in single-player
+  and session saves, counted once per reply actually said (in co-op, the winning reply of a vote, not each crew vote).
+  Guests do not need it: the lines that depend on it are resolved on the host.
+- New flags default to unset; lines that hang on them are simply not said.
+- Session saves follow the same rules. If the wire format changes (new contact ids, story state such as the romance
+  count), bump `PROTOCOL` as before.
+
+## 9. Constraints
+
+- Comms box sizes: replies are ALL CAPS and short; lines must fit the comms panel as existing ones do (the longest
+  existing lines are the limit; the builder checks the renderer).
+- The route suite (`npm run test:story`) must still reach every beat and ending with no dead ends; `test:storyfix`,
+  the co-op story test (`tools/coopstory/test.ts`) and the trench suite must pass, extended for the new beats.
+- Several sessions share this checkout and its staging area: commit with explicit paths.
+- Creative text is not written by the local model (it wrote weak dialogue for this game before).
+
+## 10. Who does what, and what is left
+
+- **Dialogue: Astra** (the user's choice), one chapter per call, from this bible, into a script the builder wires
+  in. Medium effort (it burned through the ChatGPT limit quickly before). I review each chapter for voice, continuity,
+  the romance rules and co-op lines before it goes in. **If Astra runs out** (usage limit), Claude writes the
+  remaining chapters from the same bible and the chapters already written (decided by the user).
+- **Plumbing** (new beats, substitutions, the romance count, saves, chapter 6, tests): Codex on a cheaper model, or
+  Opus for the tricky parts, per the user's usual tiers.
+- **Left to the writer:** every line; the gate-makers' name; where exactly the flirt replies sit; each witness's name;
+  recording contents within the beats above.
+- **Left to the builder:** the trigger addition for the wreck, if needed; the chapter 6 flagship's tuning (start from
+  the reckoning's numbers); portraits for Corwin and Jax; how the romance count is stored.
+- **Decided:** Captain Jax Strand is a man and Mara Jane a woman, for either Razz; the player's replies decide the lean.
