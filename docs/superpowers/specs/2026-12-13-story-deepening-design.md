@@ -65,7 +65,7 @@ Anti-goals (a failure even if it works)
   names them). The gates run by drawing on stars. Gate traffic is why the Helios sun is dimming far faster than the
   Solaris Order admits ("ten thousand years left"; the Guard quietly plans for nine).
 - The Helios Guard and Brightline both know. The Guard's plan quietly abandons the outer worlds.
-- The three giant wrecks (Hollow Queen in Ember Reach, Drowned Emperor in Azure Spur, Silent Vigil in Cinder Veil) were
+- The three giant wrecks (Hollow Queen, a Morvak carrier in Ember Reach; Silent Vigil, a Thyren dreadnought in Cinder Veil; Drowned Emperor, a Dreyne dreadnought in The Maw; titans.ts MASSIVE_WRECKS) were
   earlier attempts by three races to build ships that travel without gates. All failed.
 - **The Spindle** (the pre-collapse hull in Graxis's ring, already in the game) is the one gate-free design that
   worked. The cache is its drive record. Brightline wants to bury it until the gates fail, then sell passage off the
@@ -137,10 +137,10 @@ points at the Guard. New `glasswake` (station trigger: Glasswake Archive, Origin
 shows Corwin's deposited readings: the Helios sun dimming in step with gate traffic. First real clue. Recording 3 is in
 the deposit.
 
-**Chapter 4, THE DISCOVERY (Dreyne and Morvak).** `archivist`, `graxis_run`, `cache_found` / `cache_lost`, the hive
-detour as now. Locke connects the readings to the gates. New `wreck` beat before `hive_call`: fly to the Drowned
-Emperor in Azure Spur, where a Morvak salvage crew (comic) explains the wreck was a Dreyne attempt at gate-free travel
-and shows what went wrong. *(Trigger: the existing 'station' kind aimed at the wreck's position; a small addition if
+**Chapter 4, THE DISCOVERY (Morvak).** `archivist`, `graxis_run`, `cache_found` / `cache_lost`, the hive
+detour as now. Locke connects the readings to the gates. New `wreck` beat before `hive_call`: fly to the Hollow
+Queen in Ember Reach (open since stage 3), where a Morvak salvage crew (comic) explains the carrier was the Morvak
+attempt at gate-free travel and shows what went wrong. *(Trigger: the existing 'station' kind aimed at the wreck's position; a small addition if
 the trigger cannot target a wreck today. An optional short fight with Wreck Baron claim-jumpers uses the existing
 'pirates' kind.)* Recording 4 is the hive recorder (exists; rewritten to fit).
 
