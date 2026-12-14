@@ -289,7 +289,7 @@ export class RazzPen {
 }
 
 /** The flight case: on a surface directly, or (through `r`) into Razz's scratch. */
-function paintCase(r: (x: number, y: number, w: number, h: number, c: number) => void, x: number, by: number, lamp: boolean, u: number): void {
+function paintCase(r: (x: number, y: number, w: number, h: number, c: number) => void, x: number, by: number, lamp: boolean, u: number, card = false): void {
   const q = (v: number): number => Math.max(1, Math.round(v * u));
   r(x - 1, by - q(12), q(20), q(13), INK);
   r(x, by - q(11), q(18), q(11), RAZZ.case);
@@ -298,16 +298,29 @@ function paintCase(r: (x: number, y: number, w: number, h: number, c: number) =>
   r(x + q(7), by - q(14), q(4), q(3), INK); r(x + q(8), by - q(13), q(2), q(2), shade(RAZZ.case, 1.3));
   r(x + q(13), by - q(9), q(3), q(2), lamp ? H_(0x5af05a) : H_(0x2a5a2a));
   r(x + q(2), by - q(9), q(6), q(2), H_(0xd84a3a));
+
+  if (card) {
+    // Corwin's folded birthday card, with the ship's right fin bent at the tip.
+    const cx = x + q(21), cy = by - q(10), pen = H_(0x485873);
+    r(cx - 1, cy + 1, q(12), q(10), H_(0xb9a680));
+    r(cx, cy, q(11), q(10), H_(0xe6d5a9));
+    r(cx, cy, 1, q(10), H_(0xf8e9c0));
+    r(cx + q(5), cy + q(2), 1, 1, pen);
+    r(cx + q(4), cy + q(3), q(3), q(4), pen);
+    r(cx + q(2), cy + q(6), q(2), 1, pen);
+    r(cx + q(7), cy + q(6), q(2), 1, pen);
+    r(cx + q(8), cy + q(5), 1, 1, pen);
+  }
 }
 
-/** The flight case set down on a surface. */
-export function drawCase(s: Surf, x: number, by: number, lamp: boolean, u = 1): void {
+/** The flight case set down on a surface, optionally with Corwin's card beside it. */
+export function drawCase(s: Surf, x: number, by: number, lamp: boolean, u = 1, card = false): void {
   paintCase((xx, yy, w, h, c) => {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const X = xx + i, Y = yy + j;
       if (X >= 0 && Y >= 0 && X < s.width && Y < s.height) s.color[Y * s.width + X] = c;
     }
-  }, x, by, lamp, u);
+  }, x, by, lamp, u, card);
 }
 
 /**

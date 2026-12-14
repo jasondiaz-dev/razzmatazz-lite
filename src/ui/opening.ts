@@ -48,8 +48,10 @@ interface Option { text: string; set: string; log: string; reply: string[] }
 type Item = Say | { ask: Option[] };
 
 /** The call, in Telk's voice: fussy, formal, and frightened of something he does not name. */
-const CALL: Item[] = [
-  { who: 'telk', text: "Ah. You're awake. Ambrose Telk, of Telk and Marrow, estate counsel. You are Razz?" },
+const CALL = (look: RazzLookId): Item[] => [
+  { who: 'telk', text: 'Ambrose Telk, of Telk and Marrow, estate counsel.' },
+  { who: 'telk', text: look === 'f' ? 'Rasputina Vann?' : 'Rasputin Vann?' },
+  { who: 'razz', text: 'Razz.' },
   { who: 'telk', text: "Courier licence four-four-nine? Good. Good. I'm afraid I have difficult news." },
   { who: 'telk', text: 'Your uncle, Corwin Vann, died nine days ago. A docking accident, at Korrex.' },
   {
@@ -208,7 +210,7 @@ export class Opening {
     this.asking = null;
     if (p === 'grumble') this.talk([{ who: 'razz', text: 'Mmh... who calls at six in the morning?' }]);
     else if (p === 'answer') this.talk([{ who: 'razz', text: 'Lights. ...Lights! Okay, okay. Answer call.' }]);
-    else if (p === 'call') this.talk(CALL.slice());
+    else if (p === 'call') this.talk(CALL(this.look));
     else if (p === 'think') {
       const f = this.flags;
       const t = f.includes('cold') ? 'A modest sum and a box. Thanks, Uncle Corwin. Very you.'
@@ -761,8 +763,8 @@ export class Opening {
       rect(s, jx + 2, jy + 15, 3, 3, JL);
       rect(s, jx - 3, jy, 6, 2, JL); put(s, jx, jy - 2, H_(0x9a9aa4));
     }
-    // The sealed case by the hatch, its seal light blinking, until Razz picks it up.
-    if (!this.caseTaken()) drawCase(s, bx0 + 229, fl + 10, Math.floor(t * 2) % 2 === 0);
+    // The sealed case by the hatch, with Corwin's card beside it as Razz comes to collect it.
+    if (!this.caseTaken()) drawCase(s, bx0 + 229, fl + 10, Math.floor(t * 2) % 2 === 0, 1, p === 'leave');
     // The hatch (in front of Razz once Razz is through it).
     if (!this.through()) this.hatchDoor(s, this.hatchOpen());
     // The duvet thrown back once Razz is up, and the pillow.

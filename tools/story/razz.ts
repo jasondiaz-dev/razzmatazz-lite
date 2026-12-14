@@ -88,6 +88,29 @@ console.log("The opening's first page:");
   check(op3.phase === 'ship' && razzLook === 'm', 'Esc skips to the ship page, as the picked look');
 }
 
+console.log("The opening's call:");
+{
+  const cases = [['m', 'Rasputin Vann?'], ['f', 'Rasputina Vann?']] as const;
+  for (const [look, name] of cases) {
+    const op = new Opening();
+    op.pickLook(look);
+    op.confirmLook();
+    for (let i = 0; i < 15 * 60 && op.phase !== 'call'; i++) {
+      op.update(DT);
+      if (op.phase !== 'call' && op.waiting) op.advance();
+    }
+    op.advance();
+    op.advance();
+    const telk = op['cur'];
+    op.advance();
+    op.advance();
+    const razz = op['cur'];
+    check(telk?.who === 'telk' && telk.text === name && razz?.who === 'razz' && razz.text === 'Razz.',
+      'fullname_in_call: Telk reads ' + name + ' and Razz answers with look ' + look);
+  }
+  setRazzLook('m');
+}
+
 console.log('The race pages:');
 {
   check(RACES.every((race, i) => {
