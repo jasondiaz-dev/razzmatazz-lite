@@ -104,5 +104,32 @@ run. On EASY the tail fight often runs out its 100 s with nobody dead, which is 
 
 ## Rating and gates
 
-See Task 7 in the plan: the rating term (`AUTO_W` x damage per second x `HIT`), the turret rungs in the gate ladder and the
-recalibrated gates.
+**The rating term** (`AUTO_RATING` in `src/game/rating.ts`): +10, +30 and +50 for MK I, II and III on a hull that fits the ring; 0 at level
+0 and on a fighter or shuttle, so every existing rating is unchanged. `firepower()` is untouched.
+
+It is a constant per Mk because the damage-proportional term the plan began with (`AUTO_W x count x dmg / interval x HIT[level]`)
+failed both fitting rules for every weight tried (0.25, 0.5, 1, 2, 4, 8; `npm run tune:autos` with `ROWS='^rr:'`, 24 seeds). Best
+lowest Spearman 0.77 (tail 0.78, enforcers 0.77 at weights 2 and 4, over the 20 loadouts plus two extra turret rows), under the 0.8 floor,
+and four pairwise breaches at every weight (a stock frigate with MK I, rated 49 to 63 because the frigate hull alone rates 48,
+over a freighter or transport with MK III that beats it by 29 to 58 points in the tail fight). A damage term cannot tell them
+apart: a light hull's turrets do a quarter of the damage, yet win more, because a light hull dodges. Constants per Mk, chosen
+from `CANDIDATES` in `tools/autos/tune.ts` over the same fights (32 seeds, NORMAL):
+
+| MK I / II / III | tail Spearman | enforcers Spearman | pairwise breaches |
+|---|---|---|---|
+| **10 / 30 / 50** | **0.915** | **0.825** | **0** |
+| 10 / 25 / 40 | 0.893 | 0.801 | 0 |
+| 15 / 35 / 55 | 0.911 | 0.823 | 0 |
+| 5 / 20 / 40 | 0.894 | 0.777 | 0 |
+| 10 / 40 / 60 | 0.913 | 0.804 | 1 |
+
+`rating_rank` (tools/gate/test.ts) now has the five turret rows (frigate MK I, II, III, freighter MK III, transport MK III). With 12 seeds:
+tail 0.905, enforcers 0.804 (the enforcers' figure is close to the 0.8 floor; with 4 seeds it falls to 0.79, which is noise).
+
+**The ladder** (`purchaseLadder` in tools/gate/calibrate.ts): the existing chain is untouched; for every hull that fits the ring, a branch
+off the guns rung adds `turrets 1`, `turrets 2`, `turrets 3`, then `turrets 3 + shields 1` to `3`. `npm run gates -- --audit` checks every
+rung rated at or above a calibrated bar and costing up to 1.5 times the bar's rung (12 seeds of each of the gate's fights) and prints any
+that win under 50%.
+
+Calibration (the full `npm run gates`, `--audit`, `PACING_WRITE=1 test:pacing`, `story:snapshot`) is not part of this change's first commit:
+`GATE_RUNGS` indexes the ladder, which has new rungs in it, so `bar_reachable` fails until it is regenerated.

@@ -6,7 +6,7 @@ import { DIFFICULTIES, D_NORMAL } from '../../src/game/difficulty';
 import { KEYS } from '../../src/game/keys';
 import { BEAT } from '../../src/game/story';
 import { GATE_BARS, GATE_RUNGS, type GateId } from '../../src/game/gateBars';
-import { gunPrice, MAX_TIER, stockAt, upgradePrice, type Fit } from '../../src/game/outfit';
+import { gunPrice, MAX_TIER, stockAt, upgradeFits, upgradePrice, U_TURRETS, type Fit } from '../../src/game/outfit';
 import { C_SHUTTLE, CLASSES, starterCredits } from '../../src/game/races';
 import { loadoutOf, rating, type Loadout } from '../../src/game/rating';
 import { STORY_SCENARIOS, type StoryScenario } from '../../src/game/scenarios';
@@ -102,6 +102,27 @@ export function purchaseLadder(gate: GateId): Rung[] {
     if (guns.some((g, i) => g.tier !== loadout.guns[i].tier)) {
       loadout = { ...loadout, guns };
       add('guns');
+    }
+    // The auto turrets: a branch off the guns rung (the chain below is untouched, so its rungs keep their cost and score):
+    // MK I, MK II, MK III, then MK III with shields I to III.
+    if (upgradeFits(cls, U_TURRETS)) {
+      const trunk = { cost, loadout };
+      for (let mk = 1; mk <= MAX_TIER; mk++) {
+        cost += upgradePrice(cls, mk, U_TURRETS);
+        const upgrades: Loadout['upgrades'] = [...loadout.upgrades];
+        upgrades[U_TURRETS] = mk;
+        loadout = { ...loadout, upgrades };
+        add(`turrets ${mk}`);
+      }
+      for (let mk = 1; mk <= MAX_TIER; mk++) {
+        cost += upgradePrice(cls, mk);
+        const upgrades: Loadout['upgrades'] = [...loadout.upgrades];
+        upgrades[0] = mk;
+        loadout = { ...loadout, upgrades };
+        add(`turrets 3 + shields ${mk}`);
+      }
+      cost = trunk.cost;
+      loadout = trunk.loadout;
     }
     for (const [index, system] of [[0, 'shields'], [2, 'thrusters'], [1, 'engines'], [3, 'boost']] as const) {
       for (let mk = 1; mk <= MAX_TIER; mk++) {
@@ -240,6 +261,50 @@ export function gateBar(gate: GateId, difficulty: number, allyCount: number): nu
 `);
 }
 
+/**
+ * The over-bar audit (npm run gates -- --audit): for every calibrated bar, every rung in that gate's ladder rated at or above
+ * the bar and costing up to 1.5 times the bar's rung, 12 seeds of each of the gate's fights; prints any that win under 50%
+ * (a cheap ship rated over the bar that cannot win the gate's fights: the rating's turret term must not let one through).
+ */
+async function audit(): Promise<void> {
+  const seeds = 12, count = Number(process.env.GATE_WORKERS ?? 12);
+  const ladders = new Map(GATES.map((gate) => [gate, purchaseLadder(gate)]));
+  interface Cell { gate: GateId; diff: number; allies: number; bar: number; rungs: number[] }
+  const cells: Cell[] = [];
+  for (const gate of GATES) {
+    const ladder = ladders.get(gate)!;
+    GATE_RUNGS[gate].forEach((row, diff) => row.forEach((at, allies) => {
+      const bar = ladder[at];
+      if (!bar) return;
+      const rungs = ladder.flatMap((r, i) => (i !== at && r.score >= bar.score && r.cost <= bar.cost * 1.5 ? [i] : []));
+      if (rungs.length) cells.push({ gate, diff, allies, bar: at, rungs });
+    }));
+  }
+  const total = cells.reduce((n, c) => n + c.rungs.length * GATE_FIGHTS[c.gate].length * seeds, 0);
+  console.log(`AUDIT: ${cells.length} bars, ${total} trials, ${count} workers`);
+  const pool = workerPool(count);
+  const flagged: string[] = [];
+  let done = 0;
+  try {
+    await Promise.all(cells.flatMap((c) => c.rungs.map(async (i) => {
+      const rung = ladders.get(c.gate)![i], bar = ladders.get(c.gate)![c.bar];
+      let worst = 1, worstKey = '';
+      for (const key of GATE_FIGHTS[c.gate]) {
+        const wins = (await Promise.all(Array.from({ length: seeds }, (_, k) => pool.run({ key, loadout: rung.loadout, diff: c.diff, allies: c.allies, seed: k + 1 })))).filter(Boolean).length;
+        if (wins / seeds < worst) { worst = wins / seeds; worstKey = key; }
+      }
+      done++;
+      if (worst < 0.5) {
+        const line = `${c.gate}, difficulty ${c.diff}, allies ${c.allies}: bar ${CLASSES[bar.loadout.cls].name} ${bar.step} (rating ${bar.score}, ${bar.cost} CR); ${CLASSES[rung.loadout.cls].name} ${rung.step} (rating ${rung.score}, ${rung.cost} CR) wins ${Math.round(worst * seeds)}/${seeds} of ${worstKey}`;
+        flagged.push(line);
+        console.log('FLAG ' + line);
+      }
+    })));
+  } finally { await pool.close(); }
+  console.log(`AUDIT done: ${done} rungs checked, ${flagged.length} flagged`);
+  if (flagged.length) process.exitCode = 1;
+}
+
 async function calibrate(): Promise<void> {
   const quick = process.argv.includes('--quick');
   const seeds = quick ? 8 : 32;
@@ -344,6 +409,8 @@ if (!isMainThread && !(workerData as { tune?: boolean } | null)?.tune) {
   stepBars(bars, indexes, new Map(GATES.map((gate) => [gate, purchaseLadder(gate)])));
   writeTable(bars, indexes, 32);
   console.log('Re-stepped src/game/gateBars.ts');
+} else if (basename(process.argv[1] ?? '') === 'gates.mjs' && process.argv.includes('--audit')) {
+  audit().catch((error) => { console.error(error); process.exitCode = 1; });
 } else if (basename(process.argv[1] ?? '') === 'gates.mjs') {
   calibrate().catch((error) => { console.error(error); process.exitCode = 1; });
 }

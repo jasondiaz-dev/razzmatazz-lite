@@ -1,4 +1,4 @@
-import { FIXED, TIER_DMG, upgradeStats, type Upgrades } from './outfit';
+import { FIXED, TIER_DMG, U_TURRETS, upgradeFits, upgradeStats, type Upgrades } from './outfit';
 import { CLASSES, modelId } from './races';
 import { voxelModel } from './shipModels';
 import type { StackModel } from '../render/stack';
@@ -34,7 +34,16 @@ export function stockLoadout(race: number, cls: number, model: StackModel, skimm
   return { ...stock, upgrades: [...stock.upgrades] as Loadout['upgrades'], guns: stock.guns.map((g) => ({ ...g })), skimmer };
 }
 
-export function rating(l: Loadout): number {
+/**
+ * What a turret level adds to the rating: a constant per Mk (docs/turrets.md). A term proportional to the turrets' damage
+ * a second times their hit rate was tried first (AUTO_W over 0.25 to 8) and failed both fitting rules: it rated a stock
+ * frigate's cheap MK I above a freighter with MK III that beats it in the tail fight, because the frigate's hull alone is
+ * rated 48 and its turrets cannot be told from a light hull's by their damage (a light hull's turrets do a quarter of it).
+ * Level 0, and a hull with no room for the ring, add exactly 0.
+ */
+export const AUTO_RATING: readonly number[] = [0, 10, 30, 50];
+
+export function rating(l: Loadout, perMk: readonly number[] = AUTO_RATING): number {
   const hull = CLASSES[l.cls];
   const stats = upgradeStats(l.cls, l.upgrades);
   const shield = stats.shield * (l.skimmer ? 1.15 : 1);
@@ -53,5 +62,8 @@ export function rating(l: Loadout): number {
   // and shake pursuit, further agility adds less.
   const mobility = (stats.turn * stats.speed / 189) ** 7 * stats.boostMax;
   const agility = 75 * mobility / (1 + mobility);
-  return Math.max(1, Math.round(hullPoints + shield / 18 + guns + agility + 3 * hull.missiles));
+  // (Auto turrets fire by themselves; level 0 adds exactly 0.)
+  const level = l.upgrades[U_TURRETS] ?? 0;
+  const turrets = upgradeFits(l.cls, U_TURRETS) && level > 0 ? perMk[Math.min(level, perMk.length - 1)] : 0;
+  return Math.max(1, Math.round(hullPoints + shield / 18 + guns + agility + 3 * hull.missiles + turrets));
 }

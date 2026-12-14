@@ -16,7 +16,7 @@ import { runTrialFight } from '../gate/calibrate';
 import { DIFFICULTY_NAMES, D_NORMAL } from '../../src/game/difficulty';
 import { AUTO_CAPITAL_REACH, AUTO_CLASS_DMG, AUTO_LEVELS } from '../../src/game/outfit';
 import { C_DESTROYER, C_FIGHTER, C_FREIGHTER, C_FRIGATE, C_TRANSPORT, CLASSES } from '../../src/game/races';
-import { loadoutOf, type Loadout } from '../../src/game/rating';
+import { loadoutOf, rating, type Loadout } from '../../src/game/rating';
 import { scenarioByKey, upgrade, type Scenario } from '../../src/game/scenarios';
 import { crossing } from './rig';
 
@@ -29,7 +29,7 @@ if (process.env.CD) (JSON.parse(process.env.CD) as number[]).forEach((v, i) => {
 if (process.env.CR) AUTO_CAPITAL_REACH.v = Number(process.env.CR);
 const DIFF = Math.max(0, DIFFICULTY_NAMES.indexOf((process.env.DIFF ?? 'normal').toUpperCase())) || (process.env.DIFF?.toLowerCase() === 'easy' ? 0 : D_NORMAL);
 
-interface Out { win: number; len: number; auto: number; total: number; hullDmg: number; shots?: number; hits?: number; aShots?: number; aHits?: number; err?: string }
+interface Out { win: number; len: number; auto: number; total: number; hullDmg: number; shots?: number; hits?: number; aShots?: number; aHits?: number; err?: string; ratings?: number[]; term?: number }
 const toOut = (f: Fight): Out => ({ win: f.winner === 'A' ? 1 : 0, len: f.len, auto: f.autoDmg[0], total: f.dmgS[1] + f.dmgH[1], hullDmg: f.dmgH[1], aShots: f.autoShots[0], aHits: f.autoHits[0] });
 
 const stocks = new Map<number, Loadout>();
@@ -57,7 +57,7 @@ const destroyer = (key: string, turrets: number) => (seed: number): Out => {
 };
 const hit = (level: number) => (seed: number): Out => { const c = crossing(level, 1, 24, seed); return { win: 0, len: 0, auto: 0, total: 0, hullDmg: 0, shots: c.shots, hits: c.hits }; };
 
-interface Row { id: string; label: string; target: string; run: (seed: number) => Out; lo?: number; hi?: number; minLen?: number }
+interface Row { rr?: boolean; id: string; label: string; target: string; run: (seed: number) => Out; lo?: number; hi?: number; minLen?: number }
 const T = (n: number): [number, number, number, number, number] => [0, 0, 0, 0, n];
 const ROWS: Row[] = [
   { id: 'tail-frigate-0', label: 'FRIGATE, no turrets: tail', target: 'reference (0 of 4 before)', run: tail(C_FRIGATE, T(0)) },
@@ -89,6 +89,34 @@ const ROWS: Row[] = [
   { id: 'hit-3', label: 'MK III: K_AUTO hit rate, crossing fighter', target: 'HIT[3]', run: hit(3) },
 ];
 
+// ---- the rating fit (Task 7): rating_rank's fights over more loadouts, with the rating at each candidate AUTO_W ----
+// (The rating's turret term, fitted over rating_rank's fights: a constant per Mk, MK I / II / III. A term proportional to the
+// turrets' damage was tried first, AUTO_W 0.25 to 8, and failed: see docs/turrets.md.)
+const CANDIDATES: number[][] = [[10, 30, 50], [10, 25, 40], [15, 35, 55], [5, 20, 40], [10, 40, 60], [20, 40, 60], [10, 30, 60]];
+type Tier = 'stock' | 'shields Mk I' | 'upgraded' | number | 'upgraded + MK III' | 'shields III + MK III';
+const rrRun = (cls: number, tier: Tier, kind: 'tail' | 'enforcers') => (seed: number): Out => {
+  let ratings: number[] = [], term = 0;
+  const fit = (s: import('../../src/game/world').Ship): void => {
+    if (tier === 'shields Mk I') s.setUpgrades([1, 0, 0, 0]);
+    else if (tier === 'upgraded') upgrade(s);
+    else if (tier === 'upgraded + MK III') upgrade(s, 3);
+    else if (tier === 'shields III + MK III') s.setUpgrades([3, 0, 0, 0, 3]);
+    else if (typeof tier === 'number') s.setUpgrades([0, 0, 0, 0, tier]);
+    const l = loadoutOf(s, false);
+    ratings = CANDIDATES.map((c) => rating(l, [0, ...c]));
+    term = l.upgrades[4] && l.cls >= 2 ? 1 : 0;
+  };
+  const sc: Scenario = kind === 'tail' ? scenario(cls, 'tail', 300) : { ...scenario(cls, 'enforcers', 600), waves: [[C_FIGHTER], [C_FRIGATE]], mustLive: true } as Finale;
+  return { ...toOut(fight(sc, seed, { diff: DIFF, fit, setup: storySetup(kind) })), ratings, term };
+};
+const RR: [string, number, Tier][] = [];
+for (const [name, cls] of [['FIGHTER', C_FIGHTER], ['SHUTTLE', 1], ['TRANSPORT', C_TRANSPORT], ['FRIGATE', C_FRIGATE], ['DESTROYER', C_DESTROYER]] as const)
+  for (const tier of ['stock', 'shields Mk I', 'upgraded'] as const) RR.push([`${name} ${tier}`, cls, tier]);
+for (const lv of [1, 2, 3]) RR.push([`FRIGATE MK ${'I'.repeat(lv)}`, C_FRIGATE, lv]);
+RR.push(['FREIGHTER MK III', C_FREIGHTER, 3], ['TRANSPORT MK III', C_TRANSPORT, 3], ['FRIGATE upgraded + MK III', C_FRIGATE, 'upgraded + MK III'], ['FREIGHTER shields III + MK III', C_FREIGHTER, 'shields III + MK III']);
+for (const [label, cls, tier] of RR) for (const kind of ['tail', 'enforcers'] as const)
+  ROWS.push({ rr: true, id: `rr:${label}:${kind}`, label, target: 'rating fit', run: rrRun(cls, tier, kind) });
+
 interface Job { row: string; seed: number }
 if (!isMainThread) {
   parentPort!.on('message', (j: Job) => {
@@ -101,7 +129,7 @@ if (!isMainThread) {
   const [a, b] = (process.env.SEEDS ?? '1-96').split('-').map(Number);
   const seeds = Array.from({ length: (b ?? a) - a + 1 }, (_, i) => a + i);
   const pick = process.env.ROWS ? new RegExp(process.env.ROWS) : null;
-  const rows = ROWS.filter((r) => !pick || pick.test(r.id));
+  const rows = ROWS.filter((r) => (pick ? pick.test(r.id) : !r.rr));
   const jobs: Job[] = rows.flatMap((r) => seeds.map((seed) => ({ row: r.id, seed })));
   const results = new Map<string, Out[]>();
   const total = jobs.length;
@@ -113,7 +141,7 @@ if (!isMainThread) {
     const pct = (x: number): string => `${x.toFixed(0)}%`;
     console.log(`\nDIFFICULTY ${DIFFICULTY_NAMES[DIFF]}, seeds ${seeds[0]}-${seeds[seeds.length - 1]}`);
     console.log(`AUTO_LEVELS ${JSON.stringify(AUTO_LEVELS.map((l) => ({ ...l, wobbleDeg: +((l.wobble * 180) / Math.PI).toFixed(2) })))}`);
-    for (const r of rows) {
+    for (const r of rows.filter((q) => !q.rr)) {
       const o = results.get(r.id) ?? [];
       if (o.length && o.every((x) => x.err)) { console.log(`${r.id.padEnd(20)} not staged on this difficulty (${o[0].err})`); continue; }
       const win = (100 * o.reduce((s, x) => s + x.win, 0)) / Math.max(1, o.length);
@@ -138,6 +166,7 @@ if (!isMainThread) {
     for (const [c, t] of [['dest1-0', 'dest1-3'], ['dest2-0', 'dest2-3']] as const) {
       if (g(c) && g(t)) console.log(`${t}: turrets ${g(t)!.ratio.toFixed(1)}% of the battery's damage (max 20); destroyer hull taken ${g(c)!.hull.toFixed(1)}% -> ${g(t)!.hull.toFixed(1)}% (within 10 points: ${Math.abs(g(c)!.hull - g(t)!.hull) <= 10 ? 'ok' : 'NO'}); ${g(t)!.ratio <= 20 ? 'ok' : 'TURRETS TOO STRONG'}`);
     }
+    if (rows.some((r) => r.rr)) fitWeight(rows.filter((r) => r.rr), results);
     process.exit(0);
   };
   const workers = Array.from({ length: n }, () => {
@@ -153,4 +182,37 @@ if (!isMainThread) {
   });
   for (const next of workers) next();
   if (!total) finish();
+}
+
+// ---- AUTO_W: the weight that ranks the loadouts best against what the fights say (Spearman) -----------------------------------
+function ranks(v: number[]): number[] { return v.map((x) => v.filter((y) => y < x).length + (v.filter((y) => y === x).length + 1) / 2); }
+function spearman(a: number[], b: number[]): number {
+  const c = (r: number[]): number[] => r.map((x) => x - (r.length + 1) / 2), x = c(ranks(a)), y = c(ranks(b));
+  return x.reduce((t, v, i) => t + v * y[i], 0) / (Math.hypot(...x) * Math.hypot(...y));
+}
+function fitWeight(rows: Row[], results: Map<string, Out[]>): void {
+  const labels = [...new Set(rows.map((r) => r.label))];
+  const get = (label: string, kind: string): { win: number; ratings: number[]; term: number } | null => {
+    const o = results.get(`rr:${label}:${kind}`);
+    return o?.length ? { win: o.reduce((t, x) => t + x.win, 0) / o.length, ratings: o[0].ratings!, term: o[0].term! } : null;
+  };
+  const data = labels.map((l) => ({ label: l, tail: get(l, 'tail'), enf: get(l, 'enforcers') })).filter((d) => d.tail && d.enf);
+  console.log('RATING FIT: loadout, tail win, enforcers win, rating at per-Mk constants ' + CANDIDATES.map((c) => c.join('/')).join('  '));
+  for (const d of data) console.log(`  ${d.label.padEnd(32)} tail ${(100 * d.tail!.win).toFixed(0).padStart(3)}%  enf ${(100 * d.enf!.win).toFixed(0).padStart(3)}%  ${d.tail!.ratings.join(' / ')}`);
+  // (The original 15 loadouts are the Spearman set, as rating_rank has them; the turret ones are the extra rows the pairwise rule polices.)
+  const base = data.filter((d) => !d.label.includes('MK') && !d.label.includes('FREIGHTER'));
+  let best = -1, bestMin = -2;
+  CANDIDATES.forEach((cand, k) => {
+    const set = data.filter((d) => !d.label.includes('+ MK III'));
+    const rt = spearman(set.map((d) => d.tail!.ratings[k]), set.map((d) => d.tail!.win)), re = spearman(set.map((d) => d.enf!.ratings[k]), set.map((d) => d.enf!.win));
+    const rt0 = spearman(base.map((d) => d.tail!.ratings[k]), base.map((d) => d.tail!.win)), re0 = spearman(base.map((d) => d.enf!.ratings[k]), base.map((d) => d.enf!.win));
+    // The pairwise rule: no turret loadout rated more than 10 above one that beats it by 25+ win-rate points.
+    const bad: string[] = [];
+    for (const a of data.filter((d) => d.tail!.term > 0)) for (const b of data) for (const kind of ['tail', 'enf'] as const)
+      if (b[kind]!.win - a[kind]!.win >= 0.25 && a[kind]!.ratings[k] > b[kind]!.ratings[k] + 10) bad.push(`${a.label} (${a[kind]!.ratings[k]}) over ${b.label} (${b[kind]!.ratings[k]}) in ${kind}`);
+    const lowest = Math.min(rt, re);
+    console.log(`  MK ${cand.join('/').padEnd(9)} Spearman (all loadouts) tail ${rt.toFixed(3)} enf ${re.toFixed(3)}; (the 15 originals) tail ${rt0.toFixed(3)} enf ${re0.toFixed(3)}; pairwise breaches ${bad.length}${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''}`);
+    if (rt >= 0.8 && re >= 0.8 && !bad.length && lowest > bestMin) { bestMin = lowest; best = k; }
+  });
+  console.log(best >= 0 ? `  => per-Mk constants ${CANDIDATES[best].join(' / ')} (lowest Spearman ${bestMin.toFixed(3)})` : '  => no candidate passes both rules');
 }

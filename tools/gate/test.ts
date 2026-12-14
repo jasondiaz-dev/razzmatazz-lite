@@ -6,7 +6,7 @@ import { GATE_BARS, GATE_RUNGS, gateBar, type GateId } from '../../src/game/gate
 import { ALLY_FLAGS, GATE_FIGHTS, allyCounts, buyableHulls, purchaseLadder, runTrial, storyScenario, type Rung } from './calibrate';
 import { generateMissions } from '../../src/game/economy';
 import { MAX_TIER, UPGRADE_NAMES, stockAt } from '../../src/game/outfit';
-import { C_DESTROYER, C_FIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, CLASSES } from '../../src/game/races';
+import { C_DESTROYER, C_FIGHTER, C_FREIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, CLASSES } from '../../src/game/races';
 import { loadoutOf, rating, type Loadout } from '../../src/game/rating';
 import { scenarioByKey, upgrade, type Scenario, type Staged } from '../../src/game/scenarios';
 import { TRENCH_SURFACE, surfaceDefOf, surfaceIndexOf } from '../../src/world/surface';
@@ -102,12 +102,18 @@ check('rating_rank', () => {
   const seeds = Number(process.env.GATE_SEEDS ?? 12);
   ok(Number.isInteger(seeds) && seeds > 0, 'GATE_SEEDS must be a positive integer');
   const results: { loadout: string; rating: number; tail: number; enforcers: number }[] = [];
-  for (const cls of [C_FIGHTER, C_SHUTTLE, C_TRANSPORT, C_FRIGATE, C_DESTROYER]) {
-    for (const tier of ['stock', 'shields Mk I', 'upgraded']) {
+  // Every hull at stock, with shields Mk I and fully upgraded; then the auto turrets: a frigate at MK I, II and III, a freighter
+  // and a transport at MK III.
+  const loadouts: { cls: number; tier: string }[] = [];
+  for (const cls of [C_FIGHTER, C_SHUTTLE, C_TRANSPORT, C_FRIGATE, C_DESTROYER]) for (const tier of ['stock', 'shields Mk I', 'upgraded']) loadouts.push({ cls, tier });
+  for (const [cls, mk] of [[C_FRIGATE, 1], [C_FRIGATE, 2], [C_FRIGATE, 3], [C_FREIGHTER, 3], [C_TRANSPORT, 3]]) loadouts.push({ cls, tier: `turrets Mk ${'I'.repeat(mk)}` });
+  {
+    for (const { cls, tier } of loadouts) {
       let score = 0;
       const fit = (s: Ship): void => {
         if (tier === 'shields Mk I') s.setUpgrades([1, 0, 0, 0]);
         if (tier === 'upgraded') upgrade(s);
+        if (tier.startsWith('turrets Mk ')) s.setUpgrades([0, 0, 0, 0, tier.length - 'turrets Mk '.length]);
         score = rating(loadoutOf(s, false));
       };
       const tail = scenario(cls, 'tail', 300);
