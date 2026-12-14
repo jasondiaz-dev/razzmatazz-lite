@@ -73,6 +73,8 @@ export const ROLE_PLAYER = 0, ROLE_MERCHANT = 1, ROLE_PATROL = 2, ROLE_PIRATE = 
 export const ENFORCER_GAP = 10;
 /** Story ships sent in for the pilots beyond the first in a session (docs/coop-story.md): they withdraw with the beat's own. */
 export const PARTY_TAG = 'party';
+/** How far from its haunt a side episode's pirate pack goes after prey (units). */
+export const SIDE_PACK_LEASH = 3000;
 /** A ship the story marks for the pilot (gold on the radar and map, bracketed on the HUD): tagged, and not one of the party's extra fighters. */
 export const storyMark = (s: { tag: string }): boolean => !!s.tag && s.tag !== PARTY_TAG;
 /** How much more of a story ship there is for each pilot beyond the first in a session (hull and shield). */
@@ -1801,7 +1803,7 @@ export class World implements StoryHost {
     // Story hunters (the tail, enforcers, the hauler, the Ashgrave) follow the pilot through the gate;
     // a ship Razz is escorting cannot, and is left behind.
     if (!debug && this.ships.some((s) => s.alive && s.tag === 'vip')) this.story.onEvent('abandoned');
-    const followers = viaGate ? this.ships.filter((s) => s.alive && s.tag && s.tag !== 'vip' && s.tag !== 'pirates' && !s.pilot) : [];
+    const followers = viaGate ? this.ships.filter((s) => s.alive && s.tag && s.tag !== 'vip' && s.tag !== 'pirates' && !(s.tag === PARTY_TAG && this.story.sideBeat?.spawn === 'pirates') && !s.pilot) : [];
     this.ships.length = 0;
     for (const pilot of this.pilots) {
       this.ships.push(pilot.ship);
@@ -6352,7 +6354,17 @@ export class World implements StoryHost {
   /** CONTINUE THE STORY (the journal, in an interlude): in a session, a vote of the party. */
   storyContinue(pilot: Pilot): boolean {
     if (this.coop) return this.coop.goOn(pilot);
-    return this.story.continueStory();
+    return this.story.side ? this.story.leaveSide() : this.story.continueStory();
+  }
+
+  /** Whether the host pilot cannot dock at a named station of a sector now (a side episode that ends there is not offered). */
+  storyBarred(name: string, sector = 0): boolean {
+    const st = this.stations.find((q) => q.def.name === name);
+    if (st && this.sectorIndex === sector) return this.dockBarred(st) || (st.lawful && this.host.standing[st.def.race] <= -50);
+    const def = SECTORS[sector]?.stations.find((q) => q.name === name);
+    if (!def) return false;
+    if (def.name === 'GLASSWAKE ARCHIVE' && !this.keyHeld('clearance')) return true;
+    return def.type !== ST_DEN && this.host.standing[def.race] <= -50;
   }
 
   /** The story as a session's host tells its guests: its record, and its channel with the story's ships' tags. Null: no story. */
@@ -6412,7 +6424,8 @@ export class World implements StoryHost {
         const anchor = this.ships.find((s) => s.alive && s.tag === 'pirates') ?? h;
         this.spawnPirates(n, anchor.x, anchor.y, h).forEach((s, i) => {
           s.tag = PARTY_TAG;
-          if (foe) s.label = foe;
+          // (Named apart: only the counted ships carry the beat's foe label.)
+          if (foe) s.label = `${foe} WING`;
           s.committed = true;
           s.target = others.length ? others[i % others.length].ship : h;
         });
@@ -6588,6 +6601,9 @@ export class World implements StoryHost {
     if (b?.spawn !== 'enforcers' && this.ships.some((s) => s.alive && s.tag === 'escort')) this.storyDismiss('escort');
     // (The party's extra fighters go with the fight they came for: won, lost, retried or moved on.)
     if (!st.fighting && this.ships.some((s) => s.alive && s.tag === PARTY_TAG)) this.storyDismiss(PARTY_TAG);
+    // (A side episode's pack stays in its own sector, and so do its extras: they never fight where the party has gone on.)
+    const sb = st.sideBeat;
+    if (sb?.spawn === 'pirates' && sb.sector !== undefined && this.sectorIndex !== sb.sector && this.ships.some((s) => s.alive && s.tag === PARTY_TAG)) this.storyDismiss(PARTY_TAG);
     const kind = st.currentSpawn;
     if (!kind || !st.fighting) return;
     const tag = spawnTag(kind);
@@ -7759,8 +7775,11 @@ export class World implements StoryHost {
   private pirateTarget(s: Ship, range: number): Ship | null {
     const gang = s.tag || s.role === ROLE_BOSS ? 0 : this.gangPower(s);
     let best: Ship | null = null, bd = range, stalk: Ship | null = null, sd = range;
+    // (A side episode's pack waits at her haunt for the party: she takes no prey that is far from it.)
+    const keepHaunt = s.tag === 'pirates' && s.hauntX === s.hauntX;
     for (const o of this.ships) {
       if (!o.alive || o === s || o.cloaked || !this.hostile(s, o) || this.sheltered(o)) continue;
+      if (keepHaunt && Math.hypot(o.x - s.hauntX, o.y - s.hauntY) > SIDE_PACK_LEASH) continue;
       const d = Math.hypot(o.x - s.x, o.y - s.y);
       if (gang > 0 && this.tooStrong(s, o, gang)) { if (d < sd) { sd = d; stalk = o; } continue; }
       if (d < bd) { bd = d; best = o; }
@@ -7806,7 +7825,7 @@ export class World implements StoryHost {
         const keep = s.target && s.target.alive && Math.hypot(s.target.x - s.x, s.target.y - s.y) < 2000 + s.length && !this.sheltered(s.target)
           && !(s.target.pilot && this.tooStrong(s, s.target, this.gangPower(s)));
         if (keep) s.stalk = null;
-        else s.target = this.pirateTarget(s, s.tag ? 9000 * this.layout : 1500 + s.length);
+        else s.target = this.pirateTarget(s, s.tag === 'pirates' ? SIDE_PACK_LEASH : s.tag ? 9000 * this.layout : 1500 + s.length);
       } else if (s.mother) {
         // Carrier wing: fight what threatens the carrier, otherwise fly escort.
         if (!s.mother.alive) s.mother = null;

@@ -70,7 +70,8 @@ export class CoopStory {
   /** A pilot asks to CONTINUE THE STORY in an interlude. True if the ask was taken (the call comes once a majority has asked). */
   goOn(p: Pilot): boolean {
     const st = this.w.story;
-    if (!st.interlude || !st.goalsMet || st.side || !this.party().includes(p)) return false;
+    // (While an episode runs the same ask is LEAVE THE SIDE STORY: the party settles it the way it settles CONTINUE.)
+    if (!st.interlude || !(st.goalsMet || st.side) || !this.party().includes(p)) return false;
     this.syncCont();
     this.cont.add(p.id);
     this.settleCont();
@@ -109,7 +110,7 @@ export class CoopStory {
   }
 
   private syncCont(): void {
-    const st = this.w.story, key = st.interlude ? `${st.id}` : '';
+    const st = this.w.story, key = st.interlude ? `${st.id}|${st.side?.ep ?? ''}` : '';
     if (key !== this.contKey) { this.contKey = key; this.cont.clear(); }
     const ids = new Set(this.party().map((p) => p.id));
     for (const id of [...this.cont]) if (!ids.has(id)) this.cont.delete(id);
@@ -118,10 +119,12 @@ export class CoopStory {
   /** A majority has asked to go on (half, with the host): the contact calls, as soon as the channel is free for it. */
   private settleCont(): void {
     const st = this.w.story;
-    if (!st.interlude || st.side || !this.cont.size) return;
-    if (!st.goalsMet) { this.cont.clear(); return; }
+    if (!st.interlude || !this.cont.size) return;
+    if (!st.side && !st.goalsMet) { this.cont.clear(); return; }
     const n = this.party().length, k = this.cont.size;
-    if ((k * 2 > n || (k * 2 === n && this.cont.has(this.w.host.id))) && st.continueStory()) this.cont.clear();
+    if (k * 2 > n || (k * 2 === n && this.cont.has(this.w.host.id))) {
+      if (st.side ? st.leaveSide() : st.continueStory()) this.cont.clear();
+    }
   }
 
   /** The reply the votes settle on now, or -1 (not yet). */

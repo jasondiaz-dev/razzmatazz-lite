@@ -1651,6 +1651,8 @@ export interface StoryHost {
   distanceTo(name: string, kind: 'station' | 'planet'): number;
   /** Whether a pilot of the party is docked at the named station. */
   storyDocked?(name: string): boolean;
+  /** Whether the host pilot cannot dock at the named station (of `sector`, default 0) now: hostile standing, or no clearance. */
+  storyBarred?(name: string, sector?: number): boolean;
   /**
    * Pay the beat's credits (or a contact's). `key` names the payout ('beat:<id>', or '<beat>:<reply>'): in a
    * session a guest is paid each payout of the campaign once (World.storyPayees).
@@ -1758,6 +1760,8 @@ export interface StorySave {
   interlude?: InterludeSave;
   /** A side episode beat running inside `interlude`, replayed from its start on load. */
   side?: { ep: string; beat: string };
+  /** Side episodes put off (LATER, a failure, LEAVE THE SIDE STORY) with the job count they were put off at: offered again after the next job. */
+  deferred?: [string, number][];
   /** A session's campaign: its id, under which a guest's record of story payouts is kept (World.storyPayees). */
   campaign?: string;
 }
@@ -1896,6 +1900,12 @@ export class Story {
     return null;
   }
 
+  /** Whether the episode `pendingEpisode` names was put off: its contact calls again after the next job. */
+  get pendingDeferred(): boolean {
+    const ep = this.pendingEpisode, def = ep ? this.sideDeferred.get(ep.id) : undefined;
+    return def !== undefined && !!this.il && this.il.jobs <= def;
+  }
+
   /** The beat actually being played: the active side beat in an interlude, else `current`. */
   get playing(): Beat | null {
     return this.sideBeat ?? this.current;
@@ -1980,6 +1990,22 @@ export class Story {
     if (this.mirror) { this.relay?.('go'); return true; }
     if (this.line >= 0 && this.ilPhase !== 'close') return false;
     this.ring(d.call, 'call');
+    return true;
+  }
+
+  /**
+   * Razz gives up the side episode that is running (the journal's LEAVE THE SIDE STORY): a quiet failure. No pay,
+   * no log line, its ships go home, and it is offered again after the next job. A guest's copy asks the host.
+   */
+  leaveSide(): boolean {
+    if (!this.side || !this.il) return false;
+    if (this.mirror) { this.relay?.('go'); return true; }
+    const ep = this.side.ep;
+    this.dismissSideSpawns(ep);
+    this.sideDeferred.set(ep, this.il.jobs);
+    this.il.hush = true;
+    this.failReason = '';
+    this.endSide();
     return true;
   }
 
@@ -2245,6 +2271,19 @@ export class Story {
     this.entryLog = this.log.length;
   }
 
+  /** A taken episode starts from its first beat: what an earlier try left (outcome flags, log lines) is cleared, so a retry logs nothing twice. Pay is kept in `paid`, so it is never paid twice. */
+  private freshEpisode(epId: string): void {
+    for (const b of SIDE_BEATS) {
+      if (SIDE_EPISODE[b.id] !== epId) continue;
+      this.flags.delete(`${b.id}:ok`);
+      this.flags.delete(`${b.id}:fail`);
+      for (const rec of [b.log, b.logFail]) {
+        if (!rec) continue;
+        for (let i = this.log.length - 1; i >= 0; i--) if (this.log[i] === rec) this.log.splice(i, 1);
+      }
+    }
+  }
+
   private dismissSideSpawns(epId?: string): void {
     const tags = new Set<string>();
     if (this.sideBeat?.spawn) tags.add(spawnTag(this.sideBeat.spawn));
@@ -2256,6 +2295,8 @@ export class Story {
   }
 
   private endSide(): void {
+    // (An episode's end is not a check-in's cue: the next one is a full pause away.)
+    if (this.il) this.il.next = Math.max(this.il.next, this.il.t + INTERLUDE_MIN);
     this.side = null;
     this.offerEp = null;
     this.ilAct = null;
@@ -2459,7 +2500,8 @@ export class Story {
       else if (e === 'died') { this.flags.add('mara:alone'); this.logNext = b.logAlone ?? null; this.fail('YOU WERE SHOT DOWN'); }
       return;
     }
-    if (e === 'died' && b.failOnDeath && this.live && !this.complete && this.playing === b) {
+    // (A side fight whose ships have not come yet, Razz being in another sector, was never begun: dying is no loss.)
+    if (e === 'died' && b.failOnDeath && this.live && !this.complete && this.playing === b && !(this.side && this.pendingSpawn)) {
       // A decisive fight is never lost by dying: the other side withdraws, and Razz tries again.
       if (b.decisive) this.retry('YOU WERE SHOT DOWN');
       else this.fail(this.side ? (b.failText ?? 'YOU WERE SHOT DOWN') : 'YOU WERE SHOT DOWN');
@@ -2639,7 +2681,7 @@ export class Story {
       if (a === 'take') {
         const ep = this.offerEp ? EPISODE[this.offerEp] : null;
         this.offerEp = null;
-        if (ep) { this.enterSide(ep.id, ep.first); return; }
+        if (ep) { this.freshEpisode(ep.id); this.enterSide(ep.id, ep.first); return; }
         this.hangUp();
         this.ilPhase = 'wait';
         return;
@@ -2686,7 +2728,11 @@ export class Story {
     const c = this.offered[i];
     if (this.mode !== 'choice' || !c || (c.act === 'ready' && !this.goalsMet)) return null;
     this.ilAct = c.act === 'take' || c.act === 'later' || c.act === 'ready' ? c.act : 'wait';
-    if (this.ilAct === 'later' && this.offerEp && this.il) this.sideDeferred.set(this.offerEp, this.il.jobs);
+    if (this.ilAct === 'later' && this.offerEp && this.il) {
+      this.sideDeferred.set(this.offerEp, this.il.jobs);
+      // (With the goals met the busy call would end the interlude and lose the episode: only check-ins call now.)
+      this.il.hush = true;
+    }
     this.mode = 'reply';
     this.said = c.text;
     this.script = this.resolveLines(c.reply);
@@ -2706,12 +2752,21 @@ export class Story {
     }
   }
 
+  private episodeBarred(ep: EpisodeDef): boolean {
+    for (const b of SIDE_BEATS) {
+      if (SIDE_EPISODE[b.id] === ep.id && b.trigger === 'dock' && b.target && this.host.storyBarred?.(b.target, b.sector)) return true;
+    }
+    return false;
+  }
+
   private nextEpisode(): EpisodeDef | null {
     const il = this.il;
     if (!il || this.side) return null;
     const met = this.goalsMet;
     for (const ep of EPISODES) {
       if (ep.interlude !== this.id || this.flags.has(`side:${ep.id}`)) continue;
+      // (An episode that ends at a station the host cannot dock at is not offered: it could not be finished.)
+      if (this.episodeBarred(ep)) continue;
       const def = this.sideDeferred.get(ep.id);
       if (def !== undefined && il.jobs <= def) continue;
       if (il.jobs >= ep.unlock || met) return ep;
@@ -2787,6 +2842,7 @@ export class Story {
       this.dismissSideSpawns(ep);
       this.host.storyFailed?.(`OBJECTIVE FAILED: ${this.flashText}`);
       this.sideDeferred.set(ep, this.il.jobs);
+      this.il.hush = true;
       this.endSide();
       return;
     }
@@ -2964,11 +3020,13 @@ export class Story {
     if (this.il) {
       return {
         id: this.id, keys: 1,
-        flags: this.side ? this.entryFlags.slice() : [...this.flags].filter((f) => !f.startsWith('hull:')),
+        // (A running episode beat is replayed from its start: what the world and the other story systems added meanwhile stays.)
+        flags: [...this.flags].filter((f) => !f.startsWith('hull:') && !(this.side && f.startsWith(`${this.side.beat}:`))),
         timer: -1,
-        log: this.side ? this.log.slice(0, this.entryLog) : [...this.log],
+        log: [...this.log],
         complete: this.complete, ending: this.ending, paid: [...this.paid], lean, interlude: { ...this.il },
         ...(this.side ? { side: { ...this.side } } : {}),
+        ...(this.sideDeferred.size ? { deferred: [...this.sideDeferred].filter(([, n]) => Number.isFinite(n)) } : {}),
         ...(this.campaign ? { campaign: this.campaign } : {}),
       };
     }
@@ -3025,6 +3083,11 @@ export class Story {
           const n = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : d);
           Object.assign(this.il, { t: n(il.t), next: n(il.next, INTERLUDES[save.id].checkIn), earned: n(il.earned), jobs: Math.floor(n(il.jobs)), hush: !!il.hush });
           this.lastFunds = -1;
+          for (const d of Array.isArray(save.deferred) ? save.deferred.slice(0, 16) : []) {
+            if (Array.isArray(d) && typeof d[0] === 'string' && EPISODE[d[0]]?.interlude === save.id && typeof d[1] === 'number' && Number.isFinite(d[1])) {
+              this.sideDeferred.set(d[0], Math.max(0, Math.floor(d[1])));
+            }
+          }
           const s = save.side;
           if (s && typeof s === 'object') {
             const ep = EPISODE[String(s.ep)], b = SIDE[String(s.beat)];

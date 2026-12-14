@@ -439,7 +439,7 @@ export function journalEntries(world: World, pilot: Pilot): JournalEntry[] {
       `${sb.objective.toUpperCase()}${sb.trigger === 'pirates' ? ` (${story.kills}/${sb.amount ?? 1})` : ''}`,
     ] : pending ? [
       `SIDE STORY: ${pending.title}`,
-      `${CONTACTS[pending.contact]?.name ?? 'YOUR CONTACT'} WILL CALL`,
+      `${CONTACTS[pending.contact]?.name ?? 'YOUR CONTACT'} WILL CALL${story.pendingDeferred ? ' AFTER YOUR NEXT JOB' : ''}`,
     ] : [];
     const pos = sb ? world.objectivePos() : null;
     out.push({

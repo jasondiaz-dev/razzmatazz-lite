@@ -135,14 +135,18 @@ let funds = 1000;
 let flying = true;
 let dockedAt = '';
 const dismissed: string[] = [];
+const barred = new Set<string>();
+let spawnOk = true;
+const failed: string[] = [];
 const rewards: { credits: number; text: string; key?: string }[] = [];
 
 const hostStub: StoryHost = {
-  spawnStoryShips: () => true,
+  spawnStoryShips: () => spawnOk,
+  storyBarred: (name) => barred.has(name),
   distanceTo: (name) => (dockedAt === name ? 0 : Infinity),
   storyDocked: (name) => dockedAt === name,
   storyReward: (credits, text, key) => { funds += credits; rewards.push({ credits, text, key }); },
-  storyFailed: () => {},
+  storyFailed: (text) => { failed.push(text); },
   storyDismiss: (tag) => { dismissed.push(tag); },
   storyClock: () => flying,
   storyFlying: () => flying,
@@ -160,6 +164,9 @@ function resetStub(): void {
   dockedAt = '';
   dismissed.length = 0;
   rewards.length = 0;
+  barred.clear();
+  spawnOk = true;
+  failed.length = 0;
 }
 
 function enterGate(id: string, flags: string[] = [], earned = 0, jobs = 0): Story {
@@ -224,7 +231,7 @@ test('later_defers_until_next_job', () => {
   pickChoice(st, 'NOT NOW');
   equal(st.talking, false);
   equal(st.side, null);
-  equal(st.snapshot().interlude?.hush ?? false, false);
+  equal(st.snapshot().interlude?.hush ?? false, true);
 
   // Stays quiet until another job finishes.
   runSec(st, 30);
@@ -257,11 +264,39 @@ test('offer_rings_before_busy_call', () => {
   equal(st.speaker, 'mara');
   pickChoice(st, 'NOT RIGHT NOW');
 
-  // With both episodes deferred, Locke's busy call finally rings.
-  st.update(0.5);
+  // Both deferred with the goals met: the busy call does NOT end the interlude (that would lose both episodes).
+  runSec(st, 120);
+  equal(st.talking, false);
+  equal(st.current, null);
+  equal(st.snapshot().interlude?.hush, true);
+
+  // Only the check-in calls, and it offers READY / NOT YET.
+  runSec(st, INTERLUDES.archivist.checkIn);
   equal(st.talking, true);
   equal(st.speaker, 'locke');
   hearLines(st);
+  deepEqual(st.choices.map((c) => c.act), ['ready', 'wait']);
+  pickChoice(st, 'NOT YET');
+  equal(st.current, null);
+  equal(st.talking, false);
+
+  // After the next job the deferred episode is offered again, before any check-in.
+  st.noteJob();
+  st.update(0.5);
+  equal(st.talking, true);
+  equal(st.speaker, 'jax');
+  pickChoice(st, 'NOT NOW');
+  st.update(0.5);
+  equal(st.speaker, 'mara');
+  pickChoice(st, 'NOT RIGHT NOW');
+
+  // READY at the next check-in starts the chapter.
+  runSec(st, INTERLUDES.archivist.checkIn + 5);
+  equal(st.speaker, 'locke');
+  hearLines(st);
+  pickChoice(st, 'READY');
+  for (let i = 0; i < 30 && st.interlude; i++) { hearLines(st); runSec(st, 1); }
+  equal(st.interlude, null);
   equal(st.current?.id, 'archivist');
 
   // And in hive_descent, Ida Pell rings before Locke's busy call unless skipped.
@@ -385,6 +420,143 @@ test('skip_interlude_aborts_and_dismisses', () => {
   ok(dismissed.includes('pirates'));
   const first = BEAT.archivist.lines[0];
   equal(st.text, typeof first === 'string' ? first : first.say);
+});
+
+/** Take Strand's Bounty and hear the first beat out: the fight is on, its ships sent in. */
+function takeStrand(st: Story): void {
+  runSec(st, INTERLUDE_MIN + 1);
+  equal(st.speaker, 'jax');
+  pickChoice(st, "I'M IN.");
+  pickChoice(st, 'WHO PAYS');
+  st.update(0.5);
+  equal(st.fighting, true);
+}
+
+test('leave_side_story_is_a_quiet_failure', () => {
+  resetStub();
+  shipRating = 1e6;
+  barred.add('OUTPOST KORREX'); // (Only Strand's Bounty can ring here.)
+  const st = enterGate('archivist', ['key:skimmer'], 5000, 1);
+  takeStrand(st);
+  dismissed.length = 0;
+  const logBefore = st.log.length;
+  const jobsBefore = st.snapshot().interlude?.jobs;
+
+  equal(st.leaveSide(), true);
+  equal(st.side, null);
+  equal(st.talking, false);
+  equal(st.interlude, INTERLUDES.archivist);
+  equal(st.current, null);
+  equal(rewards.length, 0);
+  equal(failed.length, 0, 'no failure message');
+  equal(st.log.length, logBefore, 'no log line');
+  equal(st.flags.has('ep_strand_fight:fail'), false);
+  equal(st.flags.has('side:strand'), false);
+  equal(st.snapshot().interlude?.jobs, jobsBefore);
+  ok(dismissed.includes('pirates'));
+  equal(st.leaveSide(), false, 'nothing to leave');
+
+  // The goals are met, yet the busy call stays quiet: the episode comes back after the next job, before a check-in.
+  runSec(st, 60);
+  equal(st.talking, false);
+  st.noteJob();
+  st.update(0.5);
+  equal(st.talking, true);
+  equal(st.speaker, 'jax');
+});
+
+test('side_episode_end_pushes_the_next_check_in', () => {
+  for (const how of ['fail', 'leave'] as const) {
+    resetStub();
+    const st = enterGate('archivist', ['key:skimmer'], 0, 1);
+    takeStrand(st);
+    // The episode runs past the check-in's time.
+    runSec(st, INTERLUDES.archivist.checkIn + 30);
+    equal(st.talking, false);
+    if (how === 'fail') st.onEvent('died');
+    else st.leaveSide();
+    equal(st.side, null);
+    // No check-in barges in right after the side contact hangs up...
+    runSec(st, INTERLUDE_MIN - 2);
+    equal(st.talking, false, how);
+    // ...but it does ring once a full pause has gone by.
+    runSec(st, 6);
+    equal(st.talking, true, how);
+    equal(st.speaker, 'locke');
+  }
+});
+
+test('episode_to_a_barred_dock_is_not_offered', () => {
+  resetStub();
+  shipRating = 1e6;
+  barred.add('OUTPOST KORREX');
+  const st = enterGate('archivist', ['key:skimmer'], 5000, 5);
+  runSec(st, INTERLUDE_MIN + 1);
+  equal(st.speaker, 'jax');
+  pickChoice(st, 'NOT NOW');
+  // Corwin's Locker ends by docking at Korrex, which this pilot cannot do: it never rings.
+  runSec(st, 60);
+  equal(st.talking, false);
+  equal(st.side, null);
+  // Once it is not barred, it is offered.
+  barred.clear();
+  st.update(0.5);
+  equal(st.speaker, 'mara');
+});
+
+test('death_before_the_side_ships_come_is_no_failure', () => {
+  resetStub();
+  const st = enterGate('archivist', ['key:skimmer'], 0, 1);
+  spawnOk = false;
+  runSec(st, INTERLUDE_MIN + 1);
+  pickChoice(st, "I'M IN.");
+  pickChoice(st, 'WHO PAYS');
+  st.update(0.5);
+  // Razz is in another sector: the ships are still pending, and nothing has been fought.
+  st.onEvent('died');
+  deepEqual(st.side, { ep: 'strand', beat: 'ep_strand_fight' });
+  equal(failed.length, 0);
+  equal(st.flags.has('ep_strand_fight:fail'), false);
+  ok(!st.log.some((l) => l.includes('DROVE YOU OFF')));
+  // Once the ships come, dying fails it.
+  spawnOk = true;
+  st.update(0.5);
+  st.onEvent('died');
+  equal(st.side, null);
+  equal(st.flags.has('ep_strand_fight:fail'), true);
+  equal(failed.length, 1);
+});
+
+test('quiet_while_an_episode_runs_and_never_offered_twice', () => {
+  resetStub();
+  shipRating = 1e6;
+  const st = enterGate('archivist', ['key:skimmer'], 5000, 1);
+  takeStrand(st);
+  const side = st.side;
+  // Goals are met, yet 120 s ring nothing: no busy call, no check-in.
+  runSec(st, 120);
+  equal(st.talking, false);
+  equal(st.speaker, 'jax');
+  deepEqual(st.side, side);
+  equal(st.current, null);
+
+  for (let i = 0; i < 3; i++) st.onKill('pirates', 'destroyed');
+  st.update(0.5);
+  equal(st.side?.beat, 'ep_strand_split');
+  pickChoice(st, 'SAME TIME');
+  equal(st.side, null);
+  equal(st.flags.has('side:strand'), true);
+
+  // A long idle plus a job never re-offers it.
+  const jax = (): boolean => st.talking && st.speaker === 'jax';
+  for (let n = 0; n < 4; n++) {
+    runSec(st, 600);
+    st.noteJob();
+    runSec(st, 30);
+    while (st.talking) { ok(!jax(), 'strand offered again'); hearLines(st); if (st.choosing) pickChoice(st, st.choices[st.choices.length - 1].text.slice(0, 5)); else break; }
+  }
+  equal(st.flags.has('side:strand'), true);
+  ok(st.side === null || st.side.ep !== 'strand');
 });
 
 test('korrex_both_routes_and_main_payoffs', () => {
@@ -517,6 +689,56 @@ test('save_and_resume_mid_episode', () => {
   equal(k2.flags.has('side:korrex'), true);
   equal(rewards.length, 1, 'ep_korrex_story payout not repeated after loading ep_korrex_deacon');
   equal(k2.snapshot().interlude?.jobs, 4);
+});
+
+test('deferrals_survive_a_save_and_a_retry_does_not_double_up', () => {
+  // LATER, save, reload: still put off until the next job.
+  resetStub();
+  const st = enterGate('archivist', ['key:skimmer'], 0, 1);
+  runSec(st, INTERLUDE_MIN + 1);
+  pickChoice(st, 'NOT NOW');
+  const raw = JSON.parse(JSON.stringify(st.snapshot())) as StorySave;
+  ok(Array.isArray(raw.deferred) && raw.deferred.length === 1, 'the deferral is saved');
+  const ld = new Story(hostStub);
+  ld.resume(raw);
+  runSec(ld, 60);
+  equal(ld.talking, false, 'not re-offered without a job');
+  ld.noteJob();
+  ld.update(0.5);
+  equal(ld.talking, true, 'offered after the next job');
+
+  // Flags and log lines the world adds during an episode survive a mid-episode save.
+  resetStub();
+  const k = enterGate('hive_descent', [], 200, 3);
+  runSec(k, INTERLUDE_MIN + 1);
+  pickChoice(k, "I'M ON MY WAY.");
+  k.flags.add('world:event');
+  k.log.push('A WORLD EVENT.');
+  const ks = JSON.parse(JSON.stringify(k.snapshot())) as StorySave;
+  ok(ks.flags.includes('world:event'), 'flag kept');
+  ok(ks.log.includes('A WORLD EVENT.'), 'log line kept');
+
+  // Leave after the first beat paid, take it again: its line is logged once, its pay is not repeated.
+  pickChoice(k, 'STAY INSIDE.');
+  k.update(0.5);
+  k.onKill('pirates', 'destroyed');
+  k.onKill('pirates', 'destroyed');
+  k.update(0.5);
+  pickChoice(k, 'CALL DEACON.');
+  equal(rewards.length, 1);
+  ok(k.leaveSide());
+  k.noteJob();
+  runSec(k, 1);
+  k.update(0.5);
+  pickChoice(k, "I'M ON MY WAY.");
+  pickChoice(k, 'STAY INSIDE.');
+  k.update(0.5);
+  k.onKill('pirates', 'destroyed');
+  k.onKill('pirates', 'destroyed');
+  k.update(0.5);
+  pickChoice(k, 'CALL DEACON.');
+  equal(rewards.length, 1, 'no second payout');
+  for (const line of k.log) equal(k.log.filter((l) => l === line).length, 1, `logged once: ${line}`);
 });
 
 // ---- 4. Real World: dock, pirates, objectivePos, journal, HUD ------------------------------------
@@ -660,6 +882,39 @@ test('world_pirates_dock_journal_and_hud', () => {
   equal(w.story.current?.id, 'hive_descent');
 });
 
+test('world_side_pack_waits_at_its_haunt', () => {
+  const w = new World(models, stacks);
+  if (w.host.docked || w.host.berthed) w.undock(w.host);
+  w.story.resume({
+    id: 'archivist', keys: 1, flags: ['key:codes', 'key:clearance', 'key:skimmer', 'glasswake:ok'],
+    timer: -1, log: [], complete: false, ending: '',
+    interlude: { by: 'locke', t: 0, next: INTERLUDES.archivist.checkIn, earned: 0, jobs: 1 },
+  });
+  quietWorld(w);
+  tickWorld(w, INTERLUDE_MIN + 1);
+  equal(w.story.speaker, 'jax');
+  worldPick(w, "I'M IN.");
+  worldPick(w, 'WHO PAYS');
+  w.loadSector(1, false);
+  tickWorld(w, 0.5);
+  const pack = w.ships.filter((s) => s.alive && s.tag === 'pirates');
+  equal(pack.length, 3);
+  const haunt = { x: pack[0].hauntX, y: pack[0].hauntY };
+  ok(pack.every((s) => Number.isFinite(s.hauntX)));
+  // Nobody of the party near: Razz is far off, and the pack keeps to its haunt (it used to hunt 9000 units out).
+  w.host.ship.x = haunt.x + (haunt.x < 9000 ? 7500 : -7500);
+  w.host.ship.y = haunt.y;
+  w.host.ship.vx = w.host.ship.vy = 0;
+  for (let t = 0; t < 60; t++) {
+    tickWorld(w, 1);
+    w.host.ship.x = haunt.x + (haunt.x < 9000 ? 7500 : -7500);
+    w.host.ship.y = haunt.y;
+    w.host.ship.vx = w.host.ship.vy = 0;
+    for (const s of pack) ok(!s.alive || Math.hypot(s.x - haunt.x, s.y - haunt.y) < 2500, `pack strayed to ${Math.round(Math.hypot(s.x - haunt.x, s.y - haunt.y))} at ${t}s`);
+  }
+  ok(pack.some((s) => s.alive));
+});
+
 // ---- 5. Co-op mirroring, votes, payouts and mid-episode join -------------------------------------
 console.log('Co-op side episodes:');
 
@@ -787,8 +1042,7 @@ test('coop_offer_vote_payout_and_mid_join', () => {
     equal(g.w.story.sideBeat?.objective, hw.story.sideBeat?.objective);
     ok(journalEntries(g.w, g.w.local)[0].lines.includes("SIDE STORY: STRAND'S BOUNTY"));
   }
-  equal(hw.storyContinue(hw.host), false);
-  equal(hw.storyContinue(A), false);
+  equal(hw.story.continueStory(), false);
 
   // A third guest joining mid-episode immediately mirrors it.
   const cy = joinGuest('CY');
@@ -864,6 +1118,96 @@ test('coop_offer_vote_payout_and_mid_join', () => {
   pump(0.6);
   equal(hw.host.credits - hostCreditsBefore, 3000, 'host replaying save is paid');
   equal(A2.credits - adaCreditsBefore, 0, 'returning guest with kept pilot is not paid twice');
+
+  // ---- Leaving, failing and the party's extras (a fresh run of Strand's Bounty) ----
+  {
+    const crew = [ben, cy, ada2];
+    const decideAll = (i: number): void => {
+      while (hw.story.talking && !hw.story.choosing) { hw.story.chars = 999; hw.storyNext(hw.host); }
+      pump(0.4);
+      for (const g of crew) g.w.storyPick(g.w.local, i);
+      hw.storyPick(hw.host, i);
+      pump(0.8, () => !hw.story.choosing);
+      while (hw.story.replying) { hw.story.chars = 999; hw.storyNext(hw.host); }
+      pump(0.6);
+    };
+    const mirrors = (f: (w: World) => void): void => { for (const g of crew) f(g.w); };
+    const party2 = [hw.host, ...hw.pilots.filter((p) => ['BEN', 'CY', 'ADA'].includes(p.name))];
+    hw.storyRating = () => 0;
+    hw.story.resume({
+      id: 'archivist', keys: 1, flags: ['key:codes', 'key:clearance', 'key:skimmer', 'glasswake:ok'],
+      timer: -1, log: [], complete: false, ending: '', campaign: hw.story.campaign,
+      interlude: { by: 'locke', t: INTERLUDE_MIN - 0.5, next: INTERLUDES.archivist.checkIn, earned: 0, jobs: 1 },
+    });
+    pump(1.5, () => hw.story.talking);
+    equal(hw.story.speaker, 'jax');
+    decideAll(0);
+    decideAll(0);
+    deepEqual(hw.story.side, { ep: 'strand', beat: 'ep_strand_fight' });
+    if (hw.sectorIndex !== 1) hw.loadSector(1, false);
+    pump(1);
+    const foes = hw.ships.filter((s) => s.alive && s.tag === 'pirates');
+    const extras = hw.ships.filter((s) => s.alive && s.tag === PARTY_TAG);
+    equal(foes.length, 3);
+    ok(extras.length >= 2);
+    ok(foes.every((s) => s.label === 'BRIGHTLINE ESCORT'), 'counted ships carry the foe label');
+    ok(extras.every((s) => s.label === 'BRIGHTLINE ESCORT WING'), `extras named apart: ${extras.map((s) => s.label)}`);
+
+    // Through a gate: the extras do not follow the party into another sector (nor does the pack).
+    hw.loadSector(0, true);
+    pump(1);
+    equal(hw.ships.filter((s) => s.alive && (s.tag === PARTY_TAG || s.tag === 'pirates')).length, 0, 'no side ships followed the gate');
+    deepEqual(hw.story.side, { ep: 'strand', beat: 'ep_strand_fight' });
+
+    // LEAVE THE SIDE STORY: the party settles it as it settles CONTINUE (a majority, or half with the host).
+    const purses = party2.map((p) => p.credits);
+    equal(ben.w.storyContinue(ben.w.local), true);
+    pump(0.5);
+    equal(hw.story.coop?.cont.length, 1);
+    deepEqual(hw.story.side, { ep: 'strand', beat: 'ep_strand_fight' });
+    equal(cy.w.storyContinue(cy.w.local), true);
+    pump(0.5);
+    deepEqual(hw.story.side, { ep: 'strand', beat: 'ep_strand_fight' }, 'two of four without the host is not a majority');
+    equal(hw.storyContinue(hw.host), true);
+    pump(0.8);
+    equal(hw.story.side, null);
+    mirrors((w) => equal(w.story.side, null));
+    equal(hw.story.flags.has('ep_strand_fight:fail'), false);
+    equal(hw.story.flags.has('side:strand'), false);
+    party2.forEach((p, i) => equal(p.credits, purses[i], `${p.name} not paid for leaving`));
+
+    // Offered again after the next job, on every screen.
+    pump(2);
+    equal(hw.story.talking, false);
+    hw.story.noteJob();
+    pump(2, () => hw.story.talking);
+    equal(hw.story.speaker, 'jax');
+    pump(0.6);
+    mirrors((w) => equal(w.story.speaker, 'jax'));
+
+    // Take it again and lose the fight: everyone returns to the interlude, nobody is paid, and it is offered again.
+    decideAll(0);
+    decideAll(0);
+    deepEqual(hw.story.side, { ep: 'strand', beat: 'ep_strand_fight' });
+    hw.loadSector(1, false);
+    pump(1);
+    equal(hw.ships.filter((s) => s.alive && s.tag === 'pirates').length, 3);
+    hw.story.onEvent('died');
+    pump(0.8);
+    equal(hw.story.side, null);
+    mirrors((w) => { equal(w.story.side, null); equal(w.story.id, 'archivist'); });
+    equal(hw.story.id, 'archivist');
+    equal(hw.story.flags.has('ep_strand_fight:fail'), true);
+    equal(hw.ships.filter((s) => s.alive && (s.tag === 'pirates' || s.tag === PARTY_TAG)).length, 0);
+    party2.forEach((p, i) => equal(p.credits, purses[i], `${p.name} not paid for a lost fight`));
+    pump(2);
+    equal(hw.story.talking, false);
+    hw.story.noteJob();
+    pump(2, () => hw.story.talking);
+    equal(hw.story.speaker, 'jax');
+    pump(0.6);
+    mirrors((w) => equal(w.story.speaker, 'jax'));
+  }
 
   for (const g of guests) if (g.s.state !== 'ended') g.s.leave();
   host.close();
