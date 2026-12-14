@@ -31,7 +31,7 @@ for (const b of BEATS) {
   if (!canFail && b.fail !== undefined) fail(`${b.id}: has a failure route but nothing that can fail it`);
   if (b.trigger !== 'talk' && (b.choices ?? []).some((c) => c.go)) fail(`${b.id}: only talk beats may route by reply`);
   if (b.ending && (b.next !== undefined || b.fail !== undefined)) fail(`${b.id}: an ending with somewhere to go`);
-  if ((b.trigger === 'station' || b.trigger === 'planet' || b.trigger === 'hive') && !b.target) fail(`${b.id}: no target`);
+  if ((b.trigger === 'station' || b.trigger === 'dock' || b.trigger === 'planet' || b.trigger === 'hive') && !b.target) fail(`${b.id}: no target`);
   if ((b.trigger === 'pirates' || b.trigger === 'boss' || b.trigger === 'escort') && !b.spawn) fail(`${b.id}: nothing spawned to fight or escort`);
   const all = [...b.lines, ...(b.choices ?? []).flatMap((c) => c.reply)].map((l) => (typeof l === 'string' ? l : l.say));
   for (const l of all) if (l.length > 116) fail(`${b.id}: line too long for the comms box (${l.length}): ${l}`);
@@ -52,10 +52,22 @@ const host: StoryHost = {
 };
 
 interface State { id: string; flags: string[] }
+const keepsWitnessFlag = (id: string, flag: string): boolean =>
+  (id === 'ghost_signal' || id === 'ghost_found') && (flag === 'mara_cuts:ok' || flag === 'met_jax');
 // These replies are walked, but their two flags have no effect on later routes or offers.
 const key = (s: State): string => BEAT[s.id].chapter === 6
-  ? `${s.id}|${(s.id === 'ghost_signal' || s.id === 'ghost_found') ? s.flags.filter((f) => f === 'mara_cuts:ok' || f === 'met_jax').sort().join(',') : ''}`
+  ? `${s.id}|${s.flags.filter((f) => keepsWitnessFlag(s.id, f)).sort().join(',')}`
   : `${s.id}|${s.flags.filter((f) => f !== 'blame_deacon' && f !== 'defend_deacon').sort().join(',')}`;
+
+for (const b of BEATS.filter((b) => b.chapter === 6)) {
+  const branches = [b.next, b.fail, b.captured].flatMap((r) => Array.isArray(r) ? r : []);
+  for (const { if: cond } of [...branches, ...(b.choices ?? [])]) {
+    for (const token of cond?.split(/[&|]/) ?? []) {
+      const flag = token.trim().replace(/^!/, '');
+      if (!keepsWitnessFlag(b.id, flag)) fail(`${b.id}: route memo key omits condition flag '${flag}'`);
+    }
+  }
+}
 
 /** A story placed at the start of a beat with these flags. */
 function at(s: State): Story {

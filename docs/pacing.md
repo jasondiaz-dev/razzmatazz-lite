@@ -30,14 +30,13 @@ trade, take jobs and upgrade. Never a gate: CONTINUE THE STORY is always there.
 
 | Before | Where | Why (fiction) | Goals | Check-in |
 |---|---|---|---|---|
-| deacon_price | Ch 1 -> 2 | Deacon watches before he talks (Mara) | earn 600, 1 job | 240 s |
-| reyes | Ch 2 -> 3 (front door) | the Navy's paperwork; heat from the tail dies down (Deacon) | earn 1000, 1 job, repair | 360 s |
+| deacon_price | Ch 1 -> 2 | Deacon watches before he talks (Mara) | earn 600, 1 job, 1 upgrade level, ship rating bar | 240 s |
+| reyes | Ch 2 -> 3 (front door) | the Navy's paperwork; heat from the tail dies down (Deacon) | earn 1000, 1 job, repair, jump codes | 360 s |
 | broker | Ch 2 -> 3 (back door) | Tallow never sees anyone the week they were shot at (Deacon) | earn 1200, 1 job, repair | 360 s |
-| archivist | Ch 3 -> 4 | the fragment goes to an archivist; days to decode (Reyes / Tallow) | earn 2000, 1 job, a frigate | 420 s |
-| offer | Ch 4 -> 5 | the Combine regroups after Graxis (Locke / Mara) | earn 2500, 1 job, 1 upgrade, repair | 480 s |
-| trench_run | Ch 5, before the Ashgrave arc, including after ONE LAST CALL | Locke works out a way past the Spindle's ward (Mara) | a destroyer, 2 upgrade levels, repair | 480 s |
-| long_call | after THE LONG GAME | Locke keeps the array listening | earn 2000, 1 job | 120 s |
-| reckoning | Ch 6, before the reckoning | the Maw takes days to reach unseen (Locke) | a destroyer, 4 upgrade levels, repair | 480 s |
+| archivist | Ch 3 -> 4 | Locke decodes the fragment and the Glasswake readings | earn 2000, 1 job, cloud-skimmer field, ship rating bar | 420 s |
+| offer | Ch 4 -> 5 | the Combine regroups after Graxis (Locke / Mara) | earn 2500, 1 job, repair, ship rating bar | 480 s |
+| trench_run | Ch 5, before the Ashgrave arc, including after ONE LAST CALL | Locke works out a way past the Spindle's ward (Mara) | 1 job, repair, ship rating bar | 480 s |
+| ghost_signal | Ch 5 -> 6 | Razz prepares to return to Kestrel Haven | repair, earn 1000, 1 job, ship rating bar | 300 s |
 
 ## Progress
 

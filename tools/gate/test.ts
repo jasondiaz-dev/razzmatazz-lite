@@ -301,7 +301,7 @@ const KEY_HOST: StoryHost = {
 
 function storyAt(id: string, flags: string[] = [], complete = false): Story {
   const st = new Story(KEY_HOST);
-  st.resume({ id, flags, timer: -1, log: [], complete, ending: complete ? id : '' });
+  st.resume({ id, keys: 1, flags, timer: -1, log: [], complete, ending: complete ? id : '' });
   return st;
 }
 
@@ -319,14 +319,17 @@ function finishBeat(st: Story, outcome: Outcome): void {
 }
 
 /** A world with a story placed as given; `told` collects what the pilots were told. */
-function inWorld(story: { id: string; flags?: string[]; complete?: boolean } | 'off', run: (w: World, told: string[]) => void, cls = C_FIGHTER): void {
+function inWorld(story: { id: string; flags?: string[]; complete?: boolean; old?: boolean } | 'off', run: (w: World, told: string[]) => void, cls = C_FIGHTER): void {
   fight(scenario(cls, 'keys', 0), 1, {
     setup: (w) => {
       const told: string[] = [];
       const tell = w.tell.bind(w);
       w.tell = (pilot, text, color, from) => { told.push(text); tell(pilot, text, color, from); };
       if (story === 'off') w.story.off();
-      else w.story.resume({ id: story.id, flags: story.flags ?? [], timer: -1, log: [], complete: !!story.complete, ending: story.complete ? story.id : '' });
+      else w.story.resume({
+        id: story.id, flags: story.flags ?? [], timer: -1, log: [], complete: !!story.complete, ending: story.complete ? story.id : '',
+        ...(story.old ? {} : { keys: 1 }),
+      });
       run(w, told);
     },
   });
@@ -482,7 +485,7 @@ check('key_sector_lock', () => {
   inWorld({ id: 'tail' }, (w) => {
     const open = (w as unknown as { routesOpen: boolean[] }).routesOpen;
     ok(!open[1]);
-    w.story.resume({ id: 'tail', flags: ['key:codes'], timer: -1, log: [], complete: false, ending: '' });
+    w.story.resume({ id: 'tail', keys: 1, flags: ['key:codes'], timer: -1, log: [], complete: false, ending: '' });
     w.update(0.05);
     ok(open[1], 'JUMP ROUTE OPEN is announced for EMBER REACH');
   });
@@ -626,12 +629,16 @@ check('key_skimmer_shield', () => {
     w.host.ship.setUpgrades([0, 0, 0, 0]);
     ok(Math.abs(w.host.ship.shieldMax - base * 1.15) < 1e-6);
   });
+  inWorld({ id: 'end_open', complete: true, flags: ['key:skimmer'] }, (w) => {
+    w.update(0.02);
+    equal(w.host.ship.shieldK, 1.15, 'the skimmer stays fitted after the ending');
+  });
 });
 
 check('key_old_save', () => {
   // Saves made before keys have no key flags: every place they could reach stays open.
   for (const [id, complete] of [['archivist', false], ['hive_found', false], ['offer', false], ['end_open', true]] as const) {
-    inWorld({ id, complete }, (w, told) => {
+    inWorld({ id, complete, old: true }, (w, told) => {
       ok(w.unlocked(1) && w.unlocked(2), `${id}: Ember and Azure open`);
       ok(w.keyHeld('clearance'), `${id}: military stock sold`);
       w.host.descendPrompt = TRENCH_SURFACE;
@@ -640,9 +647,23 @@ check('key_old_save', () => {
       equal(w.descent.phase, 1);
     });
   }
-  // (The boarding clamp is held from the offer on, and the chart only by flag or completion.)
-  inWorld({ id: 'offer' }, (w) => ok(w.keyHeld('clamp')));
-  inWorld({ id: 'ashgrave' }, (w) => ok(w.keyHeld('clamp')));
+  for (const [id, lastOpen] of [['tail', 1], ['manifest_lead', 1], ['broker', 1], ['end_legacy', 4]] as const) {
+    const routes = (w: World) => SECTORS.map((_, i) => w.unlocked(i));
+    inWorld({ id, old: true }, (w) => {
+      const expected = SECTORS.map((_, i) => i <= lastOpen);
+      deepEqual(routes(w), expected, `${id}: all the original routes stay open`);
+      const save = w.story.snapshot();
+      equal(save.keys, 1);
+      w.story.resume(save);
+      deepEqual(routes(w), expected, `${id}: the original routes survive another save`);
+    });
+    inWorld({ id }, (w) => {
+      const expected = id === 'end_legacy' ? [true, true, true, true, false] : [true, false, false, false, false];
+      deepEqual(routes(w), expected, `${id}: the current key locks apply`);
+    });
+  }
+  inWorld({ id: 'offer', old: true }, (w) => ok(w.keyHeld('clamp')));
+  inWorld({ id: 'ashgrave', old: true }, (w) => ok(w.keyHeld('clamp')));
 });
 
 check('free_play_unchanged', () => {
@@ -836,16 +857,6 @@ check('gate_coop_sum', () => {
   }, rung.loadout.cls);
 });
 
-/** A QUICK table may omit an entire difficulty. Exercise the mapping with a temporary row in that case. */
-function withGateRow(id: GateId, diff: number, entries: number, test: () => void): void {
-  const rows = GATE_BARS[id].bars, row = rows[diff];
-  if (row.length < entries) {
-    const sample = gateBar('deacon_price', D_NORMAL, 0);
-    rows[diff] = Array.from({ length: entries }, (_, i) => sample + (diff + 1) * (entries - i));
-  }
-  try { test(); } finally { rows[diff] = row; }
-}
-
 function ratingTarget(st: Story): number {
   const goal = st.goals.find((g) => g.text.startsWith('SHIP RATING '));
   ok(goal, 'live rating goal');
@@ -855,12 +866,10 @@ function ratingTarget(st: Story): number {
 
 check('gate_difficulty', () => inWorld('off', (w) => {
   enterGate(w.story);
-  withGateRow('deacon_price', D_EASY, 1, () => withGateRow('deacon_price', D_HARD, 1, () => {
-    for (const difficulty of [D_EASY, D_HARD]) {
-      w.difficulty = difficulty;
-      equal(ratingTarget(w.story), gateBar('deacon_price', difficulty, 0));
-    }
-  }));
+  for (const difficulty of [D_EASY, D_HARD]) {
+    w.difficulty = difficulty;
+    equal(ratingTarget(w.story), gateBar('deacon_price', difficulty, 0));
+  }
 }));
 
 check('gate_allies', () => inWorld('off', (w) => {

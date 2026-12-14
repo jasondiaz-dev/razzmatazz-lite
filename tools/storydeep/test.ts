@@ -7,6 +7,7 @@ import { buildModels } from '../../src/game/models';
 import { DIFFICULTIES } from '../../src/game/difficulty';
 import { C_DREADNOUGHT, C_FIGHTER, R_HELIOS, R_KAELOS } from '../../src/game/races';
 import { addVoxelFile } from '../../src/game/shipModels';
+import { interludeLine, journalEntries } from '../../src/game/quests';
 import { ALLIES, BEAT, BEATS, CONTACTS, INTERLUDES, type Choice, type Line } from '../../src/game/story';
 import { ASH_PATCHED, PARTY_TAG, World, type Pilot, type Ship } from '../../src/game/world';
 import { MemoryNet } from '../../src/net/memory';
@@ -304,7 +305,7 @@ check('lean_replay', () => withLeanCall(() => {
 
   w.host.razzLook = 'f';
   w.story.resume(w.story.snapshot());
-  sayLeanReply(w, 0);
+  equal(w.story.replying, true);
   equal(w.story.said, 'FIRST RASPUTINA');
   deepEqual(w.story.lean, { mara: 1, jax: 0 });
   w.story.start();
@@ -452,7 +453,7 @@ check('odd_names', () => {
 
 
 function resumeBeat(w: World, id: string, flags: string[] = []): void {
-  w.story.resume({ id, flags, timer: -1, log: [], complete: false, ending: '' });
+  w.story.resume({ id, keys: 1, flags, timer: -1, log: [], complete: false, ending: '' });
   equal(w.story.id, id);
 }
 
@@ -516,6 +517,30 @@ check('jax_ally', () => {
   equal(soldOut.story.choices.some((c) => c.set?.includes('jax:trust')), false);
 });
 
+check('saved_reply_is_committed', () => {
+  for (const trust of [false, true]) {
+    const original = new World(models, stacks);
+    resumeBeat(original, 'jax_warning');
+    while (original.story.talking && !original.story.choosing) advanceLine(original);
+    const choices = original.story.choices;
+    const trustIndex = choices.findIndex((c) => c.set?.includes('jax:trust'));
+    const worryIndex = choices.findIndex((c) => c.lean === 'jax');
+    original.storyPick(original.host, trust ? trustIndex : worryIndex);
+    equal(original.story.replying, true);
+    const saved = JSON.parse(JSON.stringify(original.saveState()));
+
+    const restored = new World(models, stacks);
+    restored.loadState(saved);
+    equal(restored.story.replying, true);
+    equal(restored.story.said, original.story.said);
+    restored.storyPick(restored.host, trust ? worryIndex : trustIndex);
+    while (restored.story.replying) advanceLine(restored);
+    equal(restored.story.id, 'hunted');
+    equal(restored.story.flags.has('jax:trust'), trust);
+    equal(restored.story.lean.jax, trust ? 0 : 1);
+  }
+});
+
 check('crew_call_session_only', () => {
   const w = new World(models, stacks, { multiplayer: true, story: true });
   equal(w.story.id, 'crew_call');
@@ -577,6 +602,89 @@ check('ch5_not_complete', () => {
   }
 });
 
+check('saved_reply_pays_once', () => {
+  const w = new World(models, stacks);
+  resumeBeat(w, 'offer_terms');
+  while (w.story.talking && !w.story.choosing) advanceLine(w);
+  const base = w.host.credits;
+  w.storyPick(w.host, w.story.choices.findIndex((c) => c.text === 'DEAL.'));
+  const paid = w.host.credits - base;
+  equal(paid, 5000);
+  equal(w.story.replying, true);
+  const saved = JSON.parse(JSON.stringify(w.saveState()));
+  const r = new World(models, stacks);
+  r.loadState(saved);
+  equal(r.story.replying, true);
+  equal(r.story.flags.has('sold_out'), true);
+  while (r.story.replying) advanceLine(r);
+  while (w.story.replying) advanceLine(w);
+  equal(r.story.id, 'mara_cuts');
+  equal(w.story.id, 'mara_cuts');
+  equal(r.host.credits, w.host.credits, 'finishing the resumed reply pays what the unsaved run paid, no more');
+  equal(r.story.flags.has('sold_out'), true);
+});
+
+check('interlude_ready_goal_lapses', () => {
+  const w = new World(models, stacks);
+  w.story.resume(oldSave('end_legacy', true));
+  const saved = w.story.snapshot();
+  const il = saved.interlude!;
+  // Razz previously deferred, so the goals can be met at a check-in without an automatic call.
+  w.story.resume({ ...saved, interlude: { ...il, t: il.next - 1, earned: 1000, jobs: 1, hush: true } });
+  w.storyRating = () => 10000;
+  const ship = w.host.ship;
+  ship.hull = ship.hullMax;
+  w.story.update(1);
+  equal(w.story.goalsMet, true);
+  while (w.story.talking && !w.story.choosing) advanceLine(w);
+  const ready = w.story.choices.findIndex((c) => c.act === 'ready');
+  equal(ready >= 0, true);
+  w.storyPick(w.host, ready);
+  equal(w.story.replying, true);
+
+  ship.hull--;
+  while (w.story.replying) advanceLine(w);
+  equal(w.story.goalsMet, false);
+  equal(w.story.text.includes(w.story.missing()[0]), true);
+  const missed = w.story.snapshot().interlude!;
+  equal(missed.hush, false);
+  equal(missed.next, missed.t + INTERLUDES.ghost_signal.checkIn);
+  while (w.story.talking) advanceLine(w);
+
+  ship.hull = ship.hullMax;
+  w.story.update(1);
+  equal(w.story.talking, true);
+  while (w.story.interlude && w.story.talking) advanceLine(w);
+  equal(w.story.current?.id, 'ghost_signal');
+});
+
+check('ghost_signal_requires_docking', () => {
+  const w = new World(models, stacks);
+  resumeBeat(w, 'ghost_signal');
+  while (w.story.talking) advanceLine(w);
+  const home = w.stations.find((st) => st.def.name === 'KESTREL HAVEN')!;
+  w.host.ship.x = home.x + home.dockRange + 100;
+  w.host.ship.y = home.y;
+  w.story.update(0.1);
+  equal(w.story.id, 'ghost_signal');
+  equal(w.story.hasKey('chart'), false);
+  equal(w.unlocked(4), false);
+
+  w.dock(w.host, home);
+  w.story.update(0.1);
+  equal(w.story.id, 'ghost_found');
+  equal(w.story.hasKey('chart'), true);
+  equal(w.unlocked(4), true);
+});
+
+check('ghost_signal_interlude_text', () => {
+  const w = new World(models, stacks);
+  resumeBeat(w, 'end_legacy');
+  chooseReply(w, () => true);
+  equal(interludeLine(w), 'STORY: HEAD HOME TO KESTREL HAVEN WHEN YOU ARE READY - J');
+  equal(journalEntries(w, w.host)[0]?.title, 'INTERLUDE: TIME TO GO HOME');
+});
+
 check('ch6_complete', () => {
   const w = new World(models, stacks);
   for (const id of ['end_open', 'end_dark', 'end_sold', 'end_quiet']) {
@@ -628,6 +736,7 @@ function oldSave(id: string, complete = false) {
 
 function checkMigration(w: World): void {
   equal(w.story.complete, false);
+  equal(w.unlocked(4), true, 'the old route to the Maw stays open');
   equal(w.story.id, 'ghost_signal');
   equal(w.story.speaker, 'razz');
   equal(w.story.talking, false);

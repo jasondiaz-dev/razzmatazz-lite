@@ -32,7 +32,7 @@ import { GATE_BARS, type GateId } from './gateBars';
 
 /** ('hive': go down into a planet's hive on foot and carry out what is sealed in its heart; the world reports 'uncovered'.) */
 /** ('trench': fly the Seam on the Spindle and hit the Bellows while it is open (game/trench.ts); the world reports 'vent' or 'woke'.) */
-export type Trigger = 'talk' | 'station' | 'pirates' | 'planet' | 'boss' | 'escort' | 'hive' | 'trench';
+export type Trigger = 'talk' | 'station' | 'dock' | 'pirates' | 'planet' | 'boss' | 'escort' | 'hive' | 'trench';
 /** Who a beat sends in once its contact has finished talking. */
 /** ('swarm' and 'brood': bugs over a hive world, bugs.ts; they come only once Razz is down on its surface.) */
 export type Spawn = 'tail' | 'enforcers' | 'boss' | 'flagship' | 'hauler' | 'vip' | 'swarm' | 'brood';
@@ -117,7 +117,7 @@ export interface Beat {
   contact: string;
   objective: string;
   trigger: Trigger;
-  /** Station, massive wreck or planet name for 'station' / 'planet' / 'hive' triggers (for 'escort', where the escorted ship waits). */
+  /** Station, wreck or planet for 'station' / 'dock' / 'planet' / 'hive' (for 'escort', where the escorted ship waits). */
   target?: string;
   /** The sector the beat is played in, when it is not ORIGIN REACH (the waypoint leads there by the gates). */
   sector?: number;
@@ -1012,7 +1012,7 @@ export const BEATS: Beat[] = [
   // ---- Chapter 6: The Living --------------------------------------------------------------------
   {
     id: 'ghost_signal', chapter: 6, chapterTitle: CH6, title: 'GHOST SIGNAL', contact: 'razz', stage: 11, sector: 0,
-    objective: 'Check the parcel at Kestrel Haven.', trigger: 'station', target: 'KESTREL HAVEN',
+    objective: 'Check the parcel at Kestrel Haven.', trigger: 'dock', target: 'KESTREL HAVEN',
     lines: [
       'Kestrel Haven pinged me. A parcel is being held at the desk. For Courier 449. That would be me.',
       "Nobody sends me parcels. I'm the one who carries them. It's practically a rule.",
@@ -1622,6 +1622,8 @@ export interface StoryHost {
   spawnStoryShips(kind: Spawn): boolean | void;
   /** Distance from the player to a named station or planet (Infinity if unknown). */
   distanceTo(name: string, kind: 'station' | 'planet'): number;
+  /** Whether a pilot of the party is docked at the named station. */
+  storyDocked?(name: string): boolean;
   /**
    * Pay the beat's credits (or a contact's). `key` names the payout ('beat:<id>', or '<beat>:<reply>'): in a
    * session a guest is paid each payout of the campaign once (World.storyPayees).
@@ -1708,6 +1710,8 @@ export interface CoopVotes {
 /** The story in a saved game. */
 export interface StorySave {
   id: string;
+  /** Present on saves written with key-based locks. */
+  keys?: 1;
   flags: string[];
   /** Seconds left on the beat's clock (-1: none). */
   timer: number;
@@ -1719,6 +1723,8 @@ export interface StorySave {
   paid?: string[];
   /** Romance counts in Mara, Jax order. */
   lean?: [number, number];
+  /** The authored text of the committed answer whose reply is still playing. */
+  reply?: string;
   /** An interlude before beat `id` (its flags and record are as they stand, not as a beat began). */
   interlude?: InterludeSave;
   /** A session's campaign: its id, under which a guest's record of story payouts is kept (World.storyPayees). */
@@ -1737,6 +1743,7 @@ export class Story {
   choiceSel = 0;
   said = '';
   private offered: (Choice & { source?: Choice })[] = [];
+  private replyChoice: Choice | null = null;
   private pendingSpawn: Spawn | null = null;
   /** Typewriter progress (characters shown). */
   chars = 0;
@@ -2243,17 +2250,22 @@ export class Story {
     }
     for (const f of c.set ?? []) this.flags.add(f);
     if (c.log) this.log.push(c.log);
+    this.playReply(c, offered.text);
+    return again ? { ...c, credits: undefined, standing: undefined } : c;
+  }
+
+  private playReply(c: Choice, text: string): void {
+    this.replyChoice = c;
     if (c.go) this.go = c.go;
     this.act = c.act ?? null;
     this.asking = false;
     this.mode = 'reply';
-    this.said = offered.text;
+    this.said = text;
     this.script = this.resolveLines(c.reply);
     if (!this.script.length) this.script = ['...'];
     this.line = 0;
     this.chars = 0;
     this.serial++;
-    return again ? { ...c, credits: undefined, standing: undefined } : c;
   }
 
   /** A hostile ship went: destroyed, or captured by boarders. `tag` is its story tag ('' for anyone else). */
@@ -2384,6 +2396,7 @@ export class Story {
     }
     // Arrivals count once the contact has had their say.
     if (this.line < 0 && b.trigger === 'station' && this.host.distanceTo(b.target!, 'station') < 160) this.resolve('ok');
+    else if (this.line < 0 && b.trigger === 'dock' && this.host.storyDocked?.(b.target!)) this.resolve('ok');
     else if (this.line < 0 && b.trigger === 'planet' && this.host.distanceTo(b.target!, 'planet') < 0) this.resolve('ok');
     else if (b.trigger === 'pirates' && this.kills >= (b.amount ?? 1)) this.resolve('ok');
     // The recorder is aboard: the hive's beat is done (and the sky's, if Razz slipped down past the broodmother).
@@ -2464,10 +2477,11 @@ export class Story {
       const a = this.ilAct;
       this.ilAct = null;
       if (a === 'ready' && this.goalsMet) { this.leave(); return; }
+      this.il.hush = a === 'wait';
+      this.il.next = this.il.t + d.checkIn;
+      if (a === 'ready') { this.ring(d.gate, 'gate'); return; }
       this.hangUp();
       this.ilPhase = 'wait';
-      this.il.hush = true;
-      this.il.next = this.il.t + d.checkIn;
       return;
     }
     if (this.ilPhase === 'check' && this.goalsMet) {
@@ -2666,28 +2680,30 @@ export class Story {
     if (this.line >= 0) this.chars = Math.min((this.script[this.line] ?? '').length, this.chars + dt * 55);
   }
 
-  /** The story for a saved game: as the current beat began (loading replays it), with its clock as it is now. */
+  /** The story for a saved game, with the current clock and any authored answer still on the channel. */
   snapshot(): StorySave {
     const lean: StorySave['lean'] = this.lean.mara || this.lean.jax ? [this.lean.mara, this.lean.jax] : undefined;
     // An interlude keeps the flags and record as they stand (no beat to replay), and what was done meanwhile.
     if (this.il) {
       return {
-        id: this.id, flags: [...this.flags].filter((f) => !f.startsWith('hull:')), timer: -1, log: [...this.log],
+        id: this.id, keys: 1, flags: [...this.flags].filter((f) => !f.startsWith('hull:')), timer: -1, log: [...this.log],
         complete: this.complete, ending: this.ending, paid: [...this.paid], lean, interlude: { ...this.il },
         ...(this.campaign ? { campaign: this.campaign } : {}),
       };
     }
-    const done = this.complete;
+    const choice = this.mode === 'reply' ? this.replyChoice : null;
+    const reply = choice && BEAT[this.id]?.choices?.includes(choice) ? choice.text : undefined;
+    const keep = this.complete || reply !== undefined;
     return {
-      id: this.id, flags: done ? [...this.flags].filter((f) => !f.startsWith('hull:')) : this.entryFlags.slice(), timer: this.timer,
-      log: done ? [...this.log] : this.log.slice(0, this.entryLog), complete: done, ending: this.ending, paid: [...this.paid], lean,
+      id: this.id, keys: 1, flags: keep ? [...this.flags].filter((f) => !f.startsWith('hull:')) : this.entryFlags.slice(), timer: this.timer,
+      log: keep ? [...this.log] : this.log.slice(0, this.entryLog), complete: this.complete, ending: this.ending, paid: [...this.paid], lean, reply,
       ...(this.campaign ? { campaign: this.campaign } : {}),
     };
   }
 
   /**
-   * Pick the story up again from a saved game: the beat is entered afresh (its lines replay, its
-   * ships come again), with what was left on its clock. A save from before the story branched has
+   * Pick the story up again from a saved game: the beat is entered afresh, resuming a committed reply
+   * if one was playing. Its ships come again, with what was left on its clock. A save from before the story branched has
    * only its place on the original twelve-beat line.
    */
   resume(save: StorySave | null, legacyBeat = 0, legacyComplete = false): void {
@@ -2705,6 +2721,10 @@ export class Story {
       (save.complete && (OLD_ENDINGS.includes(save.id) || OLD_ENDINGS.includes(save.ending))));
     if (save && (BEAT[save.id] || migrate)) {
       for (const f of save.flags ?? []) this.flags.add(f);
+      if (save.keys === undefined) {
+        const stage = RETIRED_BEATS.includes(save.id) ? 11 : BEAT[save.id]?.stage ?? 0;
+        this.restoreLegacyKeys(stage, save.complete);
+      }
       for (const k of save.paid ?? []) this.paid.add(k);
       const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(99, Math.floor(v))) : 0;
       this.lean = { mara: count(save.lean?.[0]), jax: count(save.lean?.[1]) };
@@ -2742,17 +2762,31 @@ export class Story {
       this.complete = false;
       this.ending = '';
       this.enter(save.id);
+      const choice = BEAT[save.id].choices?.find((c) => c.text === save.reply);
+      if (choice) this.playReply(choice, this.substitute(choice.text, true));
       // Never less than half a minute: the beat's ships have to find you again.
       if (this.timer > 0 && save.timer > 0) this.timer = Math.min(this.timer, Math.max(30, save.timer));
       return;
     }
+    const id = LEGACY[Math.max(0, Math.min(LEGACY.length - 1, Math.floor(legacyBeat) || 0))];
+    this.restoreLegacyKeys(BEAT[id].stage, legacyComplete);
     if (legacyComplete) {
       this.resumeLiving();
       return;
     }
     this.complete = false;
     this.ending = '';
-    this.enter(LEGACY[Math.max(0, Math.min(LEGACY.length - 1, Math.floor(legacyBeat) || 0))]);
+    this.enter(id);
+  }
+
+  /** Keep the access an old campaign had before key grants were recorded. */
+  private restoreLegacyKeys(stage: number, complete: boolean): void {
+    for (const key of KEY_IDS) {
+      // (Ember Reach opened at stage 3 in master; the others by their heldFrom. The skimmer dive and the clamp only matter in
+      // beats from those stages on, and the skimmer's shield bonus must not reach an early save.)
+      const from = key === 'codes' ? 3 : key === 'chart' ? 11 : KEYS[key].heldFrom;
+      if (complete || stage >= from) this.flags.add(keyFlag(key));
+    }
   }
 
   /** The new chapter is offered shortly after loading retired story progress. */

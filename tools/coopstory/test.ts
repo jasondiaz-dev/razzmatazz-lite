@@ -69,7 +69,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number 
 const put = (s: Ship, x: number, y: number): void => { s.x = x; s.y = y; s.vx = s.vy = 0; s.angVel = 0; };
 const kill = (w: World, s: Ship, by: Ship | null): void => { (w as any).kill(s, by); };
 const noHull = (flags: Iterable<string>): string => [...flags].filter((f) => !f.startsWith('hull:')).sort().join(',');
-const save0 = (id: string, flags: string[] = [], log: string[] = []) => ({ id, flags, timer: -1, log, complete: false, ending: '' });
+const save0 = (id: string, flags: string[] = [], log: string[] = []) => ({ id, keys: 1 as const, flags, timer: -1, log, complete: false, ending: '' });
 
 // ---- the rig: a host World and its HostSession, guests' mirror Worlds, one network, true time -----------
 
@@ -204,7 +204,7 @@ console.log('Single player and the sandbox, as before:');
     'single player: no party vote, Razz alone, nothing scaled, nothing on a wire');
   const sb = new World(models, stacks, { multiplayer: true });
   check(!sb.story.active && sb.coop === null && sb.storyWire() === null, 'a session world without the story (the tests\' sandbox) has none');
-  check(PROTOCOL === 27, `PROTOCOL is ${PROTOCOL} (27: the story in a session)`);
+  check(PROTOCOL === 28, `PROTOCOL is ${PROTOCOL} (28: the expanded campaign in a session)`);
 }
 
 // The same campaign keys govern the host and the guest's menus.
@@ -245,6 +245,12 @@ console.log('Single player and the sandbox, as before:');
   check(refit.ok && hw.host.ship.shieldMax > beforeRefit, 'the host refits a shield upgrade');
   run(1);
   check(mirrorsShields(), 'the connected guest sees both party shield maxima after the refit');
+  const ships = party.map((p) => hw.shipWire(p.ship));
+  guest.w.mirrorSector(hw.sectorWire(), ships, hw.pilotWire(), guest.w.local.id);
+  check(ships.every((wire) => {
+    const ship = guest.w.mirrorShipOf(wire[0]);
+    return ship?.shield === Math.min(wire[8], wire[9]) && ship.shieldMax === wire[9];
+  }), 'a sector sync preserves both shield charge and capacity for the refitted party');
 }
 
 // The guest's machine has a single-player game of its own (chapter 3), saved.

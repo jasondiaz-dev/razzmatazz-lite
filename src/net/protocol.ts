@@ -67,7 +67,10 @@ import type { BoltWire, DockWire, MissionsWire, OwnWire, PickupWire, PilotWire, 
 // 27: the story in a session (docs/coop-story.md, game/coopStory.ts): the host's campaign is the party's. Its record ('st': beat,
 // flags, journal, interlude) and its channel ('sc': lines, replies, the party's votes and ready check, clock, goals, the story's
 // ships' tags) go to every guest; a guest asks 'story' with 'adv' (next line), 'vote' (a reply), 'hail' (READY again) or 'go' (CONTINUE).
-export const PROTOCOL = 27;
+// 28: the expanded campaign adds beat IDs (crew_call, jax_intro, glasswake, wreck, jax_warning, ghost_*, last_stand,
+// the_choice), contacts (jax and corwin), key-based route locks and interlude gates. PilotWire[13] carries shieldMax,
+// and story channel goals carry n, have and target.
+export const PROTOCOL = 28;
 export const MAX_PILOTS = 4;
 /** Snapshots a second. */
 export const SNAP_HZ = 20;

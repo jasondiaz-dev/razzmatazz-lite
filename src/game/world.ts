@@ -45,7 +45,7 @@ import { FINISH_NAMES, FIN_CHROME, FIN_GOLD, FIN_STOCK } from '../render/metal';
 import { berthAxes, berthClearance, berthGlide, dockColumns, dockPartBounds, type BerthPose, type DockBounds } from './berth';
 import { dockPointsOf, emitParts, makeParts, poseParts, type DockPointDef, type StationPart } from './stationParts';
 import { GOODS, G_CONTRABAND, G_FUEL, G_MINERALS, G_TECH, G_WEAPONS, Market, ST_DEN, ST_MILITARY, ST_MINING, ST_REFINERY, ST_RESEARCH, ST_SENSOR, ST_SHIPYARD, ST_TRADING, generateMissions, type Mission } from './economy';
-import { SKIMMER_SHIELD, type KeyId } from './keys';
+import { SKIMMER_SHIELD, keyFlag, type KeyId } from './keys';
 import { INTERLUDE_PAY, Story, newCampaign, spawnTag, storyAllies, type Spawn, type StoryChannel, type StoryHost, type StoryRecord } from './story';
 import { CoopStory } from './coopStory';
 import { Tutorial, type Lesson } from './tutorial';
@@ -1739,7 +1739,7 @@ export class World implements StoryHost {
     return !this.campaignRuns() || this.story.hasKey(id);
   }
 
-  /** The party's ships carry the cloud-skimmer field's shield bonus while the campaign runs and the key is held. */
+  /** The party's ships carry the cloud-skimmer field's shield bonus while the key is held. */
   private syncSkimmer(): void {
     const k = this.storySkimmer() ? SKIMMER_SHIELD : 1;
     const party = k === 1 ? null : this.storyParty();
@@ -6282,7 +6282,8 @@ export class World implements StoryHost {
 
   /** Whether the campaign's cloud-skimmer field contributes to ship rating. */
   storySkimmer(): boolean {
-    return this.campaignRuns() && this.story.hasKey('skimmer');
+    return this.campaignRuns() ? this.story.hasKey('skimmer')
+      : this.story.complete && !this.mirror && this.story.flags.has(keyFlag('skimmer'));
   }
 
   storyRating(): number {
@@ -6606,6 +6607,10 @@ export class World implements StoryHost {
     }
   }
 
+  storyDocked(name: string): boolean {
+    return this.storyParty().some((q) => q.docked?.def.name === name);
+  }
+
   distanceTo(name: string, kind: 'station' | 'planet'): number {
     // In a session the party meets an arrival: the nearest pilot in flight counts (a pilot docked there is there).
     if (this.coopStory) {
@@ -6852,7 +6857,7 @@ export class World implements StoryHost {
       // Elsewhere: by the gates (every route runs through ORIGIN REACH).
       return { x: this.gate.x, y: this.gate.y, label: `GATE TO ${sectorName(here === 0 ? b.sector : 0)}` };
     }
-    if (b.trigger === 'station') {
+    if (b.trigger === 'station' || b.trigger === 'dock') {
       const st = this.stations.find((s) => s.def.name === b.target);
       if (st) return { x: st.x, y: st.y, label: st.def.name };
     }
@@ -6861,7 +6866,7 @@ export class World implements StoryHost {
       if (pl) return { x: pl.x, y: pl.y, label: pl.name };
     }
     // (A surface's gate is a dead one outside its bounds: from a planet's surface the way is up, not to it.)
-    if (b.trigger === 'station' || b.trigger === 'planet') {
+    if (b.trigger === 'station' || b.trigger === 'dock' || b.trigger === 'planet') {
       // The story lives in Origin Reach: from anywhere else, head for the gate home.
       return this.surface ? null : { x: this.gate.x, y: this.gate.y, label: 'GATE TO ORIGIN REACH' };
     }
@@ -8883,11 +8888,13 @@ export class World implements StoryHost {
         q.ship = ship;
         ship.pilot = q;
       }
+      // Refitting can clamp the charge from ShipWire before the authoritative maximum is restored.
+      const shield = ship?.shield;
       ship?.setUpgrades(entry[11]);
       const shieldMax = entry[13];
-      if (ship && typeof shieldMax === 'number' && Number.isFinite(shieldMax)) {
+      if (ship && shield !== undefined && typeof shieldMax === 'number' && Number.isFinite(shieldMax)) {
         ship.shieldMax = shieldMax;
-        ship.shield = Math.min(ship.shield, shieldMax);
+        ship.shield = Math.min(shield, shieldMax);
       }
       next.push(q);
     }

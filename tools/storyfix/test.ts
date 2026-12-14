@@ -26,8 +26,8 @@ import { BEAT, BEATS, INTERLUDES, STORY_PAY, Story, storyPay, type StoryHost } f
 import { journalEntries } from '../../src/game/quests';
 import { SURFACES, SURFACE_BASE } from '../../src/world/surface';
 import { C_FIGHTER, C_FRIGATE } from '../../src/game/races';
-import { DIFFICULTIES, D_NORMAL } from '../../src/game/difficulty';
-import { GATE_BARS, gateBar } from '../../src/game/gateBars';
+import { DIFFICULTIES } from '../../src/game/difficulty';
+import { gateBar } from '../../src/game/gateBars';
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
@@ -310,7 +310,7 @@ for (const id of ['end_open', 'end_dark', 'end_sold', 'end_quiet']) {
   check(!text.includes('[CH6') && BEAT[id].proof?.some((line) => typeof line === 'string' && text.includes(line)) === true,
     `${id}: the epilogue includes the recorder's proof`);
 }
-check(linesOf('end_legacy', ['mara:alone']).some((l) => /on my own/.test(l)) && !linesOf('end_legacy', ['mara:alone']).some((l) => /pod foam/.test(l)), 'Mara left behind is not in a pod');
+check(linesOf('end_legacy', ['mara:alone']).some((l) => /on my own/.test(l)) && !linesOf('end_legacy', ['mara:alone']).some((l) => /\bpod\b/i.test(l)), 'Mara left behind is not in a pod');
 check(linesOf('tail', [], 'warship').some((l) => /warship/i.test(l)) && linesOf('tail', [], 'shuttle').some((l) => /shuttle/i.test(l)), "Deacon's line reads the hull Razz flies now");
 check(/settled|paid/i.test(linesOf('end_legacy', ['tallow:settled']).join(' ')), "Tallow's favour is settled in the ending");
 {
@@ -349,8 +349,6 @@ check(/settled|paid/i.test(linesOf('end_legacy', ['tallow:settled']).join(' ')),
 // ---- 6: The Living -----------------------------------------------------------------------------
 console.log('Chapter 6:');
 function finishChapterSixGate(w: World): void {
-  const rows = GATE_BARS.ghost_signal.bars;
-  if (!rows[w.difficulty].length) rows[w.difficulty] = [gateBar('deacon_price', D_NORMAL, 0)];
   w.storyRating = () => gateBar('ghost_signal', w.difficulty, 0);
   w.host.ship.hull = w.host.ship.hullMax;
   w.host.credits += 1000;
@@ -390,10 +388,11 @@ function finishChapterSixGate(w: World): void {
     old.host.ship.vx = old.host.ship.vy = 0;
     tick(old, 0.3);
   };
-  approach('KESTREL HAVEN');
+  old.dock(old.host, old.stations.find((q) => q.def.name === 'KESTREL HAVEN')!);
+  tick(old, 0.3);
   check(old.story.id === 'ghost_found' && old.story.speaker === 'razz' && old.story.talking, 'docking at Kestrel Haven starts ghost_found, and its lines play then');
   const found0 = BEAT.ghost_found.lines[0];
-  check(old.story.text === (typeof found0 === 'string' ? found0 : found0.say), 'the discovery plays on arrival');
+  check(old.story.text === (typeof found0 === 'string' ? found0 : found0.say), 'the discovery plays after docking');
   talk(old, 'FIND CORWIN');
   check(old.story.id === 'ghost_tell' && old.story.speaker === 'mara', 'FIND CORWIN: Razz tells Mara about Corwin');
   talk(old);

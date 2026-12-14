@@ -562,7 +562,7 @@ console.log('the title by pad alone');
 }
 
 console.log('multiplayer');
-check(PROTOCOL === 27, 'the protocol is 27 (nothing pad-only goes over the wire; 27 is the co-op story)');
+check(PROTOCOL === 28, 'the protocol is 28 (nothing pad-only goes over the wire; 28 is the expanded co-op campaign)');
 
 if (failures) { console.error(`${failures} FAILED`); process.exit(1); }
 console.log('OK: pads play the game, by their own buttons.');

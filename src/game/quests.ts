@@ -385,7 +385,9 @@ export interface JournalEntry {
 /** The HUD's line in an interlude (before the device's words: ui/menus.ts drawObjective), or ''. */
 export function interludeLine(world: World): string {
   const il = world.story.interlude;
-  return il ? `STORY: ${CONTACTS[il.contact]?.name ?? 'YOUR CONTACT'} WILL CALL WHEN YOU ARE READY - J` : '';
+  if (!il) return '';
+  if (il.contact === 'razz') return 'STORY: HEAD HOME TO KESTREL HAVEN WHEN YOU ARE READY - J';
+  return `STORY: ${CONTACTS[il.contact]?.name ?? 'YOUR CONTACT'} WILL CALL WHEN YOU ARE READY - J`;
 }
 
 /** The journal's KEYS line while a campaign runs: what the story has handed over so far. */
@@ -432,7 +434,8 @@ export function journalEntries(world: World, pilot: Pilot): JournalEntry[] {
     const il = story.interlude, who = CONTACTS[il.contact]?.name ?? 'YOUR CONTACT';
     const goals = story.goals;
     out.push({
-      group: 'STORY', title: `INTERLUDE: ${who} WILL CALL`, status: `REQUIRED ${goals.filter((g) => g.done).length}/${goals.length}`, reward: '',
+      group: 'STORY', title: il.contact === 'razz' ? 'INTERLUDE: TIME TO GO HOME' : `INTERLUDE: ${who} WILL CALL`,
+      status: `REQUIRED ${goals.filter((g) => g.done).length}/${goals.length}`, reward: '',
       lines: [
         ...goals.map((g) => `[${g.done ? 'X' : ' '}] ${g.text}${g.progress ? ` (${g.progress})` : ''}`),
         story.interludeWhy(),

@@ -1089,7 +1089,7 @@
       "stage": 11,
       "sector": 0,
       "objective": "",
-      "trigger": "station",
+      "trigger": "dock",
       "target": "KESTREL HAVEN",
       "lines": "<lines>",
       "next": "ghost_found"

@@ -1243,8 +1243,12 @@ console.log('Single-player saves:');
   // (Hulls were made tougher in the balance pass: an old save's hull keeps its share of the whole, and now says what it is out of.)
   // (And the hold has a slot for XENO RESIN, the bugs' good, which an old save never had: empty.)
   const oldG = old.cargo.length;
-  check(same({ ...d3, at: 0, x: 0, y: 0, fits: d3.fits?.slice(0, oldN), hull: 0, hullMax: 0, cargo: d3.cargo.slice(0, oldG), cargoCost: d3.cargoCost.slice(0, oldG) }, { ...spreadPilot(old, old.sector), v: SAVE_VERSION, at: 0, lastDock: -1, x: 0, y: 0, hull: 0, hullMax: 0 })
-    && d3.cargo.slice(oldG).every((v) => v === 0), 'and saves again as the old game saved it (but for where the ship now is, her new guns, her tougher hull and the empty resin slot)');
+  // (The old save is given the keys its stage had earned, as flags.)
+  const migratedFlags = d3.story?.flags ?? [];
+  check((old.story?.flags ?? []).every((f) => migratedFlags.includes(f)) && migratedFlags.every((f) => f.startsWith('key:') || old.story?.flags?.includes(f)), 'its story flags gain only the keys its stage had earned');
+  const migratedStory = { ...old.story, keys: 1, flags: migratedFlags };
+  check(same({ ...d3, at: 0, x: 0, y: 0, fits: d3.fits?.slice(0, oldN), hull: 0, hullMax: 0, cargo: d3.cargo.slice(0, oldG), cargoCost: d3.cargoCost.slice(0, oldG) }, { ...spreadPilot(old, old.sector), story: migratedStory, v: SAVE_VERSION, at: 0, lastDock: -1, x: 0, y: 0, hull: 0, hullMax: 0 })
+    && d3.cargo.slice(oldG).every((v) => v === 0), 'and saves again with the current story format, hull and hold');
   check(d3.hullMax === CLASSES[old.cls].hull && Math.abs(d3.hull / d3.hullMax - old.hull / LEGACY_HULL[old.cls]) < 0.01, `its hull is as whole as it was (${old.hull} of ${LEGACY_HULL[old.cls]}, now ${d3.hull} of ${d3.hullMax})`);
 
   // A save in flight from where a station or planet stands now (they were moved apart once) comes back clear of it.

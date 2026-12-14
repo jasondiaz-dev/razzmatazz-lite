@@ -163,13 +163,13 @@ check(w.story.id === 'offer_terms', 'NAME A NUMBER goes to his terms');
 for (let i = 0; i < 20 && w.story.talking && !w.story.choosing; i++) w.story.advance();
 w.chooseReply(w.story.choices.findIndex((c) => c.text === 'DEAL.'));
 {
-  // A save taken in the middle of the answer replays the beat from its start, and pays nothing twice.
+  // A save taken in the middle of the answer resumes it without paying its effects twice.
   const mid = JSON.parse(JSON.stringify(w.saveState())) as SaveData;
   const wr = new World(models, stacks);
   wr.loadState(mid);
-  check(wr.story.id === 'offer_terms' && !wr.story.flags.has('sold_out'), 'a save taken mid-answer replays the beat from its start');
+  check(wr.story.id === 'offer_terms' && wr.story.flags.has('sold_out') && wr.story.replying && wr.story.said === 'DEAL.', 'a save taken mid-answer resumes the answer');
   const cm = wr.local.credits;
-  talk(wr, 'DEAL');
+  talk(wr);
   check(wr.local.credits === cm + 2500 && wr.story.id === 'mara_cuts', 'and does not pay the same reply twice');
 }
 for (let i = 0; i < 20 && w.story.talking; i++) w.story.advance();

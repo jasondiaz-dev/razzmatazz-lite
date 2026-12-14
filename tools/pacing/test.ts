@@ -306,10 +306,21 @@ console.log('Every beat and ending reachable through the interludes:');
     if (b.trigger === 'boss') o.push('captured');
     return o;
   };
+  const keepsFlag = (id: string, flag: string): boolean =>
+    BEAT[id].chapter < 6 || ((id === 'ghost_signal' || id === 'ghost_found') && (flag === 'mara_cuts:ok' || flag === 'met_jax'));
+  for (const b of BEATS.filter((b) => b.chapter === 6)) {
+    const branches = [b.next, b.fail, b.captured].flatMap((r) => Array.isArray(r) ? r : []);
+    for (const { if: cond } of [...branches, ...(b.choices ?? [])]) {
+      for (const token of cond?.split(/[&|]/) ?? []) {
+        const flag = token.trim().replace(/^!/, '');
+        if (!keepsFlag(b.id, flag)) check(false, `${b.id}: route memo key omits condition flag '${flag}'`);
+      }
+    }
+  }
   while (queue.length) {
     const s = queue.pop()!;
     // After Chapter 5, only the witness route depends on flags.
-    const flags = BEAT[s.id].chapter < 6 ? s.flags : s.flags.filter((f) => (s.id === 'ghost_signal' || s.id === 'ghost_found') && (f === 'mara_cuts:ok' || f === 'met_jax'));
+    const flags = s.flags.filter((f) => keepsFlag(s.id, f));
     const k = `${s.id}|${[...flags].sort().join(',')}`;
     if (seen.has(k)) continue;
     seen.add(k);
@@ -690,7 +701,10 @@ if (report) {
     const existing = docs.indexOf(PACING_HEADING);
     const next = existing < 0 ? -1 : docs.indexOf('\n## ', existing + PACING_HEADING.length);
     const updated = `${(existing < 0 ? docs : docs.slice(0, existing)).trimEnd()}\n\n${report}${next < 0 ? '' : docs.slice(next)}`;
-    if (updated !== docs) writeFileSync(file, updated);
+    if (updated !== docs) {
+      if (process.env.PACING_WRITE === '1') writeFileSync(file, updated);
+      else check(false, 'docs/pacing.md is out of date. Rerun with PACING_WRITE=1 to update it.');
+    }
   }
 }
 
