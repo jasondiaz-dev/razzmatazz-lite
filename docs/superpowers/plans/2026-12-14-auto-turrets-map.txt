@@ -1,0 +1,264 @@
+Code map for auto turrets, made 2026-12-14 by three readers before the plan. Line numbers may have drifted by a few lines;
+search for the names. The notes about 'another agent editing calibrate.ts / story.ts' are out of date: that work (the hive_descent
+gate split and STEP_TO) is committed in 07e73cc, the base of this branch. Where this map and the spec disagree (prices, beams
+versus bolts, damage by level), the spec wins: single flak-like bolts, same damage at every level, 10/30/70% prices.
+
+=== Upgrade economy and outfitting (system upgrade lines, gun hardpoints, 
+SUMMARY: System upgrades are one fixed 4-slot tuple, Ship.upgrades = [SHIELDS, ENGINES, THRUSTERS, BOOST]. Each slot runs Mk 0 to 3. Every slot uses the same price ladder (12%, 23% and 37% of the hull's price), and any hull can fit any slot, because nothing checks the hull class. They are bought only at stations that have a shipyard: the UPGRADES tab sends the 'upgradeHull' port verb to World.upgradeHull. Nothing sells a system back. On a trade-in or a prize change the systems pay back half (upgradeResale). The tuple is saved as PilotSave.upgrades and sent to guests as PilotWire[11]; the host re-broadcasts the 'P' message whenever that JSON changes. storyKit() adds up the tuple, so the interlude 'upgrade' goal counts any new slot automatically. rating() reads the tuple through upgradeStats.
+
+Something close to auto turrets already exists for warships. In updateMounts, a pilot's FLAK mounts fire on their own: mountTarget takes the pilot's lock first, otherwise the nearest hostile, and adds a 4000-unit distance penalty to capital ships so flak prefers small craft. That is the same code path every NPC turret uses. Light hulls (fighter, shuttle, transport, freighter) have no automatic fire of any kind. They have 2 LIGHT nose hardpoints, FLAK needs a MEDIUM one, and their nose guns fire only on the trigger, inside a fixed arc off the nose. seatTurret.ts only draws the gunner's first-person turret model; it has no gameplay logic.
+
+Recommendation: add AUTO TURRETS as a fifth system slot ('TURRETS'), not as a gun variant. Build its turrets as a separate Ship.autos list of Mount objects (never add them to Ship.mounts), run them through updateMounts' automatic-target branch, allow it on transports and larger hulls only, and price it on the existing ladder.
+RECOMMENDATION: Add AUTO TURRETS as a fifth system slot (UPGRADE_NAMES[4] = 'TURRETS', U_TURRETS = 4), not as a gun variant. A gun variant fails for the hulls that need this most: transports and freighters have only 2 LIGHT nose hardpoints, FLAK is MEDIUM, and the nose-gun path has no target selection. A warship can already get one automatic flak turret by fitting FLAK into a MEDIUM hardpoint, at the cost of a main gun. The slot route gets purchase (UPGRADES tab and the 'upgradeHull' verb), pricing, half resale on trade-in and prize change, save, keep, co-op 'P' sync, storyKit and the interlude 'upgrade' goal, and the debug menu almost for free.
+
+Data (outfit.ts): widen Upgrades and SavedUpgrades to 5. cleanUpgrades accepts length 3 (legacy), 4 (current, turrets 0) and 5. Add upgradeFits(cls, line) = line !== U_TURRETS || cls >= C_TRANSPORT. Add an AUTO_TURRETS[cls] table of turret count per Mk, all W_FLAK; suggested counts transport 1/2/2, freighter 1/2/2, frigate 1/2/2, destroyer 1/2/3, cruiser 2/3/4, battlecruiser and carrier 2/4/4, dreadnought 2/4/6. Mk III fires at Mk II damage (TIER_DMG 1.3). Mk I is a single stern-facing turret covering the blind spot astern, with FLAK's 110-degree half-arc; Mk II adds a bow turret. Add the layouts to weapons.ts beside LAYOUTS using the hp/pair helpers, plus a TURRET_SIZE (or AUTO_TURRET_SIZE) for classes 2-3, and give mountPoints a distinct cache key.
+
+Ship (world.ts): add a new autos: Mount[] list. setUpgrades clamps the turret level by upgradeFits and rebuilds autos with an arm-like builder. Add updateAutos(s, dt), or give updateMounts a list and an auto flag. It reuses the existing automatic-target branch (mountTarget with its FLAK small-craft bias and the pilot-lock preference, fireMount, and the busy/silent gates) with want = !busy. Call it from world.ts:6946 for pilot ships with autos; extend poseTurrets, the main.ts:1824 draw list, specials.ts:255 and Ship.grow to cover autos. Bolts from autos carry a flag so they never hurt or grief non-hostile ships. On a mirror, autos only turn: extend the yaws record (session.ts:814 condition plus mirrorYaws) and bump PROTOCOL to 29.
+
+Purchase: World.upgradeHull refuses an ineligible slot ('NO TURRET RING ON A <CLASS>'). drawUpgrades makes BOOST an explicit i===3 case, adds a TURRETS figures line (for example `TURRETS 0>1  30 DPS  0.5K RANGE  AUTO`), and disables the row on fighters and shuttles. Optionally the yard's ARMAMENT stat and the selected-ship panel (menus.ts:1073, 1922) show '+N AUTO'.
+
+Rating: in rating(), add count x Mk-tier FLAK DPS / 4 (the same weight as a mount), 0 when the hull can't fit it. Then add a turret rung to calibrate.ts purchaseLadder and recalibrate the gates, coordinating with the agent editing that file.
+
+Price: use the existing ladder unchanged (12%, 23%, 37% of hull price; resale at half through upgradeResale needs no change).
+- TRANSPORT: 310 / 600 / 960 (1870 for the slot)
+- FREIGHTER: 550 / 1060 / 1700 (3310)
+- FRIGATE: 840 / 1610 / 2590 (5040)
+- DESTROYER: 1680 / 3220 / 5180 (10080)
+- CRUISER: 3120 / 5980 / 9620
+- BATTLECRUISER: 5040 / 9660 / 15540
+- CARRIER: 7200 / 13800 / 22200
+- DREADNOUGHT: 10200 / 19550 / 31450
+
+For comparison, a FLAK gun costs 300 / 660 / 1200 and a LASER 260 / 572 / 1040. A transport's Mk I turret (310) costs about the same as one Mk I flak gun. Every other ineligible-free hull pays more than a gun, and capitals get more turrets for their price. If playtests show transports' Mk II and III are too cheap (600 and 960, against 660 and 1200 for one flak gun), floor each Mk at count x gunPrice(W_FLAK, tier). That would need upgradePrice and upgradeResale to take the slot index.
+
+Tests:
+- tools/mp/pilots.ts: refused on fighter and shuttle; fits on a transport at upgradePrice; resale; save and load; hull change resets it; a legacy 4-length save loads with turrets 0.
+- tools/mp/net.ts: a guest buys it on a transport and the host, the buyer and a watcher all see upgrades[4] and the autos.
+- A combat check: an auto turret kills a pirate fighter astern with no trigger pulled, never hits or griefs a neutral, and stays silent while docked or warping.
+- Balance scenarios: player-transport v pirate, player-freighter v 2 pirates, player-destroyer v fighters.
+- Update the 4-slot assertions, and add a changelog entry checked by test:changelog.
+HAZARDS:
+ - Do not put auto turrets into Ship.mounts. `mounts.length` is how the code tells a warship from a light hull (pilot.ts:257/275/294, world.ts:3596, main.ts:1978, cockpit/feed.ts). A transport with mounts would lose its nose guns and aim arc. On warships, extra FLAK mounts would add a POINT DEFENCE gunner seat (mountBattery puts FLAK on B_PD, which crewSeats counts), shift saved hardpoint indices (fitsState/loadFits), show up in the OUTFIT tab, count as guns in loadoutOf/rating, be paid out in tradeIn/hullSale, and get sent in the session yaws record. Use a separate Ship.autos: Mount[].
+ - mountPoints caches placements under `${model.name}:${layout.length}` (weapons.ts:116). An auto-turret layout with the same length as the class battery (for example 3 on a frigate) would read the battery's cached placements. Give the auto layout its own key or tag.
+ - TURRET_SIZE is 0 for classes 0-3 (weapons.ts:102), so turret models on transports and freighters would be scaled to nothing. Add sizes for those classes or a separate AUTO_TURRET_SIZE.
+ - cleanUpgrades returns [0,0,0,0] for any array that is not 3 or 4 long. A 5-tuple therefore needs cleanUpgrades to accept lengths 3, 4 and 5 (4 maps to [...,0]), the Upgrades and SavedUpgrades types widened, and PROTOCOL bumped 28 to 29. Otherwise a mixed-version session silently resets the upgrades (PilotWire[11]) and shields and handling desync. An older build loading a new save also drops all its upgrades.
+ - drawUpgrades' figures ternary sends any index other than 0-2 to the BOOST text (menus.ts:1113-1116). BOOST has to become an explicit i===3 case before a TURRETS row is added.
+ - Nothing anywhere gates a system by hull class today. Gating has to be added in World.upgradeHull (refuse on fighter and shuttle), in drawUpgrades and the buy input (disabled row or 'NOT FOR THIS HULL'), in Ship.setUpgrades (clamp so saves, keep.ts imports, mirrors and debug can't give a fighter turrets), and in rating() (adds 0 when the hull can't fit it, which keeps gate test rating_monotonic, improved >= base, passing).
+ - Friendly fire: flak has 0.1 spread and 6 pellets, and canHit lets a pilot's shots hit lawful ships. Automatic fire near merchants or patrols would cost standing (-0.1 per stray plus 'WATCH YOUR FIRE') and could lead to 'RETURNS FIRE' with patrols called (grief, world.ts:8296), all without the player pulling the trigger. Auto-turret bolts need a flag that makes them pass through or skip grief on non-hostile ships, or the turret must hold fire when the line is fouled.
+ - Determinism: tools/gate/test.ts checks exact legacy fight stats, and scenarios.upgrade() passes a 4-length array (so turrets = 0). The auto-turret update must not call this.rnd() or change any order of operations when a ship has no autos.
+ - Ratings and story gates: a turret term in rating() raises a pilot's rating against bars in gateBars.ts that were calibrated without turrets. The purchaseLadder in tools/gate/calibrate.ts (lines 80-116) lists slots [0,2,1,3] by hand. Another agent is editing calibrate.ts right now (uncommitted change), so recalibrating with `npm run gates` and adding a turret rung has to be coordinated with that agent.
+ - Mirror and co-op: guests should only turn their autos (host yaws or a local cosmetic aim) and never fire them; the host's bolts already arrive in the 'fired' stream. The yaws snapshot is only sent for ships with `s.mounts.length` (session.ts:814), so light hulls' autos would never turn on guests unless that condition and mirrorYaws are extended. Changing the yaws record also needs the protocol bump.
+ - story.ts and tools/gate/calibrate.ts are being edited concurrently (story.ts line numbers moved about 17 lines while this was read). Cite and patch those files only after that work lands.
+ - Several tools tests hard-code 4 slots (tools/mp/pilots.ts:1265-1330, tools/mp/net.ts:2035-2060). net.ts's guest hull is a light starter, so `every(mk===1)` fails once a TURRETS slot exists that the hull can't fit. These tests must be updated together with the change.
+ - Systems are sold only at shipyard stations (tabsAt / portDo require st.def.yard.length), not at the per-port OUTFIT counter. The working assumption 'shipyards/outfitters' is half right: putting turrets on a weapons-port counter would need a new verb and stock rules.
+=== Combat and turrets: how ships fire, turret batteries, gunner seats, po
+SUMMARY: Nothing in the game puts a turret on a light hull today. Transport and freighter have `LAYOUTS = null` and `TURRET_SIZE = 0` (weapons.ts:70-74, :102), so they fight only with two fixed nose guns.
+
+Things that already fire by themselves:
+- Every NPC warship mount.
+- FLAK and launchers on a pilot's warship (treated as point defence, battery B_PD).
+- The Seam's rim guns, which are hostile.
+- The Ixara swarm drones.
+
+The automatic code is the "else" branch of `World.updateMounts` (world.ts:2700-2718). Each mount runs `mountTarget` (2638-2655), leads its target, slews at its traverse rate, and fires on the beat grid through `fireMount`/`fireBeam` (2770-2829). The laser `fireBeam` is an instant hit that stops at the first hull or rock in its path. That is the best piece to reuse for auto turrets against small fast fighters.
+
+`seatTurret.ts`, `seat.ts` and `cameraRig.ts` only cover the first-person view of a human gunner. There is no AI gunner. Auto turrets need none of that code, except that `SeatView.drawOwn` has to draw the new turret instances.
+
+The decisive constraint is that `s.mounts.length` is used as the "this is a warship" test in 42 places. Auto turrets therefore must live in their own list (for example `Ship.auto: Mount[]`), not in `Ship.mounts`.
+
+The upgrade itself fits best as a fifth system line in the existing `Upgrades` array. That array already flows through purchase (`upgradeHull`), save (`keep.cleanPilot`), co-op sync (PilotWire[11] then `setUpgrades`), trade-in resale, story upgrade goals and the debug menu. `Ship.setUpgrades` (world.ts:393) is the one place every path goes through, so it can build or remove the turrets.
+
+On the host, the shots are ordinary Bolts sent to guests by `takeBolts`/`mirrorBolt`. They need:
+- a new `Bolt.k` value, so guests do not credit the shot to a main-battery mount;
+- a check that holds fire unless the line of fire is clear of non-hostile ships;
+- a filter that never targets traders or patrols.
+
+Without these, the turrets would cost the player standing and anger lawful ships.
+RECOMMENDATION: DATA (src/game/outfit.ts)
+- Add 'AUTO TURRETS' as the 5th upgrade line. Make `Upgrades` a 5-tuple and `SavedUpgrades` accept 3, 4 or 5 elements. cleanUpgrades should take lengths 3, 4 and 5, padding the missing line with 0.
+- Add AUTO_MIN_CLASS = C_TRANSPORT. Refuse fighters and shuttles in upgradeHull, in drawUpgrades (show 'TRANSPORT AND UP') and in setUpgrades (clamp the level to 0).
+- Price it with the existing upgradePrice, as the user asked. Freighter: 550 / 1060 / 1700 CR. Transport: 310 / 600 / 960. Destroyer: 1680 / 3220 / 5180.
+- Add `autoTurret(cls, level)` returning count, damage per second per turret, range and traverse. Starting numbers, to tune with the balance sim:
+  - Mk I: 1 turret, 10 DPS, range 500, traverse 3.0 rad/s, retarget every 0.5 s.
+  - Mk II: 2 turrets, 10 DPS each, range 600, traverse 3.6, retarget 0.4 s.
+  - Mk III: 2 turrets, 16 DPS each (TIER_DMG 1.6), range 700, traverse 4.2, retarget 0.3 s.
+  - Cruiser and up: double the count. Ranges get times rangeMul.
+- What that means against a pirate fighter (350 hull + shield, times D.taken 1.2): about 29 s at Mk I, 15 s at Mk II, 10 s at Mk III. That is always on target, compared with the freighter's own nose guns at about 21 effective DPS that it can rarely keep on a fighter. It helps a freighter against fighters without trivialising them.
+
+SHIP (src/game/world.ts)
+- Add `auto: Mount[]` to Ship, built and removed inside setUpgrades. Because every path calls setUpgrades (save, purchase, co-op 'P' message, debug), they all get it for free.
+- Only pilots ever have upgrades, so NPCs never get auto turrets.
+- Reuse the Mount shape: weapon = W_LASER, tier = level, hp from a small layout placed by mountPoints with a separate cache key.
+  - One turret: dorsal, aft centreline, about hp(W_LASER, -0.35, 0, 180°, 180°), so it bears all round.
+  - Two turrets: a pair at about (along -0.15, side 0.55, arc ±90°, half 150°).
+  - Keep them aft of the helm so the cockpit view stays clear.
+
+UPDATE
+- Add `updateAuto(s, dt)`, called beside updateMounts at world.ts:6946 (host) and at 9404 (the guest's own ship on its mirror).
+- Factor the slew-and-fire block out of updateMounts (2719-2750) and call it from both.
+- Use a dedicated arc (hp.half, not mountHalf).
+- Hold fire when:
+  - the pilot is busy (berthed/jumping/warping, as in updateMounts);
+  - the ship is silent;
+  - the ship is cloaked;
+  - optionally, the tutorial is running.
+- Fire on the eighth-note grid (onGrid(2), as BEAT_GUNS does for the laser) and give each pulse damage = DPS × interval, like beatShare. Offset the second turret by a sixteenth. Set sfxAt from that line.
+
+TARGETING (new autoTarget, built on mountTarget's ok() filter)
+- Take only ships that are hostile, alive, uncloaked, not sheltered, not latched, hittable (bugs.hittable), in range and in arc.
+- Take only pirate or boss role, fauna, or a lawful ship whose target is this ship and that was provoked by this pilot. Never merchants. Never other pilots' ships or wings (hostile already excludes them).
+- Rank them:
+  1. Small craft (class up to freighter, or shorter than CAPITAL_LEN, or bugs) whose target is this ship. Mirrors know this through SF_HUNTING.
+  2. The nearest small hostile.
+  3. Capitals only at Mk III, and only when nothing else is in reach.
+- Ignore pilot.lock.
+- Lead: a beam needs none (lead 0, as at 2712). If bolts are ever used, lay them on target + target velocity × (dist/speed), as at 2712-2714.
+
+FIRING
+- Reuse fireMount → fireBeam with a parameter for the bolt kind, K_AUTO = 8, and its own colour (for example pale teal) appended to the end of BOLT_COLORS.
+- Before each pulse, run fireBeam's first-hull/rock scan. Fire only if what it reaches first is a valid auto target. Otherwise hold fire, which removes friendly fire and standing loss.
+- Pass a flag into damage() so hitTick and grudge sounds skip auto-turret hits. Kills and bounty still go to attacker.pilot.
+- Beams over flak: they hit instantly against fast fighters, need no lead, are not reflected by prism wards, and cost one network record per pulse.
+
+CO-OP
+- The host is authoritative, as now. The guest's mirror simulates its own ship's auto turrets for looks, as it does for point defence, and drops the host's copies; this needs no protocol change.
+- Every guest learns the level through PilotWire[11] and setUpgrades.
+- In mirrorBolt:
+  - route k === K_AUTO to the nearest turret in s.auto (snap its yaw to the shot);
+  - exclude K_AUTO from the s.mounts reload and swing block at 9087;
+  - between shots, let auto turrets on other ships aim at the nearest hostile locally, for looks only.
+- Bump PROTOCOL to 29.
+
+RENDER
+- Add a small auto-turret model in weapons.ts next to turretModel: a squat ball with short twin barrels and an emissive tip, cached like turretFor.
+- Scale it with an AUTO_TURRET_SIZE per class: about 0.35 hull texels for transport and freighter, TURRET_SIZE for warships. Check it in the gallery.
+- Pose the turrets in poseTurrets (and change its `if (s.mounts.length)` guards at 6998 and 9453). Push them in main.ts:1824 with the cloak ghost, and draw them in seat.ts:420.
+- Muzzle effects come free from fireMount/fireBeam sparks and the beam bolt. seatTurret.ts is not needed.
+
+OTHER WIRING
+- rating.ts: add auto DPS / 3, kept modest because it moves the story gate bars. Agree this with the gate/story agent and re-run `npm run gates`.
+- firepower(): add auto DPS.
+- menus drawUpgrades: give line 4 its own figures (turrets, DPS, range) and check the row height.
+- HUD weapons list (main.ts:2153): add an 'AUTO MK II' line. Optionally show it in the cockpit feed.
+- The debug menu and debug setter pick the line up automatically.
+
+TESTS
+- Update the upgrade tests in pilots.ts:1265-1340 and net.ts:2036-2060.
+- New tests, in tools/mp or alongside them:
+  - a fighter cannot buy auto turrets; a freighter can, and the turrets survive save and load;
+  - a guest buys them and the host and the other guest see the turrets;
+  - the turrets never fire on merchants, patrols or other pilots, even at -50 standing;
+  - a trader in the line of fire is never hit;
+  - every shot lands on the music grid (extend musical.ts);
+  - balance scenarios 'player-freighter-2pirates', 'player-transport-pirate' and 'player-destroyer-fighters' in scenarios.ts, run with `npm run balance`.
+
+WARSHIP NOTE
+Frigates and up can already fit FLAK into a medium hardpoint and get automatic point defence (updateMounts 2694/2716), but that costs a main gun. A separate auto-turret list keeps one system from transport to dreadnought, which is what the user's 'upgrades that cost' implies.
+HAZARDS:
+ - Do not put auto turrets in Ship.mounts. `mounts.length` decides 'warship' in 42 places, for example:
+- world.ts:3597 turns off a freighter's nose guns.
+- world.ts:7966 changes NPC gun logic.
+- world.ts:8233-8239 changes difficulty damage scaling.
+- pilot.ts:257/275/294 change the outfit hardpoint list and saved fits.
+- session.ts:814 changes yaw sync; main.ts and feed.ts change the HUD.
+On warships, extra mounts would also shift hardpoint indexes (saved fits, yaw records and mirrorShipState fit strings are all by index) and could add a gunner seat via mountBattery.
+ - mountHalf limits any W_LASER mount to 60 degrees each side (arcOf). Reusing mountTarget or inArc unchanged would cap an all-round dorsal auto turret to a 120-degree cone.
+ - The mountPoints cache key `${model.name}:${layout.length}` (weapons.ts:116) can collide. An auto-turret layout the same length as the class battery on the same model returns the wrong points (a frigate's battery has 3 mounts). Use a distinct key.
+ - mountTarget prefers pilot.lock on any hostile, capitals included. Auto turrets reusing it would plink a dreadnought the player locked for missiles instead of the fighters on them.
+ - hostile() is true for every lawful ship of a race whose standing with the pilot is <= -50, or that the pilot provoked. Auto turrets using hostile() alone would open fire on passing merchants or patrols. Each hit then costs standing through grief() (-0.6 per hit once provoked) and calls patrols.
+ - Friendly fire: canHit lets a pilot's shots hit any non-pilot ship, and fireBeam stops at the first hull. A trader or patrol between the turret and the pirate takes the hit and the grudge (8296-8324). Bolts, especially six-pellet flak, also hit rocks and neutrals.
+ - damage() plays hitTick (8278) and counts a grudge for attacker.pilot. Auto-turret hits would tick in the pilot's ears all the time, as if they were the pilot's own shots, unless marked and suppressed.
+ - Co-op attribution: mirrorBolt treats any k>=3 shot from a ship with mounts as one of her turrets. It resets the nearest mount's reload and swings its yaw (world.ts:9087-9099). Auto-turret shots need their own k (8). Any new bolt colour must be appended to BOLT_COLORS (world.ts:982-984), or guests see colour index 0.
+ - mirrorBolt drops shots from the guest's own ship that have no `by` (world.ts:9083). A guest sees nothing from their own auto turrets unless one of two things is done: the mirror simulates them itself (as it already does for point defence at 9402-9405), or the new k is exempted.
+ - cleanUpgrades returns [0,0,0,0] for any array that is not length 3 or 4 (outfit.ts:60). A 5th line added without updating it wipes every upgrade on load and on every co-op 'P' message. Older builds would zero 5-element arrays, so bump PROTOCOL (28, protocol.ts:73).
+ - The 4-line upgrade shape is hard-coded in:
+- the Upgrades type and the PilotWire type (world.ts:955);
+- drawUpgrades' figure branches, where line 4 would fall into the boost text (menus.ts:1113-1116), and its row step;
+- tests: pilots.ts:1280, 1287, 1294, 1313 (*4), 1321-1329, and net.ts:2045.
+Fighters and shuttles must be refused in upgradeHull, the menu and setUpgrades.
+ - Rating and story gates: a new rating term shifts storyRating, which feeds the story gate bars (story.ts:1893, GATE_BARS). Another agent is editing gate and story files in this worktree right now, so coordinate and re-run `npm run gates` calibration. storyKit also counts the new levels toward 'upgrade N' goals, and firepower() changes when pirates flee or stalk.
+ - Music grid: every shot must set world.sfxAt from gridShot() or a beat line, or tools/mp/musical.ts fails. A lot of extra 'laser' sounds may clutter the mix.
+ - When to hold fire: 'busy' (berthed covers docked, docking, boarding, hive and crewing; jumping; warping). Firing does not break the Helios veil, so hold fire while cloaked. Also consider the tutorial's practice drone and bugs that cannot be hit (bugs.hittable).
+ - First person: drawOwn (seat.ts:420) and helmSeat (seat.ts:130-134) only know s.mounts. Auto turrets will not show from the helm unless added there. Placing them ahead of the helm on light hulls would block the cockpit view.
+ - poseTurrets and main.ts:1824 only run for s.mounts. New turret instances will not render or follow the hull unless those loops are extended.
+ - Performance: there is no global shot cap.
+- Each auto turret scans every ship when it retargets.
+- Each beam walks all rocks and ships.
+- Flak would multiply bolts and network records sixfold.
+- Shield-hit effects are budgeted (32 shells).
+Prefer one beam per pulse and retargets of 0.3-0.5 s.
+ - A mirror's 'hostile' comes from host flags (SF_ANGRY, SF_HUNTING, session.ts:1181-1183). Its targeting can differ slightly from the host's; only the host's damage counts.
+=== Balance, rating and tests: rating.ts, gateBars.ts / tools/gate/calibra
+SUMMARY: The rating is a sum of five terms. Hull and shields count; guns count by damage per second (a nose gun at 1/2, a turret mount at 1/4); agility tops out near 75; missiles count 3 each. Nothing counts a weapon that fires by itself. The gate calibration builds one fixed chain of rungs per hull (stock, then guns, shields, thrusters, engines, boost), sorts every rung by cost, and takes the cheapest rung that wins at least 70% of 32 seeds. It skips any rung rated no higher than a cheaper rung that failed. Because of that skip rule, frigate rungs (rated 48-100) and freighter rungs (29-43) are probably never fought once the fighter rungs (rated up to about 104) fail, so the gate bars never test them. The evidence that big hulls lose to fighters is consistent:
+- rating_rank at 4 seeds on NORMAL: stock, shields Mk I and fully upgraded frigates win 0/4 against a single tail fighter and 0/4 against the enforcers; a stock transport wins 0/4; a stock destroyer wins 4/4.
+- The finale table: frigates win 0% of enforcer waves at every difficulty, because "the frigate bot cannot hit the enforcers' fighters with its turrets".
+- The offer gate (fighters plus a frigate): its NORMAL bar is a stock destroyer at 13020 CR.
+- The archivist gate, which includes the bug-swarm brood fight: its NORMAL bar is 502, battlecruiser class.
+
+The game already has an automatic-gun path: on a player's warship, flak and launchers pick their own targets, and flak prefers small craft. A frigate can already fit flak in its bow cannon hardpoint, so a first test of the idea needs no new code.
+
+New upgrades need wiring in these places: the outfit.ts upgrade tuple and price functions, the Loadout type and loadoutOf, the rating formula, purchaseLadder and runTrial, the scenario and harness fit hooks, and about 12 tests. Every gate test that uses rung indices breaks until a full `npm run gates` recalibration, which takes hours.
+RECOMMENDATION: RATING
+- Add one term to rating.ts: `turrets = AUTO_OK[cls] ? AUTO_W * autoDps(level) : 0`, where autoDps = count * dmg * pellets * TIER_DMG / cd from the turret table. Level 0 must give exactly 0, so every existing rating, bar and rating_units_match result stays unchanged.
+- Start AUTO_W at 0.5, the nose-gun weight: an automatic gun, like a nose gun on an agile hull, stays on its target. Then fit it from sims; do not guess it.
+- Carry the turret level in Loadout:
+  - Either as a 5th line in Upgrades: change cleanUpgrades to accept lengths 3, 4 and 5 and pad to 5, keep the 4-tuple inputs working, and make upgradeHull refuse fighters and shuttles.
+  - Or as a separate field: then loadoutOf, stockLoadout and runTrial's fit must copy or apply it.
+- The tuple is the simpler choice for my area: setUpgrades, upgradeResale (pacing), storyKit and the menus' rating deltas pick it up automatically. Its cost is mechanical edits to the tests that hard-code four lines (listed in facts).
+
+CALIBRATION LADDER (calibrate.ts purchaseLadder)
+- Leave the existing chain unchanged so existing rungs keep their cost and score.
+- For each eligible hull (transport, freighter, frigate, destroyer, cruiser, battlecruiser, carrier), add a branch after 'guns': 'turrets 1', 'turrets 2', 'turrets 3', then 'turrets 3 + shields 1-3'. Give the steps distinct names so tests that look up 'shields 2' or 'stock' still find the right rung.
+- Make runTrial apply the turret level.
+- Consider storing GATE_RUNGS as {cls, step} instead of an index, so future ladder changes don't break bar_reachable.
+- Order of runs: `npm run gates -- --quick` to inspect the printed ladders, then a full `npm run gates` together with the hive_descent split, then test:gate, test:pacing (which regenerates docs/pacing.md) and test:mp.
+
+EXPERIMENT (existing harness)
+Phase 0 needs no code. In a scratch script, use runTrial or fight() with setup calling w.loadFits to swap the frigate's bow cannon for FLAK Mk I-III. Player flak already fires by itself (world.ts:2700-2716). Fight 'tail' and 'enforcers' as rating_rank stages them (storySetup), plus story-hunted and story-brood, on NORMAL at 32 seeds. If wins move off 0%, automatic fire is the lever, and the numbers give a damage-per-second range for the turret table.
+
+Phase 1, once turrets exist, a grid:
+- Hulls: transport, freighter, frigate, destroyer.
+- Turret level: 0-3.
+- Fit: stock or upgrade().
+- Difficulty: EASY to ACE.
+- Fights:
+  - (a) story-tail
+  - (b) enforcer waves (Finale enforcers:true, mustLive)
+  - (c) a new swarm scenario: pilot against [F,F] and [F,F,F]
+  - (d) story-brood (bugs)
+  - (e) controls against warships: pilot frigate v NPC destroyer, story-ashgrave
+  - (f) the same fights in stock and upgraded fighters, as a baseline
+- Record win %, median length, hull left, and the turret share of damage (hook the new firing path in fight.ts so accuracy stays valid). Add a bot-aim control that does not lead lasers.
+
+Proposed targets on NORMAL at 32 seeds:
+- Frigate with turrets Mk II wins the tail fight at least 70% (today 0%).
+- Upgraded frigate with Mk III beats the enforcers at least 70% (today 0%).
+- Freighter with Mk III wins the tail fight at least 50%.
+- Frigate with Mk III against 3 fighters wins 50-85%, with median hull left 30-70% and length at least 40 s, so it is not a stomp.
+- The warship controls stay within ±10 points of the no-turret runs.
+- Fighter rungs still set the deacon_price bars on EASY and NORMAL, and the upgraded fighter still beats the enforcer waves 75% of the time.
+
+Phase 2, fit the weight: extend rating_rank to include C_FREIGHTER and the tiers 'turrets Mk II' and 'upgraded + turrets Mk III', and add the swarm fight. Try AUTO_W in {0.25, 0.5, 0.75, 1}. Keep the value that maximises the lowest Spearman across the fights, require each to stay at least 0.8, and add a pairwise check: no turret loadout rated more than about 10 above a loadout that beats it by 25+ win-rate points.
+
+Phase 3, recalibrate and compare which hull and step each bar picks, before and after.
+- Success: the offer and enforcer cells on EASY and NORMAL are met by a turret frigate or freighter for less than the stock destroyer (13020 CR); deacon_price still picks fighter rungs; the archivist and hive_descent bars drop from battlecruiser class.
+- Add an over-bar audit next to bars_spot: every rung rated at or above the bar and costing up to 1.5x the bar rung's cost, 12 seeds each; flag any that win under 50%. This catches turret ships that rate high but cannot win capital fights.
+
+DESIGN GUARDRAILS FROM THE NUMBERS
+- Make turrets flak-like (short range, spread), not automatic beam lasers.
+- Keep them player-only at first. NPC turrets would move the player-fighter v frigate targets in docs/balance.md:208-211; if NPCs ever get them, re-run `npm run balance` with `SCEN` set so docs/balance.md is not overwritten.
+- Consider pricing turrets on a floor or a gun-price base rather than a pure share of the hull price, so turrets on a transport don't replace the fighter's early role.
+HAZARDS:
+ - Do not put auto turrets in s.mounts on transports or freighters. mounts.length is the warship test in about 47 places. The nose guns would stop firing (control() returns early), damage() would switch from dmg/armour to cap, and the sim bot would fly the ship as a warship. Use a separate field or array.
+ - Extending the Upgrades tuple without changing cleanUpgrades (outfit.ts:59-64) zeroes every fitting, because the function only accepts lengths 3 and 4. Tests that compare against [0,0,0,0] or [3,3,3,3], or legacy [1,2,2,3], will then fail on length.
+ - The rating weight decides whether the fix shows up in the gates. With the skip rule (calibrate.ts:253), a turret rung rated no higher than the best failed fighter rung (about 104) is never fought, so a player who buys turrets still cannot meet the bar. Rate turrets too high and a turret rung that loses still raises maxFail and skips cheaper rungs that would have passed. A cheap turret ship rated above a capital-fight bar (trench_run, ghost_signal) also passes the gate in game without being able to win the fight. Calibration only proves that cheaper rungs failed; it never checks the more expensive, higher-rated ones.
+ - GATE_RUNGS stores ladder indices. Any new rung shifts them, so bar_reachable, bars_spot and the pacing report fail until a full `npm run gates` run (32 seeds, 12 workers, hours). Bar values also move, which can break rating_shown's co-op check and gate_coop_sum.
+ - Determinism: harness_same checks exact 6-decimal fight stats, and every bar depends on the seeded RNG. Turret code must draw no rnd() and change nothing for a ship at turret level 0.
+ - The automatic branch is very strong for players: it takes no lag, reloads at the full rate (cd x1), and fires lasers on the music beat. Laser beams land the instant they fire; when NPC turret lasers got the same treatment, their hit rate on fighters went from about 50% to 95%. An automatic laser could make fighters pointless. Prefer flak-like turrets (spread, short range) or an explicit aim error. CREW_DMG=2 already sets the rule that automatics do half damage.
+ - Difficulty asymmetry: turret shots get D.taken against NPC light hulls. Against warships, D.armour (0.2-0.3) applies only when the owner has no mounts, so the same turret is about 4x weaker against frigates when it sits on a freighter than on a frigate. NPC 'evade' (jinking out of a pilot's arc) does nothing against turrets, so turrets gain relative strength on HARD and ACE.
+ - hostile() treats every pirate and every bug as hostile (world.ts:3044-3051), and some angry lawful ships too. Auto turrets would open fire on passive or stalking pirates and start fights the player did not choose. Tests that park a player warship near raiders (e.g. tools/mp/specials.ts:491) already have to silence point defence.
+ - Price: shares of the hull price make transport turrets cheap (about 310/600/960 CR) on a free starter hull. That can undercut the fighter's guns rung (624/1560 CR) at the first gate and take away the fighter's early role.
+ - The harness counts shots only through four hooks (fight.ts:259-263). A new firing path must be hooked too, or the reported accuracy goes over 100%.
+ - Part of the frigate's measured weakness may come from the bot: the warship bot leads beam lasers by d/800 s (fight.ts:82-84), which makes them miss. Run a control with the bot aiming straight at the target, or turrets may look better than they are against a human pilot.
+ - storyKit adds up all system Mks for interlude 'upgrade' goals (world.ts:6729). If turrets join the tuple, a turret Mk satisfies 'one upgrade level' goals.
+ - Another agent is editing calibrate.ts and story.ts in this worktree (the hive_descent gate split). Ladder and gate edits for turrets will conflict unless they are coordinated and recalibrated in the same run.
