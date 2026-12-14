@@ -70,7 +70,7 @@ export class CoopStory {
   /** A pilot asks to CONTINUE THE STORY in an interlude. True if the ask was taken (the call comes once a majority has asked). */
   goOn(p: Pilot): boolean {
     const st = this.w.story;
-    if (!st.interlude || !st.goalsMet || !this.party().includes(p)) return false;
+    if (!st.interlude || !st.goalsMet || st.side || !this.party().includes(p)) return false;
     this.syncCont();
     this.cont.add(p.id);
     this.settleCont();
@@ -118,7 +118,7 @@ export class CoopStory {
   /** A majority has asked to go on (half, with the host): the contact calls, as soon as the channel is free for it. */
   private settleCont(): void {
     const st = this.w.story;
-    if (!st.interlude || !this.cont.size) return;
+    if (!st.interlude || st.side || !this.cont.size) return;
     if (!st.goalsMet) { this.cont.clear(); return; }
     const n = this.party().length, k = this.cont.size;
     if ((k * 2 > n || (k * 2 === n && this.cont.has(this.w.host.id))) && st.continueStory()) this.cont.clear();
@@ -153,8 +153,9 @@ export class CoopStory {
     const i = this.pick();
     if (i < 0) return;
     const st = this.w.story;
-    // (An interlude's check-in answered: whoever said NOT YET in it no longer asks to go on. Their latest word stands.)
-    if (st.interlude) for (const [id, v] of this.votes) if (st.choices[v]?.act === 'wait') this.cont.delete(id);
+    // (TAKE IT clears pending CONTINUE asks; answering a check-in NOT YET withdraws that voter's CONTINUE ask.)
+    if (st.interlude && st.choices[i]?.act === 'take') this.cont.clear();
+    else if (st.interlude) for (const [id, v] of this.votes) if (st.choices[v]?.act === 'wait') this.cont.delete(id);
     if (st.id === 'the_choice' && [...this.votes.values()].some((v) => v !== i)) st.flags.add('choice:split');
     this.votes.clear();
     this.votedAt.clear();

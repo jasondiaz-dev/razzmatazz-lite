@@ -8,6 +8,7 @@ import { DIFFICULTIES } from '../../src/game/difficulty';
 import { C_DREADNOUGHT, C_FIGHTER, R_HELIOS, R_KAELOS } from '../../src/game/races';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { interludeLine, journalEntries } from '../../src/game/quests';
+import { EPISODES, SIDE_BEATS } from '../../src/game/sidestory';
 import { ALLIES, BEAT, BEATS, CONTACTS, INTERLUDES, type Choice, type Line } from '../../src/game/story';
 import { ASH_PATCHED, PARTY_TAG, World, type Pilot, type Ship } from '../../src/game/world';
 import { MemoryNet } from '../../src/net/memory';
@@ -102,7 +103,8 @@ function* textEntries(value: unknown, path: string, chapter: number): Generator<
       const fieldPath = `${path}.${key}`;
       if (typeof field === 'string' && (isEditableText(key, value) ||
           (key === 'text' && Object.hasOwn(value, 'kind')) ||
-          (key === 'who' && Object.hasOwn(value, 'deliver')))) {
+          (key === 'who' && Object.hasOwn(value, 'deliver')) ||
+          (key === 'foe' && Object.hasOwn(value, 'trigger')))) {
         const reply = key === 'concede' || (key === 'text' && Object.hasOwn(value, 'reply'));
         yield { path: fieldPath, text: field, chapter, prose: true, reply };
       } else if (Array.isArray(field) && lineFields.has(key)) {
@@ -127,6 +129,8 @@ function* storyText(): Generator<StoryText> {
   for (const [id, interlude] of Object.entries(INTERLUDES)) {
     yield* textEntries(interlude, `INTERLUDES.${id}`, BEAT[id].chapter);
   }
+  for (const ep of EPISODES) yield* textEntries(ep, `EPISODES.${ep.id}`, BEAT[ep.interlude].chapter);
+  for (const beat of SIDE_BEATS) yield* textEntries(beat, `SIDE_BEATS.${beat.id}`, beat.chapter);
   yield* textEntries(ALLIES, 'ALLIES', 0);
   yield* textEntries(CONTACTS, 'CONTACTS', 0);
   const { THINK, CLASS_ROLES, CLASS_LINES, ...opening } = openingDialogue();
@@ -163,18 +167,29 @@ function textLimitErrors(): string[] {
   const requireLine = (lines: Line[], path: string) => {
     if (!covers(lines)) errors.push(`${path}: some players would see no line (add an unconditional line, or cover every case)`);
   };
-  for (const beat of BEATS) {
-    const label = `CH${beat.chapter} BEATS.${beat.id}`;
-    requireLine(beat.lines, `${label}.lines`);
-    const labels = new Set<string>();
-    for (const [i, choice] of (beat.choices ?? []).entries()) {
-      if (labels.has(choice.text)) {
-        errors.push(`${label}.choices[${i}].text: duplicate reply label (${JSON.stringify(choice.text)})`);
+  for (const [table, list] of [['BEATS', BEATS], ['SIDE_BEATS', SIDE_BEATS]] as const) {
+    for (const beat of list) {
+      const label = `CH${beat.chapter} ${table}.${beat.id}`;
+      requireLine(beat.lines, `${label}.lines`);
+      const labels = new Set<string>();
+      for (const [i, choice] of (beat.choices ?? []).entries()) {
+        if (labels.has(choice.text)) {
+          errors.push(`${label}.choices[${i}].text: duplicate reply label (${JSON.stringify(choice.text)})`);
+        }
+        labels.add(choice.text);
       }
-      labels.add(choice.text);
+      if (beat.decisive && labels.has(beat.decisive.concede)) {
+        errors.push(`${label}.decisive.concede: duplicate reply label (${JSON.stringify(beat.decisive.concede)})`);
+      }
     }
-    if (beat.decisive && labels.has(beat.decisive.concede)) {
-      errors.push(`${label}.decisive.concede: duplicate reply label (${JSON.stringify(beat.decisive.concede)})`);
+  }
+  for (const ep of EPISODES) {
+    const ch = BEAT[ep.interlude].chapter, label = `CH${ch} EPISODES.${ep.id}`;
+    requireLine(ep.offer, `${label}.offer`);
+    requireLine(ep.take.reply, `${label}.take.reply`);
+    requireLine(ep.later.reply, `${label}.later.reply`);
+    if (ep.take.text === ep.later.text) {
+      errors.push(`${label}.later.text: duplicate reply label (${JSON.stringify(ep.later.text)})`);
     }
   }
   for (const [id, interlude] of Object.entries(INTERLUDES)) {

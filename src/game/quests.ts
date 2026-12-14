@@ -433,17 +433,27 @@ export function journalEntries(world: World, pilot: Pilot): JournalEntry[] {
     // Between chapters: who will call, why there is time, and what the gate requires.
     const il = story.interlude, who = CONTACTS[il.contact]?.name ?? 'YOUR CONTACT';
     const goals = story.goals;
+    const ep = story.episode, sb = story.sideBeat, pending = story.pendingEpisode;
+    const sideLines = ep && sb ? [
+      `SIDE STORY: ${ep.title}`,
+      `${sb.objective.toUpperCase()}${sb.trigger === 'pirates' ? ` (${story.kills}/${sb.amount ?? 1})` : ''}`,
+    ] : pending ? [
+      `SIDE STORY: ${pending.title}`,
+      `${CONTACTS[pending.contact]?.name ?? 'YOUR CONTACT'} WILL CALL`,
+    ] : [];
+    const pos = sb ? world.objectivePos() : null;
     out.push({
       group: 'STORY', title: il.contact === 'razz' ? 'INTERLUDE: TIME TO GO HOME' : `INTERLUDE: ${who} WILL CALL`,
       status: `REQUIRED ${goals.filter((g) => g.done).length}/${goals.length}`, reward: '',
       lines: [
         ...goals.map((g) => `[${g.done ? 'X' : ' '}] ${g.text}${g.progress ? ` (${g.progress})` : ''}`),
+        ...sideLines,
         story.interludeWhy(),
         `CONTRACT BOARDS IN PORT HAVE WORK FROM ${il.offer.who}, AND PAY OVER THE RATE.`,
         ...keyLines(world),
         ...record,
       ],
-      where: '', mission: null, tracked: false,
+      where: pos ? `${bearingText(pos.x - p.x, pos.y - p.y)}: ${pos.label}` : '', mission: null, tracked: false,
     });
   } else if (b) {
     let obj = b.objective.toUpperCase();

@@ -1,9 +1,10 @@
 import { ALLIES, BEATS, CONTACTS, INTERLUDES, INTERLUDE_MIN, INTERLUDE_PAY, START } from '../../src/game/story';
+import { EPISODES, SIDE_BEATS } from '../../src/game/sidestory';
 import { ANSWER, CALL, CLASS_LINES, CLASS_ROLES, GRUMBLE, STARTERS, THINK } from '../../src/ui/opening';
 
 export const lineFields = new Set([
   'lines', 'reply', 'ask', 'again', 'readyReply', 'waitReply', 'concedeReply', 'epilogue', 'proof',
-  'close', 'busy', 'call', 'gate', 'check', 'goReply',
+  'close', 'busy', 'call', 'gate', 'check', 'goReply', 'offer',
 ]);
 const textFields = new Set([
   'text', 'title', 'objective', 'failText', 'log', 'logFail', 'logCaptured', 'logAlone',
@@ -56,6 +57,8 @@ export function storyStructure(): unknown {
   return {
     BEATS: normalise(BEATS),
     INTERLUDES: normalise(INTERLUDES),
+    EPISODES: normalise(EPISODES),
+    SIDE_BEATS: normalise(SIDE_BEATS),
     ALLIES: structuredClone(ALLIES),
     CONTACTS: structuredClone(CONTACTS),
     START,

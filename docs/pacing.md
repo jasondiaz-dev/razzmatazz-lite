@@ -51,7 +51,9 @@ trade, take jobs and upgrade. Never a gate: CONTINUE THE STORY is always there.
 - [x] All suites + build run, all OK (test:trench and test:story needed the step-over above; rerun after)
 
 Note: "earned" counts any rise in credits on hand (sales count gross). It is a soft goal: gaming it only
-brings the call sooner.
+brings the call sooner. Optional side episodes (`src/game/sidestory.ts`) offered during `archivist` and
+`hive_descent` count toward the interlude's earn and job goals in play, and are excluded from the baseline
+table below.
 
 ## Chapter gate pacing
 

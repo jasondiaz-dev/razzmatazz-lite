@@ -29,13 +29,14 @@ import { KEYS, KEY_IDS, keyFlag, type KeyId } from './keys';
 import { RACES } from './races';
 import { D_NORMAL } from './difficulty';
 import { GATE_BARS, type GateId } from './gateBars';
+import { EPISODE, EPISODES, SIDE, SIDE_BEATS, SIDE_EPISODE, type EpisodeDef } from './sidestory';
 
 /** ('hive': go down into a planet's hive on foot and carry out what is sealed in its heart; the world reports 'uncovered'.) */
 /** ('trench': fly the Seam on the Spindle and hit the Bellows while it is open (game/trench.ts); the world reports 'vent' or 'woke'.) */
 export type Trigger = 'talk' | 'station' | 'dock' | 'pirates' | 'planet' | 'boss' | 'escort' | 'hive' | 'trench';
 /** Who a beat sends in once its contact has finished talking. */
 /** ('swarm' and 'brood': bugs over a hive world, bugs.ts; they come only once Razz is down on its surface.) */
-export type Spawn = 'tail' | 'enforcers' | 'boss' | 'flagship' | 'hauler' | 'vip' | 'swarm' | 'brood';
+export type Spawn = 'tail' | 'enforcers' | 'boss' | 'flagship' | 'hauler' | 'vip' | 'swarm' | 'brood' | 'pirates';
 /** A condition on the story's flags: 'flag', '!flag', terms joined with '&', alternatives with '|'. */
 export type Cond = string;
 /** A line on the channel, said only when its condition holds. */
@@ -58,6 +59,7 @@ export const CONTACTS: Record<string, Contact> = {
   tallow: { name: 'MOTHER TALLOW', color: 0xe0943a },
   corwin: { name: 'CORWIN VANN', color: 0xc5aa82 },
   jax: { name: 'CAPT JAX STRAND', color: 0xe7b958 },
+  pell: { name: 'IDA PELL', color: 0x9fc6a8 },
   // The opening's two speakers.
   telk: { name: 'AMBROSE TELK', color: 0xd8c890 },
   razz: { name: 'RAZZ', color: 0xffa860 },
@@ -81,8 +83,8 @@ export interface Choice {
   go?: string;
   /** What the journal's record keeps of it. */
   log?: string;
-  /** On a decisive beat's READY prompt (made by the story, not written in a beat): what answering does. */
-  act?: 'ready' | 'wait' | 'concede';
+  /** On a decisive beat's READY prompt or a side offer (made by the story, not written in a beat): what answering does. */
+  act?: 'ready' | 'wait' | 'concede' | 'take' | 'later';
 }
 
 /**
@@ -124,6 +126,8 @@ export interface Beat {
   /** Kills needed for 'pirates' (of the ships the beat sends in). */
   amount?: number;
   spawn?: Spawn;
+  /** Label given to generic 'pirates' ships sent in by a side episode beat. */
+  foe?: string;
   /** How far along the story this is, on the original twelve-beat scale (jump routes open by it). */
   stage: number;
   lines: Line[];
@@ -610,6 +614,7 @@ export const BEATS: Beat[] = [
       "Keep that recorder close. Whoever signed that order will know by now that you have it.",
       "Paid in full, to a smuggler's account. And Deacon swore to you he was nowhere near Korrex that night.",
       "His freighter was berthed right beside Corwin's. Lie, log, payment. I'm done guessing. It was Deacon.",
+      { if: 'side:korrex', say: "And Ida Pell says he paid the whole night shift to forget. That isn't grief, Razz. That's cleanup." },
       "Six years in the next seat, and I... Sorry. Give me a second. I'm fine. I'm always fine.",
     ],
     choices: [
@@ -682,6 +687,7 @@ export const BEATS: Beat[] = [
       "Two fighters and a frigate. Halvarn sends them to the lane's edge to take that shard off your wreck.",
       { if: 'hive:threat', say: "You waved a dead man's voice at Halvarn? Bold. I'd buy you a drink for it. Possibly two." },
       "Tell Mara I did this for free. It'll ruin her week.",
+      { if: 'side:strand', say: 'You flew my wing against that paymaster, so call this the favour paid back.' },
       { if: 'crew', say: 'Your crew, {crew}, are on this line too? Lovely. Hello. Try not to die, all of you.' },
       'My bounty on Brightline pays better with you alive, courier. Call it self-interest. Mostly.',
     ],
@@ -727,6 +733,7 @@ export const BEATS: Beat[] = [
     lines: [
       "Razz, it's Mara. Halvarn knows my face now too, so I'm done hiding at Kestrel Haven.",
       "The Ossar at Shipyard Delta owed Corwin a favour. They'll hide us both. Fly me over?",
+      { if: 'side:locker', say: "I brought his jacket. Don't laugh. It was his good luck, and I could use some." },
       { if: 'cold', say: "I know he wasn't much of an uncle to you. He was the best partner I ever flew with. Fly like him." },
       { if: 'warm', say: 'Corwin talked about you, you know. The kid who never once asked him for anything.' },
       { if: 'blame_deacon', say: "And if Deacon turns up offering help, don't thank him. Ask where he was that night." },
@@ -1130,6 +1137,7 @@ export const BEATS: Beat[] = [
       "Kid. Corwin says I'm to say it plain. I'm out of practice, so bear with me.",
       "They paid me to kill him. Paid in full, to my account. Bought him a new life and me a bad night's sleep.",
       "Berth ten, the one beside his, was mine. I held the clamp while he walked out the back. So much for 'nowhere near.'",
+      { if: 'side:korrex', say: 'Ida Pell was right. I paid the night shift to forget. A man walking out the back, not a man dying.' },
       "'Corwin is... was.' I said that to you at the start. I never was much good at the past tense.",
       { if: 'blame_deacon', say: "Mara told me you named me, once. Fair. I'd built the case against myself, brick by brick." },
       { if: 'defend_deacon', say: "Mara says you stood up for me when I'd given you no reason. That hurts worse than the accusation would." },
@@ -1689,6 +1697,8 @@ export interface StoryRecord {
   ending: string;
   il: InterludeSave | null;
   retries: number;
+  /** Running side episode (`beat` in SIDE), or offering episode (`beat` === '') during `ilPhase === 'offer'`. */
+  side?: { ep: string; beat: string };
 }
 export interface StoryChannel {
   line: number;
@@ -1701,7 +1711,7 @@ export interface StoryChannel {
   ready: boolean;
   asking: boolean;
   live: boolean;
-  ilPhase: 'wait' | 'close' | 'call' | 'check';
+  ilPhase: 'wait' | 'close' | 'call' | 'check' | 'offer' | 'side';
   /** Whole seconds on the beat's clock (-1: none), and the kills counted. */
   timer: number;
   kills: number;
@@ -1746,6 +1756,8 @@ export interface StorySave {
   reply?: string;
   /** An interlude before beat `id` (its flags and record are as they stand, not as a beat began). */
   interlude?: InterludeSave;
+  /** A side episode beat running inside `interlude`, replayed from its start on load. */
+  side?: { ep: string; beat: string };
   /** A session's campaign: its id, under which a guest's record of story payouts is kept (World.storyPayees). */
   campaign?: string;
 }
@@ -1807,10 +1819,16 @@ export class Story {
   private wasFlying = true;
   /** An interlude: the story waits before beat `id` (INTERLUDES), with what Razz has done meanwhile. */
   private il: InterludeSave | null = null;
-  /** What an interlude has on the channel: why there is time ('close'), the contact's call, or the check-in. */
+  /** A side episode running inside the current interlude (`id` and `il` stay unchanged). */
+  side: { ep: string; beat: string } | null = null;
+  /** Episode currently ringing an offer call on the channel. */
+  private offerEp: string | null = null;
+  /** `il.jobs` count when an episode of this interlude was declined or failed (re-offered once `il.jobs` rises). */
+  private readonly sideDeferred = new Map<string, number>();
+  /** What an interlude has on the channel: why there is time ('close'), the contact's call, the check-in, or a side episode. */
   private ilPhase: StoryChannel['ilPhase'] | 'gate' = 'wait';
-  /** What the check-in's answer does, once its reply has been heard. */
-  private ilAct: 'ready' | 'wait' | null = null;
+  /** What the check-in's or side offer's answer does, once its reply has been heard. */
+  private ilAct: 'ready' | 'wait' | 'take' | 'later' | null = null;
   /** Credits on hand last frame (-1: not read yet): what an interlude counts as earned. */
   private lastFunds = -1;
 
@@ -1843,6 +1861,8 @@ export class Story {
 
   /** Switch the story off for good: this world plays without one. */
   off(): void {
+    this.abortSide();
+    this.sideDeferred.clear();
     this.active = false;
     this.line = -1;
     this.mode = 'lines';
@@ -1855,9 +1875,35 @@ export class Story {
     return this.complete || !this.active || this.il ? null : BEAT[this.id] ?? null;
   }
 
+  /** The side episode beat running inside the current interlude, or null. */
+  get sideBeat(): Beat | null {
+    return this.active && this.il && this.side ? SIDE[this.side.beat] ?? null : null;
+  }
+
+  /** The side episode running inside the current interlude, or null. */
+  get episode(): EpisodeDef | null {
+    return this.active && this.il && this.side ? EPISODE[this.side.ep] ?? null : null;
+  }
+
+  /** Unlocked or offering episode in this interlude when none is currently running (for the journal). */
+  get pendingEpisode(): EpisodeDef | null {
+    if (!this.active || !this.il || this.side) return null;
+    if (this.ilPhase === 'offer' && this.offerEp) return EPISODE[this.offerEp] ?? null;
+    const met = this.goalsMet;
+    for (const ep of EPISODES) {
+      if (ep.interlude === this.id && !this.flags.has(`side:${ep.id}`) && (this.il.jobs >= ep.unlock || met)) return ep;
+    }
+    return null;
+  }
+
+  /** The beat actually being played: the active side beat in an interlude, else `current`. */
+  get playing(): Beat | null {
+    return this.sideBeat ?? this.current;
+  }
+
   /** Last Stand uses Brightline's flagship if the Ashgrave was destroyed or taken. */
   get currentSpawn(): Spawn | undefined {
-    const b = this.current;
+    const b = this.playing;
     if (b?.id === 'last_stand' && this.test('ashgrave:ok|ashgrave:captured')) return 'flagship';
     return b?.spawn;
   }
@@ -1867,9 +1913,13 @@ export class Story {
     return this.active && this.il ? INTERLUDES[this.id] ?? null : null;
   }
 
-  /** Who is on the channel (or would be): the beat's contact; in an interlude, who says why, or who calls. */
+  /** Who is on the channel (or would be): the beat's contact; in an interlude, the side contact, who says why, or who calls. */
   get speaker(): string {
-    if (this.il) return this.ilPhase === 'close' ? this.il.by : INTERLUDES[this.id]?.contact ?? '';
+    if (this.il) {
+      if (this.sideBeat) return this.sideBeat.contact;
+      if (this.ilPhase === 'offer' && this.offerEp) return EPISODE[this.offerEp]?.contact ?? '';
+      return this.ilPhase === 'close' ? this.il.by : INTERLUDES[this.id]?.contact ?? '';
+    }
     return this.current?.contact ?? '';
   }
 
@@ -1926,7 +1976,7 @@ export class Story {
    */
   continueStory(): boolean {
     const d = this.interlude;
-    if (!d || !this.goalsMet) return false;
+    if (!d || !this.goalsMet || this.side || this.ilPhase === 'offer') return false;
     if (this.mirror) { this.relay?.('go'); return true; }
     if (this.line >= 0 && this.ilPhase !== 'close') return false;
     this.ring(d.call, 'call');
@@ -1936,6 +1986,14 @@ export class Story {
   /** End the interlude at once and begin the beat it waits before (the tests and the debug console). */
   skipInterlude(): void {
     if (this.il && !this.mirror) this.leave();
+  }
+
+  /** Defer every side episode of the current interlude (and abort any active/offering one) for tests and the debug console. */
+  skipEpisodes(): void {
+    if (!this.il || this.mirror) return;
+    this.abortSide();
+    if (this.ilPhase === 'offer') { this.hangUp(); this.ilPhase = 'wait'; }
+    for (const ep of EPISODES) if (ep.interlude === this.id) this.sideDeferred.set(ep.id, Infinity);
   }
 
   get talking(): boolean {
@@ -2052,6 +2110,8 @@ export class Story {
 
   /** A fresh story from its first beat. */
   start(first = 'call'): void {
+    this.abortSide();
+    this.sideDeferred.clear();
     this.il = null;
     this.flags.clear();
     this.log.length = 0;
@@ -2151,6 +2211,79 @@ export class Story {
     this.entryLog = this.log.length;
   }
 
+  private enterSide(epId: string, beatId: string): void {
+    const b = SIDE[beatId];
+    if (!b || !this.il) return;
+    this.side = { ep: epId, beat: beatId };
+    this.offerEp = null;
+    this.ilPhase = 'side';
+    this.ilAct = null;
+    this.kills = 0;
+    this.chars = 0;
+    this.timer = b.limit ?? -1;
+    this.live = false;
+    this.go = null;
+    const hull = this.host.storyHull?.();
+    if (hull) {
+      for (const k of ['shuttle', 'fighter', 'transport', 'warship']) this.flags.delete(`hull:${k}`);
+      this.flags.add(`hull:${hull}`);
+    }
+    this.script = this.resolveLines(b.lines);
+    this.mode = 'lines';
+    this.said = '';
+    this.offered = [];
+    this.line = this.script.length ? 0 : -1;
+    this.serial++;
+    this.pendingSpawn = b.spawn ?? null;
+    this.ready = true;
+    this.retries = 0;
+    this.asking = false;
+    this.act = null;
+    this.askIn = -1;
+    this.logNext = null;
+    this.entryFlags = [...this.flags].filter((f) => !f.startsWith('hull:'));
+    this.entryLog = this.log.length;
+  }
+
+  private dismissSideSpawns(epId?: string): void {
+    const tags = new Set<string>();
+    if (this.sideBeat?.spawn) tags.add(spawnTag(this.sideBeat.spawn));
+    if (epId) {
+      for (const b of SIDE_BEATS) if (b.spawn && SIDE_EPISODE[b.id] === epId) tags.add(spawnTag(b.spawn));
+    }
+    for (const tag of tags) this.host.storyDismiss?.(tag);
+    if (tags.size) this.host.storyDismiss?.('party');
+  }
+
+  private endSide(): void {
+    this.side = null;
+    this.offerEp = null;
+    this.ilAct = null;
+    this.ilPhase = 'wait';
+    this.kills = 0;
+    this.timer = -1;
+    this.live = false;
+    this.go = null;
+    this.pendingSpawn = null;
+    this.ready = true;
+    this.retries = 0;
+    this.asking = false;
+    this.act = null;
+    this.askIn = -1;
+    this.logNext = null;
+    this.hangUp();
+  }
+
+  private abortSide(): void {
+    if (this.side) {
+      this.dismissSideSpawns(this.side.ep);
+      this.endSide();
+    } else {
+      this.offerEp = null;
+      this.ilAct = null;
+    }
+  }
+
   /** Put a decisive beat's READY question on the channel. */
   private openReady(): void {
     const d = BEAT[this.id]?.decisive;
@@ -2193,8 +2326,8 @@ export class Story {
       else this.relay?.('adv', this.serial);
       return;
     }
-    if (this.il) { this.advanceInterlude(); return; }
-    const b = this.current;
+    if (this.il && !this.side) { this.advanceInterlude(); return; }
+    const b = this.playing;
     if (!b || this.line < 0 || this.mode === 'choice') return;
     const text = this.script[this.line];
     if (this.chars < text.length) {
@@ -2254,8 +2387,8 @@ export class Story {
       if (this.mode === 'choice' && this.offered[i]) { this.relay?.('vote', i); this.votedOn = this.serial; }
       return null;
     }
-    if (this.il) return this.chooseInterlude(i);
-    const b = this.current;
+    if (this.il && !this.side) return this.chooseInterlude(i);
+    const b = this.playing;
     const offered = this.offered[i];
     if (!b || this.mode !== 'choice' || !offered) return null;
     const c = offered.source ?? offered;
@@ -2290,7 +2423,7 @@ export class Story {
   /** A hostile ship went: destroyed, or captured by boarders. `tag` is its story tag ('' for anyone else). */
   onKill(tag: string, how: 'destroyed' | 'captured'): void {
     // (A guest's copy only shows the host's story: the host's World decides what happened.)
-    const b = this.mirror ? null : this.current;
+    const b = this.mirror ? null : this.playing;
     if (!b) return;
     if (b.trigger === 'pirates' && b.spawn && tag === spawnTag(b.spawn)) this.kills++;
     if (b.trigger === 'boss' && tag === 'boss') this.resolve(how === 'captured' ? 'captured' : 'ok');
@@ -2307,7 +2440,7 @@ export class Story {
     if (this.mirror || !this.active) return;
     // (The recorder counts whenever it comes out, between chapters too: else the hive's beat could never be met.)
     if (e === 'uncovered') { this.uncover(); return; }
-    const b = this.current;
+    const b = this.playing;
     if (!b) return;
     // The Seam (game/trench.ts): the Bellows was hit while it was open, or the cache woke first.
     // (The cache waking is no ending: the ward holds, and Razz can go down again.)
@@ -2326,10 +2459,10 @@ export class Story {
       else if (e === 'died') { this.flags.add('mara:alone'); this.logNext = b.logAlone ?? null; this.fail('YOU WERE SHOT DOWN'); }
       return;
     }
-    if (e === 'died' && b.failOnDeath && this.live && !this.complete && this.current === b) {
+    if (e === 'died' && b.failOnDeath && this.live && !this.complete && this.playing === b) {
       // A decisive fight is never lost by dying: the other side withdraws, and Razz tries again.
       if (b.decisive) this.retry('YOU WERE SHOT DOWN');
-      else this.fail('YOU WERE SHOT DOWN');
+      else this.fail(this.side ? (b.failText ?? 'YOU WERE SHOT DOWN') : 'YOU WERE SHOT DOWN');
     }
   }
 
@@ -2339,7 +2472,7 @@ export class Story {
    * chapters, the journal records the find.) After an ending with no interlude to follow, nothing.
    */
   private uncover(): void {
-    const b = this.current;
+    const b = this.playing;
     if (this.flags.has('recorder') || (!b && !this.il)) return;
     this.flags.add('recorder');
     this.flags.add('hive:proof');
@@ -2389,15 +2522,19 @@ export class Story {
   update(dt: number): void {
     if (!this.active || this.mirror) return;
     this.flash = Math.max(0, this.flash - dt);
-    // Between chapters: the story waits for Razz.
-    if (this.il) { this.updateInterlude(dt); return; }
+    // Between chapters: the story waits for Razz (unless a side episode is running inside the interlude).
+    if (this.il && !this.side) { this.updateInterlude(dt); return; }
+    if (this.il && this.side) {
+      this.syncEarned();
+      this.il.t += dt;
+    }
     if (this.complete) return;
     // (A decisive beat is under way only once Razz has said READY.)
     if (this.line < 0 && this.ready) {
       this.live = true;
       if (this.pendingSpawn && this.host.spawnStoryShips(this.pendingSpawn) !== false) this.pendingSpawn = null;
     }
-    const b = this.current;
+    const b = this.playing;
     if (!b) return;
     // Shot down in a decisive fight, or launching from a dock while the other side waits: once Razz is
     // (back) in flight, the contact asks again.
@@ -2433,6 +2570,8 @@ export class Story {
   private pause(next: string, by: string, quiet = false): boolean {
     const d = INTERLUDES[next];
     if (!d || !BEAT[next] || !this.test(d.if)) return false;
+    this.abortSide();
+    this.sideDeferred.clear();
     this.id = next;
     this.il = { by, t: 0, next: d.checkIn, earned: 0, jobs: 0 };
     this.lastFunds = this.host.partyFunds?.() ?? this.host.funds?.() ?? -1;
@@ -2461,14 +2600,16 @@ export class Story {
 
   /** The interlude is over: the beat it waited before begins. */
   private leave(): void {
+    this.abortSide();
+    this.sideDeferred.clear();
     this.il = null;
     this.ilPhase = 'wait';
     this.ilAct = null;
     this.enter(this.id);
   }
 
-  /** The interlude's contact comes on the channel: a call that goes on to the next beat, or the check-in. */
-  private ring(ls: Line[], phase: 'call' | 'check' | 'gate'): void {
+  /** The interlude's contact comes on the channel: a call that goes on to the next beat, the check-in, or a side offer. */
+  private ring(ls: Line[], phase: 'call' | 'check' | 'gate' | 'offer'): void {
     this.script = this.resolveLines(ls);
     if (!this.script.length) this.script = ['...'];
     this.ilPhase = phase;
@@ -2491,10 +2632,24 @@ export class Story {
       this.serial++;
       return;
     }
-    // The answer to the check-in has been heard: go on, or wait (after NOT YET, only check-ins call).
+    // The answer to the check-in or side offer has been heard: go on, enter the side beat, or wait.
     if (this.mode === 'reply') {
       const a = this.ilAct;
       this.ilAct = null;
+      if (a === 'take') {
+        const ep = this.offerEp ? EPISODE[this.offerEp] : null;
+        this.offerEp = null;
+        if (ep) { this.enterSide(ep.id, ep.first); return; }
+        this.hangUp();
+        this.ilPhase = 'wait';
+        return;
+      }
+      if (a === 'later') {
+        this.offerEp = null;
+        this.hangUp();
+        this.ilPhase = 'wait';
+        return;
+      }
       if (a === 'ready' && this.goalsMet) { this.leave(); return; }
       this.il.hush = a === 'wait';
       this.il.next = this.il.t + d.checkIn;
@@ -2502,6 +2657,19 @@ export class Story {
       this.hangUp();
       this.ilPhase = 'wait';
       return;
+    }
+    if (this.ilPhase === 'offer') {
+      const ep = this.offerEp ? EPISODE[this.offerEp] : null;
+      if (ep) {
+        this.offer([
+          { text: ep.take.text, reply: ep.take.reply, act: 'take' },
+          { text: ep.later.text, reply: ep.later.reply, act: 'later' },
+        ]);
+        this.mode = 'choice';
+        this.choiceSel = 0;
+        return;
+      }
+      this.offerEp = null;
     }
     if (this.ilPhase === 'check' && this.goalsMet) {
       this.offered = [{ text: 'READY.', reply: d.goReply, act: 'ready' }, { text: 'NOT YET.', reply: d.waitReply, act: 'wait' }];
@@ -2517,7 +2685,8 @@ export class Story {
   private chooseInterlude(i: number): Choice | null {
     const c = this.offered[i];
     if (this.mode !== 'choice' || !c || (c.act === 'ready' && !this.goalsMet)) return null;
-    this.ilAct = c.act === 'ready' ? 'ready' : 'wait';
+    this.ilAct = c.act === 'take' || c.act === 'later' || c.act === 'ready' ? c.act : 'wait';
+    if (this.ilAct === 'later' && this.offerEp && this.il) this.sideDeferred.set(this.offerEp, this.il.jobs);
     this.mode = 'reply';
     this.said = c.text;
     this.script = this.resolveLines(c.reply);
@@ -2528,25 +2697,51 @@ export class Story {
     return c;
   }
 
+  private syncEarned(): void {
+    if (!this.il) return;
+    const f = this.host.partyFunds?.() ?? this.host.funds?.();
+    if (f !== undefined && Number.isFinite(f)) {
+      if (this.lastFunds >= 0 && f > this.lastFunds) this.il.earned += f - this.lastFunds;
+      this.lastFunds = f;
+    }
+  }
+
+  private nextEpisode(): EpisodeDef | null {
+    const il = this.il;
+    if (!il || this.side) return null;
+    const met = this.goalsMet;
+    for (const ep of EPISODES) {
+      if (ep.interlude !== this.id || this.flags.has(`side:${ep.id}`)) continue;
+      const def = this.sideDeferred.get(ep.id);
+      if (def !== undefined && il.jobs <= def) continue;
+      if (il.jobs >= ep.unlock || met) return ep;
+    }
+    return null;
+  }
+
   /**
    * An interlude's time: credits earned are counted (any rise in what Razz holds), and once Razz is in flight
-   * the contact calls: because the goals are met (never at once, and not after NOT YET), or to check in.
+   * a side episode or the interlude's contact calls: available episodes come before the busy ("goals met") call.
    */
   private updateInterlude(dt: number): void {
     const il = this.il!, d = INTERLUDES[this.id];
     if (!d) { this.leave(); return; }
     if (this.line >= 0) this.chars = Math.min(this.script[this.line].length, this.chars + dt * 55);
-    const f = this.host.partyFunds?.() ?? this.host.funds?.();
-    if (f !== undefined && Number.isFinite(f)) {
-      if (this.lastFunds >= 0 && f > this.lastFunds) il.earned += f - this.lastFunds;
-      this.lastFunds = f;
-    }
+    this.syncEarned();
     il.t += dt;
     if (this.ilPhase === 'check' && this.choosing && !this.goalsMet) {
       this.ring(d.gate, 'gate');
       il.next = il.t + d.checkIn;
     }
     if (this.line >= 0 || this.host.storyFlying?.() === false) return;
+    if (il.t >= INTERLUDE_MIN) {
+      const ep = this.nextEpisode();
+      if (ep) {
+        this.offerEp = ep.id;
+        this.ring(ep.offer, 'offer');
+        return;
+      }
+    }
     if (!il.hush && il.t >= INTERLUDE_MIN && this.goalsMet) this.ring(d.busy, 'call');
     else if (il.t >= il.next) {
       if (this.goalsMet) this.ring(d.check, 'check');
@@ -2559,10 +2754,11 @@ export class Story {
 
   /** Settle the current beat as if its mission had gone this way (the route tests and the debug console). */
   settle(o: Outcome): void {
-    if (!this.current || this.mirror) return;
+    const b = this.playing;
+    if (!b || this.mirror) return;
     this.line = -1;
     this.mode = 'lines';
-    if (o === 'fail') this.fail(this.current.failText ?? 'FAILED');
+    if (o === 'fail') this.fail(b.failText ?? 'FAILED');
     else this.resolve(o);
   }
 
@@ -2573,7 +2769,52 @@ export class Story {
 
   private failReason = '';
 
+  private resolveSide(o: Outcome): void {
+    if (!this.side || !this.il) return;
+    const { ep, beat } = this.side, b = SIDE[beat];
+    if (!b) { this.abortSide(); return; }
+    const out: 'ok' | 'fail' = o === 'fail' ? 'fail' : 'ok';
+    this.flags.add(`${b.id}:${out}`);
+    const rec = this.logNext ?? (out === 'fail' ? b.logFail : b.log);
+    this.logNext = null;
+    if (rec) this.log.push(rec);
+    this.flash = 3.5;
+    this.flashSeq++;
+    if (out === 'fail') {
+      this.flashOk = false;
+      this.flashText = this.failReason || b.failText || b.title;
+      this.failReason = '';
+      this.dismissSideSpawns(ep);
+      this.host.storyFailed?.(`OBJECTIVE FAILED: ${this.flashText}`);
+      this.sideDeferred.set(ep, this.il.jobs);
+      this.endSide();
+      return;
+    }
+    this.flashOk = true;
+    this.flashText = b.title;
+    const pay = b.pay ?? 0;
+    const payKey = `side:${b.id}`;
+    if (pay > 0 && !this.paid.has(payKey)) {
+      this.paid.add(payKey);
+      this.syncEarned();
+      this.host.storyReward(pay, `OBJECTIVE COMPLETE: ${b.title}`, payKey);
+      this.syncEarned();
+    }
+    this.failReason = '';
+    const next = this.pick(this.go ?? b.next);
+    if (next && SIDE[next] && SIDE_EPISODE[next] === ep) {
+      if (b.spawn) this.host.storyDismiss?.(spawnTag(b.spawn));
+      this.enterSide(ep, next);
+      return;
+    }
+    this.flags.add(`side:${ep}`);
+    this.noteJob();
+    this.dismissSideSpawns(ep);
+    this.endSide();
+  }
+
   private resolve(o: Outcome): void {
+    if (this.side) { this.resolveSide(o); return; }
     const b = BEAT[this.id];
     if (!b || this.complete) return;
     this.flags.add(`${b.id}:${o}`);
@@ -2612,7 +2853,14 @@ export class Story {
 
   /** The record, as a session's host tells its guests. */
   record(): StoryRecord {
-    return { id: this.id, flags: [...this.flags], log: [...this.log], complete: this.complete, ending: this.ending, il: this.il ? { ...this.il, t: 0 } : null, retries: this.retries };
+    const side = this.side ? { ...this.side }
+      : this.il && this.ilPhase === 'offer' && this.offerEp ? { ep: this.offerEp, beat: '' }
+      : undefined;
+    return {
+      id: this.id, flags: [...this.flags], log: [...this.log], complete: this.complete, ending: this.ending,
+      il: this.il ? { ...this.il, t: 0 } : null, retries: this.retries,
+      ...(side ? { side } : {}),
+    };
   }
 
   /** The channel and what goes with it, as a session's host tells its guests (`tags`: the story's ships here). */
@@ -2642,6 +2890,16 @@ export class Story {
     const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
     this.il = il ? { by: CONTACTS[String(il.by)] ? String(il.by) : INTERLUDES[this.id].contact, t: n(il.t), next: n(il.next), earned: n(il.earned), jobs: n(il.jobs), hush: !!il.hush } : null;
     this.retries = Math.max(0, n(r.retries));
+    this.side = null;
+    this.offerEp = null;
+    if (this.il && r.side && typeof r.side === 'object') {
+      const ep = EPISODE[String(r.side.ep)];
+      if (ep && ep.interlude === this.id) {
+        const beat = String(r.side.beat ?? '');
+        if (beat && SIDE[beat] && SIDE_EPISODE[beat] === ep.id) this.side = { ep: ep.id, beat };
+        else if (!beat) this.offerEp = ep.id;
+      }
+    }
   }
 
   /** A guest's copy takes the host's channel: a new line types out here from its start. */
@@ -2665,7 +2923,7 @@ export class Story {
     this.ready = !!c.ready;
     this.asking = !!c.asking;
     this.live = !!c.live;
-    this.ilPhase = c.ilPhase === 'close' || c.ilPhase === 'call' || c.ilPhase === 'check' ? c.ilPhase : 'wait';
+    this.ilPhase = c.ilPhase === 'close' || c.ilPhase === 'call' || c.ilPhase === 'check' || c.ilPhase === 'offer' || c.ilPhase === 'side' ? c.ilPhase : 'wait';
     this.timer = num(c.timer, -1) >= 0 ? num(c.timer) : -1;
     this.kills = Math.max(0, num(c.kills));
     if (Array.isArray(c.flash)) {
@@ -2702,11 +2960,15 @@ export class Story {
   /** The story for a saved game, with the current clock and any authored answer still on the channel. */
   snapshot(): StorySave {
     const lean: StorySave['lean'] = this.lean.mara || this.lean.jax ? [this.lean.mara, this.lean.jax] : undefined;
-    // An interlude keeps the flags and record as they stand (no beat to replay), and what was done meanwhile.
+    // An interlude keeps the flags and record as they stand (or from the side beat's entry if one is running), and what was done meanwhile.
     if (this.il) {
       return {
-        id: this.id, keys: 1, flags: [...this.flags].filter((f) => !f.startsWith('hull:')), timer: -1, log: [...this.log],
+        id: this.id, keys: 1,
+        flags: this.side ? this.entryFlags.slice() : [...this.flags].filter((f) => !f.startsWith('hull:')),
+        timer: -1,
+        log: this.side ? this.log.slice(0, this.entryLog) : [...this.log],
         complete: this.complete, ending: this.ending, paid: [...this.paid], lean, interlude: { ...this.il },
+        ...(this.side ? { side: { ...this.side } } : {}),
         ...(this.campaign ? { campaign: this.campaign } : {}),
       };
     }
@@ -2726,6 +2988,8 @@ export class Story {
    * only its place on the original twelve-beat line.
    */
   resume(save: StorySave | null, legacyBeat = 0, legacyComplete = false, session = false): void {
+    this.abortSide();
+    this.sideDeferred.clear();
     this.il = null;
     this.ilPhase = 'wait';
     this.lastFunds = -1;
@@ -2761,6 +3025,13 @@ export class Story {
           const n = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : d);
           Object.assign(this.il, { t: n(il.t), next: n(il.next, INTERLUDES[save.id].checkIn), earned: n(il.earned), jobs: Math.floor(n(il.jobs)), hush: !!il.hush });
           this.lastFunds = -1;
+          const s = save.side;
+          if (s && typeof s === 'object') {
+            const ep = EPISODE[String(s.ep)], b = SIDE[String(s.beat)];
+            if (ep && b && ep.interlude === save.id && SIDE_EPISODE[b.id] === ep.id && !this.flags.has(`side:${ep.id}`)) {
+              this.enterSide(ep.id, b.id);
+            }
+          }
           return;
         }
       }

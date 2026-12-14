@@ -1801,7 +1801,7 @@ export class World implements StoryHost {
     // Story hunters (the tail, enforcers, the hauler, the Ashgrave) follow the pilot through the gate;
     // a ship Razz is escorting cannot, and is left behind.
     if (!debug && this.ships.some((s) => s.alive && s.tag === 'vip')) this.story.onEvent('abandoned');
-    const followers = viaGate ? this.ships.filter((s) => s.alive && s.tag && s.tag !== 'vip' && !s.pilot) : [];
+    const followers = viaGate ? this.ships.filter((s) => s.alive && s.tag && s.tag !== 'vip' && s.tag !== 'pirates' && !s.pilot) : [];
     this.ships.length = 0;
     for (const pilot of this.pilots) {
       this.ships.push(pilot.ship);
@@ -6218,7 +6218,8 @@ export class World implements StoryHost {
     const pilot = this.host;
     // (In a session the party answered together: every pilot is paid and every pilot's standing moves, a
     // guest once per campaign: storyPayees.)
-    const payees = (c.credits ?? 0) > 0 || c.standing ? this.storyPayees(`${this.story.id}:${c.text}`) : [];
+    const beatId = this.story.playing?.id ?? this.story.id;
+    const payees = (c.credits ?? 0) > 0 || c.standing ? this.storyPayees(`${beatId}:${c.text}`) : [];
     if (c.credits && c.credits > 0) this.payStory(payees, c.credits, c.credits >= 1000 ? 'PAYMENT FROM THE CONTACT' : 'ADVANCE FROM THE CONTACT');
     else if (c.credits) {
       // A payment (the reply is offered only when Razz can make it).
@@ -6402,11 +6403,20 @@ export class World implements StoryHost {
    */
   spawnStoryShips(kind: Spawn): boolean {
     const ok = this.spawnStoryKind(kind);
-    if (ok && this.coopStory && (kind === 'tail' || kind === 'enforcers' || kind === 'hauler' || spawnTag(kind) === 'boss')) {
+    if (ok && this.coopStory && (kind === 'tail' || kind === 'enforcers' || kind === 'hauler' || kind === 'pirates' || spawnTag(kind) === 'boss')) {
       const others = this.storyParty().filter((q) => q !== this.host && q.ship.alive);
       // (Those still about from the last wave count: never more than partyExtra at once.)
       const h = this.host.ship, n = this.partyExtra - this.ships.filter((s) => s.alive && s.tag === PARTY_TAG).length;
-      for (let i = 0; i < n; i++) {
+      if (kind === 'pirates' && n > 0) {
+        const foe = this.story.playing?.foe;
+        const anchor = this.ships.find((s) => s.alive && s.tag === 'pirates') ?? h;
+        this.spawnPirates(n, anchor.x, anchor.y, h).forEach((s, i) => {
+          s.tag = PARTY_TAG;
+          if (foe) s.label = foe;
+          s.committed = true;
+          s.target = others.length ? others[i % others.length].ship : h;
+        });
+      } else for (let i = 0; i < n; i++) {
         const a = this.rnd() * TAU, d = 1300 + i * 140;
         const s = this.placeShip(this.makeShip(R_HELIOS, C_FIGHTER, ROLE_PIRATE), h.x + Math.sin(a) * d, h.y + Math.cos(a) * d, 0);
         // (Not the beat's own: named apart from the shadow, and no objective's colour on the radar, map or HUD: storyMark.)
@@ -6486,6 +6496,21 @@ export class World implements StoryHost {
         if (up) up.tag = 'brood';
         else this.bugs.spawnBrood(hive.x, hive.y).tag = 'brood';
       }
+    } else if (kind === 'pirates') {
+      // A side episode's pirate pack: generated like the sector's bounty raiders, placed off the target station.
+      const b = this.story.playing;
+      if (!b || this.surface || this.trench.active || (b.sector !== undefined && this.sectorIndex !== b.sector)) return false;
+      const have = this.ships.filter((s) => s.alive && s.tag === 'pirates').length;
+      const need = Math.max(0, (b.amount ?? 1) - this.story.kills - have);
+      const st = b.target ? this.stations.find((q) => q.def.name === b.target) : undefined;
+      const base = st ? (() => {
+        const a = Math.atan2(p.x - st.x, p.y - st.y), d = st.dockRange + 1750;
+        return { x: clamp(st.x + Math.sin(a) * d, 1500, this.span - 1500), y: clamp(st.y + Math.cos(a) * d, 1500, this.span - 1500) };
+      })() : (() => { const [x, y] = at(1300); return { x, y }; })();
+      for (const s of this.spawnPirates(need, base.x, base.y, p)) {
+        s.tag = 'pirates';
+        if (b.foe) s.label = b.foe;
+      }
     } else if (kind === 'vip') {
       // Mara Jane's ship holds off Kestrel Haven until her escort joins her, then runs for Shipyard Delta.
       const from = this.stations.find((q) => q.def.name === MARA_FROM), to = this.stations.find((q) => q.def.name === MARA_TO);
@@ -6504,7 +6529,7 @@ export class World implements StoryHost {
       // (Not while the party is still in the Seam: the Ashgrave comes out once the Spindle has thrown them clear.)
       // (Nor down on a planet; and in Last Stand, only in the Maw.)
       if (this.trench.active || this.surface) return false;
-      const b = this.story.current;
+      const b = this.story.playing;
       if (b?.sector !== undefined && this.sectorIndex !== b.sector) return false;
       const [x, y] = at(3600);
       // The Seam's Bellows hit burned her shield generators: they are out as she comes (the boarding window),
@@ -6538,7 +6563,7 @@ export class World implements StoryHost {
    * window: the Ashgrave's shields held down until it closes.
    */
   private keepStoryFight(dt: number): void {
-    const st = this.story, b = st.current;
+    const st = this.story, b = st.playing;
     const key = b ? `${b.id}:${st.retries}` : '';
     if (key !== this.keepKey) {
       this.keepKey = key; this.bossKept = null; this.keepT = -1;
@@ -6566,7 +6591,8 @@ export class World implements StoryHost {
     const kind = st.currentSpawn;
     if (!kind || !st.fighting) return;
     const tag = spawnTag(kind);
-    if (kind !== 'tail' && kind !== 'enforcers' && kind !== 'hauler' && tag !== 'boss') return;
+    if (kind !== 'tail' && kind !== 'enforcers' && kind !== 'hauler' && kind !== 'pirates' && tag !== 'boss') return;
+    if (kind === 'pirates' && (st.kills >= (b?.amount ?? 1) || (b?.sector !== undefined && this.sectorIndex !== b.sector))) return;
     const here = this.ships.find((s) => s.alive && s.tag === tag);
     if (here) {
       if (tag === 'boss') this.bossKept = { hull: here.hull / here.hullMax, shield: here.shieldMax ? here.shield / here.shieldMax : 0 };
@@ -6625,7 +6651,7 @@ export class World implements StoryHost {
   }
 
   private massiveWreckTarget(name: string): Ship | undefined {
-    const sector = this.story.current?.sector ?? 0;
+    const sector = this.story.playing?.sector ?? 0;
     if (this.sectorIndex !== sector || !MASSIVE_WRECKS.some((m) => m.sector === sector && m.name === name)) return;
     return this.wrecks.find((w) => w.massive && w.label === `WRECK OF THE ${name}`);
   }
@@ -6639,7 +6665,7 @@ export class World implements StoryHost {
       return wreck ? this.hullDist(wreck, p.x, p.y) : Infinity;
     }
     // (From a beat played elsewhere, the planet is in its own sector: from any other, it is out of reach.)
-    const b = this.story.current;
+    const b = this.story.playing;
     if (b?.sector !== undefined && b.target === name && parentSector(this.sectorIndex) !== b.sector) return Infinity;
     // On the planet's own surface, Razz is as near as can be.
     if (surfaceDefOf(this.sectorIndex)?.planet === name) return -1;
@@ -6822,7 +6848,7 @@ export class World implements StoryHost {
       }
       return { x: TRENCH_X, y: WELL_Y, label: 'THE BELLOWS' };
     }
-    const b = this.story.current;
+    const b = this.story.playing;
     if (!b) return null;
     if (b.trigger === 'trench') {
       // The Spindle, lying in GRAXIS's ring (from any other sector, by the gate home).
@@ -6844,8 +6870,17 @@ export class World implements StoryHost {
         return sd.hive ? { x: sd.hive.x, y: sd.hive.y, label: 'THE HIVE' } : null;
       }
       if (here === b.sector) {
-        // (Last Stand: on the boss once it is out; a station's beat: the station.)
-        const foe = b.spawn ? this.ships.find((q) => q.alive && q.tag === spawnTag(b.spawn!)) : undefined;
+        // (Last Stand / side fights: on the nearest tagged foe once it is out; a station's beat: the station.)
+        let foe: Ship | undefined;
+        if (b.spawn) {
+          const tag = spawnTag(b.spawn), lp = this.local.ship;
+          let bd = Infinity;
+          for (const q of this.ships) {
+            if (!q.alive || q.tag !== tag) continue;
+            const d = Math.hypot(q.x - lp.x, q.y - lp.y);
+            if (d < bd) { bd = d; foe = q; }
+          }
+        }
         if (foe) return { x: foe.x, y: foe.y, label: foe.label };
         const st = this.stations.find((q) => q.def.name === b.target);
         if (st) return { x: st.x, y: st.y, label: st.def.name };
@@ -7852,9 +7887,9 @@ export class World implements StoryHost {
       tx = s.job.x + Math.sin(a) * 320;
       ty = s.job.y + Math.cos(a) * 320;
     } else {
-      // Idle pirates drift back toward the den. Where there is none, each keeps to her own haunt, where she
-      // came in: they used to make for the middle of the map, every raider in the sector in one brawl there.
-      const den = this.sector.denIndex >= 0 ? this.stations[this.sector.denIndex] : null;
+      // Idle pirates drift back toward the den. Where there is none (or for side-episode pirate packs), each keeps
+      // to her own haunt, where she came in: they used to make for the middle of the map, every raider in one brawl.
+      const den = s.tag !== 'pirates' && this.sector.denIndex >= 0 ? this.stations[this.sector.denIndex] : null;
       if (!den && s.hauntX !== s.hauntX) { s.hauntX = clamp(s.x, 1500, this.span - 1500); s.hauntY = clamp(s.y, 1500, this.span - 1500); }
       const hx = den ? den.x : s.hauntX, hy = den ? den.y : s.hauntY;
       tx = hx + Math.sin(s.inst.id) * 700; ty = hy + Math.cos(s.inst.id) * 700;

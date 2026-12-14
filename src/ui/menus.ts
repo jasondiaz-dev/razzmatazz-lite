@@ -1691,9 +1691,17 @@ export function drawObjective(fb: FrameBuffer, world: World, cam: Camera, time: 
   let y = 44;
   const between = interludeLine(world);
   if (!b && between) {
-    // Between chapters: one quiet line, who will call and where to read more.
+    // Between chapters: one quiet line, who will call and where to read more (plus an active side objective below it).
     const t = keys(touchPrompts() ? between.replace(/ - J$/, ' - JOURNAL') : between, 'flight');
     text(fb, t, Math.floor((W - textWidth(t)) / 2), 34, hex(0xb89a5a));
+    const sb = story.sideBeat;
+    if (sb) {
+      let obj = sb.objective.toUpperCase();
+      if (sb.trigger === 'pirates') obj += ` (${story.kills}/${sb.amount ?? 1})`;
+      const lines = wrap(obj, W - 150);
+      lines.forEach((l, i) => text(fb, l, Math.floor((W - textWidth(l)) / 2), 41 + i * 7, WHITE));
+      y = 42 + lines.length * 7;
+    }
   } else if (!b) {
     if (story.active) {
       const t = `THE INHERITANCE - ${story.endingTitle || 'COMPLETE'}. THE SECTOR IS YOURS.`;

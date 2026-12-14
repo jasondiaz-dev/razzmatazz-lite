@@ -1655,6 +1655,196 @@
       }
     }
   },
+  "EPISODES": [
+    {
+      "id": "strand",
+      "interlude": "archivist",
+      "contact": "jax",
+      "title": "",
+      "unlock": 1,
+      "first": "ep_strand_fight",
+      "offer": "<lines>",
+      "take": {
+        "text": "",
+        "reply": "<lines>"
+      },
+      "later": {
+        "text": "",
+        "reply": "<lines>"
+      }
+    },
+    {
+      "id": "locker",
+      "interlude": "archivist",
+      "contact": "mara",
+      "title": "",
+      "unlock": 5,
+      "first": "ep_locker_dock",
+      "offer": "<lines>",
+      "take": {
+        "text": "",
+        "reply": "<lines>"
+      },
+      "later": {
+        "text": "",
+        "reply": "<lines>"
+      }
+    },
+    {
+      "id": "korrex",
+      "interlude": "hive_descent",
+      "contact": "pell",
+      "title": "",
+      "unlock": 3,
+      "first": "ep_korrex_watch",
+      "offer": "<lines>",
+      "take": {
+        "text": "",
+        "reply": "<lines>"
+      },
+      "later": {
+        "text": "",
+        "reply": "<lines>"
+      }
+    }
+  ],
+  "SIDE_BEATS": [
+    {
+      "id": "ep_strand_fight",
+      "chapter": 4,
+      "chapterTitle": "",
+      "title": "",
+      "contact": "jax",
+      "stage": 6,
+      "pay": 0,
+      "trigger": "pirates",
+      "spawn": "pirates",
+      "amount": 3,
+      "target": "SLAGWORKS",
+      "sector": 1,
+      "foe": "BRIGHTLINE ESCORT",
+      "failOnDeath": true,
+      "failText": "",
+      "objective": "",
+      "next": "ep_strand_split",
+      "log": "",
+      "logFail": "",
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
+    },
+    {
+      "id": "ep_strand_split",
+      "chapter": 4,
+      "chapterTitle": "",
+      "title": "",
+      "contact": "jax",
+      "stage": 6,
+      "trigger": "talk",
+      "objective": "",
+      "pay": 3000,
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
+    },
+    {
+      "id": "ep_locker_dock",
+      "chapter": 4,
+      "chapterTitle": "",
+      "title": "",
+      "contact": "mara",
+      "stage": 6,
+      "pay": 0,
+      "trigger": "dock",
+      "target": "OUTPOST KORREX",
+      "sector": 0,
+      "objective": "",
+      "next": "ep_locker_open",
+      "lines": "<lines>"
+    },
+    {
+      "id": "ep_locker_open",
+      "chapter": 4,
+      "chapterTitle": "",
+      "title": "",
+      "contact": "mara",
+      "stage": 6,
+      "trigger": "talk",
+      "objective": "",
+      "pay": 3000,
+      "log": "",
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
+    },
+    {
+      "id": "ep_korrex_watch",
+      "chapter": 4,
+      "chapterTitle": "",
+      "title": "",
+      "contact": "pell",
+      "stage": 7,
+      "pay": 0,
+      "trigger": "pirates",
+      "spawn": "pirates",
+      "amount": 2,
+      "target": "TRADINGPOST ALPHA",
+      "sector": 0,
+      "foe": "UNMARKED WATCHER",
+      "failOnDeath": true,
+      "failText": "",
+      "objective": "",
+      "next": "ep_korrex_story",
+      "log": "",
+      "logFail": "",
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
+    },
+    {
+      "id": "ep_korrex_story",
+      "chapter": 4,
+      "chapterTitle": "",
+      "title": "",
+      "contact": "pell",
+      "stage": 7,
+      "trigger": "talk",
+      "objective": "",
+      "pay": 3000,
+      "log": "",
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "go": "ep_korrex_deacon"
+        }
+      ]
+    },
+    {
+      "id": "ep_korrex_deacon",
+      "chapter": 4,
+      "chapterTitle": "",
+      "title": "",
+      "contact": "deacon",
+      "stage": 7,
+      "pay": 0,
+      "trigger": "talk",
+      "objective": "",
+      "log": "",
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
+    }
+  ],
   "ALLIES": [
     {
       "id": "reyes",
@@ -1739,6 +1929,10 @@
     "jax": {
       "name": "CAPT JAX STRAND",
       "color": 15186264
+    },
+    "pell": {
+      "name": "IDA PELL",
+      "color": 10471080
     },
     "telk": {
       "name": "AMBROSE TELK",

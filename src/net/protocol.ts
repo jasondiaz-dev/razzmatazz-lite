@@ -68,8 +68,8 @@ import type { BoltWire, DockWire, MissionsWire, OwnWire, PickupWire, PilotWire, 
 // flags, journal, interlude) and its channel ('sc': lines, replies, the party's votes and ready check, clock, goals, the story's
 // ships' tags) go to every guest; a guest asks 'story' with 'adv' (next line), 'vote' (a reply), 'hail' (READY again) or 'go' (CONTINUE).
 // 28: the expanded campaign adds beat IDs (crew_call, jax_intro, glasswake, wreck, jax_warning, ghost_*, last_stand,
-// the_choice), contacts (jax and corwin), key-based route locks and interlude gates. PilotWire[13] carries shieldMax,
-// and story channel goals carry n, have and target.
+// the_choice), contacts (jax, corwin and pell), key-based route locks, interlude gates and side episodes (StoryRecord.side,
+// ilPhase 'offer'/'side'). PilotWire[13] carries shieldMax, and story channel goals carry n, have and target.
 export const PROTOCOL = 28;
 export const MAX_PILOTS = 4;
 /** Snapshots a second. */

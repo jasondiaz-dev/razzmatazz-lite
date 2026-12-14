@@ -43,7 +43,7 @@ export class Journal {
     const m = entries[this.sel]?.mission ?? null;
     if (!m) {
       // Between chapters: CONTINUE THE STORY has the contact call now (the journal closes so the call is seen).
-      if (entries[this.sel]?.group === 'STORY' && world.story.interlude
+      if (entries[this.sel]?.group === 'STORY' && world.story.interlude && !world.story.side
         && (input.pressed('Enter') || input.pressed('Space') || input.pressed('KeyC') || clicked === 'jr:story')) {
         if (world.storyContinue(world.local)) { sfx('uiSelect'); this.open = false; this.confirm = false; }
       }
@@ -133,11 +133,11 @@ export class Journal {
       const bw = button(fb, keys(e.tracked ? 'UNTRACK (T)' : 'TRACK (T)'), px + 6, by, 'jr:track', CYAN);
       button(fb, this.confirm ? 'SURE? PRESS AGAIN' : keys('GIVE UP (X)'), px + 10 + bw, by, 'jr:drop', this.confirm ? ALERT : DIM);
     } else if (e.group === 'STORY' && world.story.interlude) {
-      const missing = world.story.missing()[0];
+      const missing = world.story.side ? 'FINISH THE SIDE STORY FIRST' : world.story.missing()[0];
       if (missing) {
         const room = Math.floor((pw - 22 - textWidth(cl)) / 4);
         const label = missing.length > room ? `${missing.slice(0, room - 2)}..` : missing;
-        text(fb, label, px + 8, by + 2, ALERT);
+        text(fb, label, px + 8, by + 2, world.story.side ? GOLD : ALERT);
       } else {
         const bw = button(fb, keys(touchPrompts() ? 'CONTINUE THE STORY' : 'CONTINUE THE STORY (ENTER)'), px + 6, by, 'jr:story', GOLD);
         // In a session the party votes to go on (a majority, or half with the host).
