@@ -31,6 +31,7 @@
     "test:aggro": "rolldown tools/mp/aggro.ts --file .gallery/aggro.mjs --platform node && node .gallery/aggro.mjs",
     "test:juice": "rolldown tools/mp/juice.ts --file .gallery/juice.mjs --platform node && node .gallery/juice.mjs",
     "test:specials": "rolldown tools/mp/specials.ts --file .gallery/specials.mjs --platform node && node .gallery/specials.mjs",
+    "test:autos": "rolldown tools/autos/test.ts --file .gallery/autos-test.mjs --platform node && node .gallery/autos-test.mjs",
     "test:mp": "rolldown tools/mp/pilots.ts --file .gallery/pilots.mjs --platform node && node .gallery/pilots.mjs",
     "test:touch": "rolldown tools/mp/touch.ts --file .gallery/touch.mjs --platform node && node .gallery/touch.mjs",
     "test:titans": "rolldown tools/mp/titans.ts --file .gallery/titans.mjs --platform node && node .gallery/titans.mjs",

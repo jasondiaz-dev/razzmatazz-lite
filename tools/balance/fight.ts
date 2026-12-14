@@ -175,6 +175,8 @@ export interface Fight {
   dmgS: [number, number]; dmgH: [number, number];
   /** Seconds the ships that died spent with their shields down (median over them), -1 = none died. */
   down: number;
+  /** What the auto turrets did, per side: shots fired (also counted in `shots`) and shield + hull damage dealt to the other side. */
+  autoShots: [number, number]; autoDmg: [number, number];
 }
 
 /** Extra staging used by the story finale matchups. */
@@ -251,13 +253,14 @@ function runFight(sc: Scenario, seed: number, assets: ReturnType<typeof buildAss
   if (story) addStoryShips();
   opts?.setup?.(w, st);
 
-  const f: Fight = { len: 0, winner: '-', survivors: 0, hullLeft: 0, shieldLeft: 0, shots: [0, 0], hits: [0, 0], dmgS: [0, 0], dmgH: [0, 0], down: -1 };
+  const f: Fight = { len: 0, winner: '-', survivors: 0, hullLeft: 0, shieldLeft: 0, shots: [0, 0], hits: [0, 0], dmgS: [0, 0], dmgH: [0, 0], down: -1, autoShots: [0, 0], autoDmg: [0, 0] };
   let first = -1, lastKill = -1;
   const downAt = new Map<Ship, number>(), downs: number[] = [];
   const side = (s: Ship | null): number => (s ? sideOf(st, s) : -1);
   const count = (s: Ship, n: number): void => { const k = side(s); if (k >= 0) { f.shots[k] += n; if (first < 0) first = w.time; } };
-  const orig = { damage: h.damage, fireMount: h.fireMount, fireFixed: h.fireFixed, fireGun: h.fireGun, fireMissile: h.fireMissile };
+  const orig = { damage: h.damage, fireMount: h.fireMount, fireFixed: h.fireFixed, fireGun: h.fireGun, fireMissile: h.fireMissile, fireAuto: h.fireAuto };
   h.fireMount = function (s: Ship, m: unknown, spec: { pellets: number }, ...rest: unknown[]) { count(s, spec.pellets); return orig.fireMount.call(w, s, m, spec, ...rest); };
+  h.fireAuto = function (s: Ship, ...rest: unknown[]) { count(s, 1); const k = side(s); if (k >= 0) f.autoShots[k]++; return orig.fireAuto.call(w, s, ...rest); };
   h.fireFixed = function (s: Ship, ...rest: unknown[]) { count(s, 1); return orig.fireFixed.call(w, s, ...rest); };
   h.fireGun = function (s: Ship, ...rest: unknown[]) { count(s, 1); return orig.fireGun.call(w, s, ...rest); };
   h.fireMissile = function (s: Ship, ...rest: unknown[]) { count(s, 1); return orig.fireMissile.call(w, s, ...rest); };
@@ -268,6 +271,8 @@ function runFight(sc: Scenario, seed: number, assets: ReturnType<typeof buildAss
     if (vs >= 0) {
       f.dmgS[vs] += Math.max(0, sh - s.shield);
       f.dmgH[vs] += Math.max(0, hu - Math.max(0, s.hull));
+      // (An auto turret's hit: its damage is credited to the turret's own side.)
+      if (rest[2] === 8 && as >= 0 && as !== vs) f.autoDmg[as] += Math.max(0, sh - s.shield) + Math.max(0, hu - Math.max(0, s.hull));
       if (s.shield <= 0 && !downAt.has(s)) downAt.set(s, w.time);
       if (!s.alive || s.hull <= 0) { if (downAt.has(s)) downs.push(w.time - downAt.get(s)!); }
     }
