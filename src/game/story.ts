@@ -1895,9 +1895,15 @@ export class Story {
     if (this.ilPhase === 'offer' && this.offerEp) return EPISODE[this.offerEp] ?? null;
     const met = this.goalsMet;
     for (const ep of EPISODES) {
-      if (ep.interlude === this.id && !this.flags.has(`side:${ep.id}`) && (this.il.jobs >= ep.unlock || met)) return ep;
+      // (An episode that could not be finished, its dock barred to the host, is not promised: nextEpisode skips it too.)
+      if (ep.interlude === this.id && !this.flags.has(`side:${ep.id}`) && !this.episodeBarred(ep) && (this.il.jobs >= ep.unlock || met)) return ep;
     }
     return null;
+  }
+
+  /** A side episode's contact is on the line offering it (TAKE IT or LATER): CONTINUE waits until it is answered. */
+  get offering(): boolean {
+    return this.ilPhase === 'offer';
   }
 
   /** Whether the episode `pendingEpisode` names was put off: its contact calls again after the next job. */

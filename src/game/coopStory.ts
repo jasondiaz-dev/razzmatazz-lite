@@ -71,7 +71,8 @@ export class CoopStory {
   goOn(p: Pilot): boolean {
     const st = this.w.story;
     // (While an episode runs the same ask is LEAVE THE SIDE STORY: the party settles it the way it settles CONTINUE.)
-    if (!st.interlude || !(st.goalsMet || st.side) || !this.party().includes(p)) return false;
+    // (Not while an episode is being offered: the call is answered first, as it is in single player.)
+    if (!st.interlude || st.offering || !(st.goalsMet || st.side) || !this.party().includes(p)) return false;
     this.syncCont();
     this.cont.add(p.id);
     this.settleCont();

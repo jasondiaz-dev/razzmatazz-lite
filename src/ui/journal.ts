@@ -44,7 +44,7 @@ export class Journal {
     if (!m) {
       // Between chapters: CONTINUE THE STORY has the contact call now (the journal closes so the call is seen); while a
       // side episode runs the same button is LEAVE THE SIDE STORY.
-      if (entries[this.sel]?.group === 'STORY' && world.story.interlude
+      if (entries[this.sel]?.group === 'STORY' && world.story.interlude && !world.story.offering
         && (input.pressed('Enter') || input.pressed('Space') || input.pressed('KeyC') || clicked === 'jr:story')) {
         if (world.storyContinue(world.local)) { sfx('uiSelect'); this.open = false; this.confirm = false; }
       }
@@ -135,7 +135,9 @@ export class Journal {
       button(fb, this.confirm ? 'SURE? PRESS AGAIN' : keys('GIVE UP (X)'), px + 10 + bw, by, 'jr:drop', this.confirm ? ALERT : DIM);
     } else if (e.group === 'STORY' && world.story.interlude) {
       const missing = world.story.side ? '' : world.story.missing()[0];
-      if (missing) {
+      if (world.story.offering) {
+        text(fb, 'A CALL IS RINGING', px + 8, by + 2, DIM);
+      } else if (missing) {
         const room = Math.floor((pw - 22 - textWidth(cl)) / 4);
         const label = missing.length > room ? `${missing.slice(0, room - 2)}..` : missing;
         text(fb, label, px + 8, by + 2, ALERT);

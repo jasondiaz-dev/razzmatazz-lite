@@ -498,10 +498,14 @@ test('episode_to_a_barred_dock_is_not_offered', () => {
   runSec(st, 60);
   equal(st.talking, false);
   equal(st.side, null);
+  // The journal does not promise it either.
+  ok(st.pendingEpisode?.id !== 'locker', `barred locker is not pending: ${st.pendingEpisode?.id}`);
   // Once it is not barred, it is offered.
   barred.clear();
   st.update(0.5);
   equal(st.speaker, 'mara');
+  equal(st.offering, true);
+  equal(st.pendingEpisode?.id, 'locker');
 });
 
 test('death_before_the_side_ships_come_is_no_failure', () => {
@@ -1019,10 +1023,12 @@ test('coop_offer_vote_payout_and_mid_join', () => {
     deepEqual(g.w.story.choices.map((c) => c.text), ["I'M IN.", 'NOT NOW, STRAND.']);
   }
 
-  // Also verify a pending CONTINUE ask is cleared when TAKE IT wins: allow goalsMet just before voting, ask with ADA.
+  // CONTINUE waits while the offer is on the line, even with the goals met (as in single player); guests see it ringing.
   hw.storyRating = () => 1e6;
-  ok(hw.coop!.goOn(A));
-  equal(hw.story.coop?.cont.includes(A.id), true);
+  equal(hw.story.offering, true);
+  for (const g of [ada, ben]) equal(g.w.story.offering, true);
+  equal(hw.coop!.goOn(A), false);
+  equal(hw.story.coop?.cont.includes(A.id) ?? false, false);
 
   // Guests vote TAKE IT ("I'M IN."), host votes LATER -> guest majority wins TAKE IT!
   ada.w.storyPick(ada.w.local, 0);
