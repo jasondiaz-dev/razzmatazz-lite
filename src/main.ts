@@ -60,7 +60,7 @@ import { buildModels } from './game/models';
 import { BATTERY_NAMES, BATTERY_SHORT, B_HELM, B_PD, B_PORT, B_STARBOARD, ROLE_MERCHANT, ROLE_PATROL, BEAM_LIFE, World, dockPose, gunBatteries, gunnerOf, isBeam, mountBattery, mountReload, seatOf } from './game/world';
 import { FOOT_REST } from './game/boarding';
 import { WEAPONS, W_FLAK, W_MISSILE } from './game/weapons';
-import { TIER_NAMES, arcOf, type Fit } from './game/outfit';
+import { TIER_NAMES, U_TURRETS, arcOf, type Fit } from './game/outfit';
 import { CameraRig, readSpaceView, writeSpaceView, VIEW_FIRST, VIEW_NAMES, VIEW_THIRD } from './game/cameraRig';
 import { drawCockpit, drawTurretSight, turretSightStatus, type CockpitView } from './ui/cockpit';
 import { CockpitFeed } from './ui/cockpit/feed';
@@ -2179,6 +2179,11 @@ async function boot(): Promise<void> {
         weaponsList.push(p.down.includes('weapons') ? { text: 'WING  BAY DOWN', color: lockC }
           : out ? { text: `WING  ${out} OUT${p.wingCd > 0 ? `  ${Math.ceil(p.wingCd)}S` : ''}`, color: hex(0x6ff3ff) }
           : p.wingCd > 0 ? { text: `WING  ${Math.ceil(p.wingCd)}S`, color: plain } : { text: keys(`WING  READY (L)`, 'flight'), color: hex(0x8fe08a) });
+      }
+      // The auto turrets fire by themselves: a line to say they are fitted (greyed while they hold fire: silent, cloaked or in port).
+      if (p.autos.length) {
+        const held = p.cloaked || p.captured || p.down.includes('weapons') || me.berthed;
+        weaponsList.push({ text: `AUTO ${TIER_NAMES[p.upgrades[U_TURRETS]]}`, color: held ? hex(0x6b7288) : hex(0x7fe6d0) });
       }
     }
     // The ship's special: charging, in use, recharging, or ready (READY flashes in on the beat after it comes back).
