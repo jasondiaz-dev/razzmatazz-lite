@@ -105,7 +105,7 @@ clear him early.
 Corwin always signed things to young Rasputin with a doodle: a little ship with one bent fin (his own ship had one).
 It is the private joke only Razz knows. It appears: on the birthday card in the case (opening), scratched at the
 mouth of the Seam (`trench_run`, one line, no fuss), on the cache's beacon housing (`cache_found`, one line), and on
-the parcel in chapter 6 (`ghost_signal`), where Razz finally understands. Never explain it before chapter 6.
+the parcel in chapter 6 (`ghost_found`, on arrival at Kestrel Haven after the trip home, `ghost_signal`), where Razz finally understands. Never explain it before chapter 6.
 
 ## The cast and their voices
 

@@ -1092,6 +1092,19 @@
       "trigger": "station",
       "target": "KESTREL HAVEN",
       "lines": "<lines>",
+      "next": "ghost_found"
+    },
+    {
+      "id": "ghost_found",
+      "chapter": 6,
+      "chapterTitle": "",
+      "title": "",
+      "contact": "razz",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "pay": 0,
+      "lines": "<lines>",
       "talkOnlyConditions": [
         ""
       ],

@@ -54,7 +54,7 @@ const host: StoryHost = {
 interface State { id: string; flags: string[] }
 // These replies are walked, but their two flags have no effect on later routes or offers.
 const key = (s: State): string => BEAT[s.id].chapter === 6
-  ? `${s.id}|${s.id === 'ghost_signal' ? s.flags.filter((f) => f === 'mara_cuts:ok' || f === 'met_jax').sort().join(',') : ''}`
+  ? `${s.id}|${(s.id === 'ghost_signal' || s.id === 'ghost_found') ? s.flags.filter((f) => f === 'mara_cuts:ok' || f === 'met_jax').sort().join(',') : ''}`
   : `${s.id}|${s.flags.filter((f) => f !== 'blame_deacon' && f !== 'defend_deacon').sort().join(',')}`;
 
 /** A story placed at the start of a beat with these flags. */

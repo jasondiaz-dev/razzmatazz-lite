@@ -380,7 +380,9 @@ function finishChapterSixGate(w: World): void {
   talk(old);
   check(!!old.story.interlude && !old.story.choosing, 'the old ending check-in keeps the gate in place');
   finishChapterSixGate(old);
-  talk(old, 'FIND CORWIN');
+  check(old.story.id === 'ghost_signal' && !BEAT.ghost_signal.choices, 'ghost_signal is the trip home: no reply to give');
+  check(!/chart/i.test(JSON.stringify(BEAT.ghost_signal.lines)) && BEAT.ghost_signal.next === 'ghost_found', 'ghost_signal does not mention the chart and goes on to ghost_found');
+  talk(old);
   const approach = (name: string): void => {
     const st = old.stations.find((q) => q.def.name === name)!;
     old.host.ship.x = st.x + st.dockRange + 60;
@@ -389,7 +391,11 @@ function finishChapterSixGate(w: World): void {
     tick(old, 0.3);
   };
   approach('KESTREL HAVEN');
-  check(old.story.id === 'ghost_tell' && old.story.speaker === 'mara', 'Kestrel Haven: Razz tells Mara about Corwin');
+  check(old.story.id === 'ghost_found' && old.story.speaker === 'razz' && old.story.talking, 'docking at Kestrel Haven starts ghost_found, and its lines play then');
+  const found0 = BEAT.ghost_found.lines[0];
+  check(old.story.text === (typeof found0 === 'string' ? found0 : found0.say), 'the discovery plays on arrival');
+  talk(old, 'FIND CORWIN');
+  check(old.story.id === 'ghost_tell' && old.story.speaker === 'mara', 'FIND CORWIN: Razz tells Mara about Corwin');
   talk(old);
   check(old.story.id === 'event_horizon' && old.objectivePos()?.label.startsWith('GATE TO') === true, 'the chart leads to Event Horizon Watch by the gates');
   talk(old);

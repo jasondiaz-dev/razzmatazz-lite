@@ -143,6 +143,8 @@ export interface Beat {
   decisive?: Decisive;
   /** What the HUD says when it fails on its own terms (the clock ran out, the ship you guard was lost). */
   failText?: string;
+  /** What it pays on resolving, when not the chapter's usual (storyPay). 0: a second half of a beat that already paid. */
+  pay?: number;
   /** The journal's record of how it went. */
   log?: string;
   logFail?: string;
@@ -983,6 +985,12 @@ export const BEATS: Beat[] = [
   {
     id: 'ghost_signal', chapter: 6, chapterTitle: CH6, title: 'GHOST SIGNAL', contact: 'razz', stage: 11, sector: 0,
     objective: 'Check the parcel at Kestrel Haven.', trigger: 'station', target: 'KESTREL HAVEN',
+    lines: ['[CH6 ghost_signal] Kestrel Haven pings Razz: a parcel is being held for Courier 449.'],
+    next: 'ghost_found',
+  },
+  {
+    id: 'ghost_found', chapter: 6, chapterTitle: CH6, title: 'A PARCEL FOR 449', contact: 'razz', stage: 11,
+    objective: 'Open the parcel.', trigger: 'talk', pay: 0,
     lines: [
       '[CH6 ghost_signal] A parcel for Courier 449 was posted after Corwin died.',
       '[CH6 ghost_signal] Razz recognizes the crooked-fin ship on the chart.',
@@ -1379,7 +1387,7 @@ export function spawnTag(s: Spawn): string {
  */
 export const STORY_PAY = 500;
 export function storyPay(b: Beat): number {
-  return STORY_PAY * b.chapter;
+  return b.pay ?? STORY_PAY * b.chapter;
 }
 
 export const RETIRED_BEATS = ['long_call', 'long_trail', 'long_found', 'reckoning', 'end_reckoning', 'end_loose'];
@@ -2343,7 +2351,7 @@ export class Story {
     } else {
       this.flashOk = true;
       this.flashText = b.title;
-      this.host.storyReward(storyPay(b), `OBJECTIVE COMPLETE: ${b.title}`, `beat:${b.id}`);
+      if (storyPay(b) > 0) this.host.storyReward(storyPay(b), `OBJECTIVE COMPLETE: ${b.title}`, `beat:${b.id}`);
     }
     this.failReason = '';
     const next = b.ending ? undefined : this.pick(o === 'fail' ? b.fail : o === 'captured' ? b.captured ?? b.next : this.go ?? b.next);

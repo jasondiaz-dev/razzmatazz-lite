@@ -245,7 +245,7 @@ Replaces the current THE LONG GAME beats (`long_call`, `long_trail`, `long_found
    recognise). *(Proposal:)* a courier's parcel waits at Kestrel Haven, Razz's home dock, addressed to "Courier 449",
    posted weeks after Corwin's "death". Inside: a star chart to the Maw, signed with the crooked-fin doodle from the
    birthday card. A 'station' trigger (Kestrel Haven), contact Razz, mostly Razz's own lines (Razz's voice matters
-   here), ending with Razz deciding whom to tell. In co-op the crew watches Razz work it out. The doodle should also
+   here), ending with Razz deciding whom to tell. (`ghost_signal` is the trip home to Kestrel Haven; `ghost_found`, a talk beat that starts on docking, is the discovery.) In co-op the crew watches Razz work it out. The doodle should also
    appear once or twice earlier where only an attentive player would notice it (scratched on the Spindle in the
    Seam, on the cache's beacon), so the reveal is earned.
    Then a short talk beat, `ghost_tell` (Mara, or Jax if Mara cut ties, or Locke if neither will talk to Razz): Razz

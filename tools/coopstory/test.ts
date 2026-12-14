@@ -807,7 +807,7 @@ console.log('Saves:');
   check(!saveWorld('1', ada.w) && !saveWorld('auto', ada.w) && JSON.stringify(readSave('1')?.story) === mineBefore, "a guest's copy of the host's story can never be saved over it");
   check(!!ada.keep && !('story' in (ada.keep as any)) && !('story' in (ada.keep.pilot as any)), "what a guest's machine keeps of the session is its pilot, never the story");
   // A session saved mid-beat, loaded: the story picks up from the beat's start, for everyone.
-  hw.story.resume(save0('event_horizon', ['deacon_trust', 'reyes_honest', 'ghost_signal:ok'], ["FOUND CORWIN'S CHART."]));
+  hw.story.resume(save0('event_horizon', ['deacon_trust', 'reyes_honest', 'ghost_signal:ok', 'ghost_found:ok'], ["FOUND CORWIN'S CHART."]));
   r.run(0.5);
   const save = JSON.parse(JSON.stringify(hw.sessionState())) as SessionSave;
   const r2 = rig('STORYB', save);

@@ -309,7 +309,7 @@ console.log('Every beat and ending reachable through the interludes:');
   while (queue.length) {
     const s = queue.pop()!;
     // After Chapter 5, only the witness route depends on flags.
-    const flags = BEAT[s.id].chapter < 6 ? s.flags : s.flags.filter((f) => s.id === 'ghost_signal' && (f === 'mara_cuts:ok' || f === 'met_jax'));
+    const flags = BEAT[s.id].chapter < 6 ? s.flags : s.flags.filter((f) => (s.id === 'ghost_signal' || s.id === 'ghost_found') && (f === 'mara_cuts:ok' || f === 'met_jax'));
     const k = `${s.id}|${[...flags].sort().join(',')}`;
     if (seen.has(k)) continue;
     seen.add(k);
