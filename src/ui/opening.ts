@@ -48,7 +48,7 @@ interface Option { text: string; set: string; log: string; reply: string[] }
 type Item = Say | { ask: Option[] };
 
 /** The call, in Telk's voice: fussy, formal, and frightened of something he does not name. */
-const CALL = (look: RazzLookId): Item[] => [
+export const CALL = (look: RazzLookId): Item[] => [
   { who: 'telk', text: 'Ambrose Telk, of Telk and Marrow, estate counsel.' },
   { who: 'telk', text: look === 'f' ? 'Rasputina Vann?' : 'Rasputin Vann?' },
   { who: 'razz', text: 'Razz.' },
@@ -73,6 +73,15 @@ const CALL = (look: RazzLookId): Item[] => [
   },
 ];
 
+export const GRUMBLE: Say = { who: 'razz', text: 'Mmh... who calls at six in the morning?' };
+export const ANSWER: Say = { who: 'razz', text: 'Lights. ...Lights! Okay, okay. Answer call.' };
+export const THINK = {
+  cold: 'A modest sum and a box. Thanks, Uncle Corwin. Very you.',
+  warm: "...Okay, Corwin. Let's see what you left me.",
+  doubt: 'A docking accident. Corwin could dock blind drunk in a solar storm.',
+  fallback: 'A modest sum and a sealed case. Huh.',
+};
+
 /** The three hulls Razz might have been scraping by in. */
 export interface Starter { race: number; cls: number; role: string; blurb: string; flag: string }
 /**
@@ -88,8 +97,8 @@ export const STARTERS: Starter[] = [
 ];
 
 /** The opening's last pages pick a race, then any hull of it (fighter to dreadnought): what each class is, in a line. */
-const CLASS_ROLES = ['THE SCRAPPER', 'THE ALL-ROUNDER', 'THE HAULER', 'THE TRADER', 'THE ESCORT', 'THE HUNTER', 'THE FLAGSHIP', 'THE LINE SHIP', 'THE HANGAR', 'THE LAST WORD'];
-const CLASS_LINES = [
+export const CLASS_ROLES = ['THE SCRAPPER', 'THE ALL-ROUNDER', 'THE HAULER', 'THE TRADER', 'THE ESCORT', 'THE HUNTER', 'THE FLAGSHIP', 'THE LINE SHIP', 'THE HANGAR', 'THE LAST WORD'];
+export const CLASS_LINES = [
   'QUICK AND MEAN, WITH MISSILES, BUT SHE HOLDS ALMOST NOTHING.',
   'NIMBLE, DECENTLY ARMED, A FAIR HOLD. A BIT OF EVERYTHING.',
   'SLOW TO TURN, BUT TOUGH, AND SHE CARRIES THIRTY.',
@@ -208,15 +217,15 @@ export class Opening {
     this.chars = 0;
     this.said = '';
     this.asking = null;
-    if (p === 'grumble') this.talk([{ who: 'razz', text: 'Mmh... who calls at six in the morning?' }]);
-    else if (p === 'answer') this.talk([{ who: 'razz', text: 'Lights. ...Lights! Okay, okay. Answer call.' }]);
+    if (p === 'grumble') this.talk([GRUMBLE]);
+    else if (p === 'answer') this.talk([ANSWER]);
     else if (p === 'call') this.talk(CALL(this.look));
     else if (p === 'think') {
       const f = this.flags;
-      const t = f.includes('cold') ? 'A modest sum and a box. Thanks, Uncle Corwin. Very you.'
-        : f.includes('warm') ? "...Okay, Corwin. Let's see what you left me."
-        : f.includes('doubt') ? 'A docking accident. Corwin could dock blind drunk in a solar storm.'
-        : 'A modest sum and a sealed case. Huh.';
+      const t = f.includes('cold') ? THINK.cold
+        : f.includes('warm') ? THINK.warm
+        : f.includes('doubt') ? THINK.doubt
+        : THINK.fallback;
       this.talk([{ who: 'razz', text: t }]);
     } else if (p === 'connect' || p === 'hangup') sfx('comm');
     else if (p === 'ship') sfx('mapOpen');

@@ -65,6 +65,7 @@
     "gates": "rolldown tools/gate/calibrate.ts --file .gallery/gates.mjs --platform node && node .gallery/gates.mjs",
     "test:gate": "rolldown tools/gate/test.ts --file .gallery/gate.mjs --platform node && node .gallery/gate.mjs",
     "test:storydeep": "rolldown tools/storydeep/test.ts --file .gallery/storydeep.mjs --platform node && node .gallery/storydeep.mjs",
+    "story:snapshot": "rolldown tools/storydeep/snapshot.ts --file .gallery/storysnapshot.mjs --platform node && node .gallery/storysnapshot.mjs",
     "test:convoy": "rolldown tools/convoy/test.ts --file .gallery/convoy.mjs --platform node && node .gallery/convoy.mjs",
     "test:pacing": "rolldown tools/pacing/test.ts --file .gallery/pacing.mjs --platform node && node .gallery/pacing.mjs",
     "test:coopstory": "rolldown tools/coopstory/test.ts --file .gallery/coopstory.mjs --platform node && node .gallery/coopstory.mjs",

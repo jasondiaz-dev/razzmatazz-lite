@@ -7,10 +7,13 @@ import { buildModels } from '../../src/game/models';
 import { DIFFICULTIES } from '../../src/game/difficulty';
 import { C_DREADNOUGHT, C_FIGHTER, R_HELIOS, R_KAELOS } from '../../src/game/races';
 import { addVoxelFile } from '../../src/game/shipModels';
-import { ALLIES, BEAT, type Choice, type Line } from '../../src/game/story';
+import { ALLIES, BEAT, BEATS, INTERLUDES, type Choice, type Line } from '../../src/game/story';
 import { ASH_PATCHED, PARTY_TAG, World, type Pilot, type Ship } from '../../src/game/world';
 import { MemoryNet } from '../../src/net/memory';
 import { GuestSession, HostSession } from '../../src/net/session';
+import { lineFields, openingDialogue, storyStructure, textFields } from './structure';
+
+export const WRITTEN_CHAPTERS: number[] = [];
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
@@ -40,6 +43,111 @@ function check(name: string, test: () => void): void {
   catch (error) { failures++; console.error(`FAIL: ${name}`, error); }
 }
 
+function firstDifference(expected: unknown, actual: unknown, path = '$'): { path: string; expected: unknown; actual: unknown } | undefined {
+  if (Object.is(expected, actual)) return undefined;
+  if (Array.isArray(expected) && Array.isArray(actual)) {
+    for (let i = 0; i < Math.max(expected.length, actual.length); i++) {
+      const diff = firstDifference(expected[i], actual[i], `${path}[${i}]`);
+      if (diff) return diff;
+    }
+    return undefined;
+  }
+  if (!Array.isArray(expected) && !Array.isArray(actual) &&
+      expected !== null && typeof expected === 'object' && actual !== null && typeof actual === 'object') {
+    const before = expected as Record<string, unknown>;
+    const after = actual as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      const nestedPath = /^[A-Za-z_$][\w$]*$/.test(key) ? `${path}.${key}` : `${path}[${JSON.stringify(key)}]`;
+      const previous = Object.hasOwn(before, key) ? before[key] : undefined;
+      const current = Object.hasOwn(after, key) ? after[key] : undefined;
+      const diff = firstDifference(previous, current, nestedPath);
+      if (diff) return diff;
+    }
+    return undefined;
+  }
+  return { path, expected, actual };
+}
+
+check('text_only', () => {
+  const snapshot: unknown = JSON.parse(readFileSync('tools/storydeep/structure.json', 'utf8'));
+  const diff = firstDifference(snapshot, storyStructure());
+  if (diff) {
+    const expected = JSON.stringify(diff.expected) ?? '<missing>';
+    const actual = JSON.stringify(diff.actual) ?? '<missing>';
+    throw new Error(`${diff.path}: snapshot ${expected}, current ${actual}`);
+  }
+});
+
+interface StoryText { path: string; text: string; chapter: number; reply?: boolean; gate?: boolean }
+
+const writtenFields = new Set(['chapterTitle', 'ending', 'why', 'deliver', 'bounty', 'bar', 'role', 'blurb']);
+const tokens = new Set(['razz', 'fullname', 'FULLNAME', 'crew', 'missing']);
+
+function* textEntries(value: unknown, path: string, chapter: number): Generator<StoryText> {
+  if (Array.isArray(value)) {
+    for (const [i, item] of value.entries()) yield* textEntries(item, `${path}[${i}]`, chapter);
+    return;
+  }
+  if (value === null || typeof value !== 'object') return;
+
+  for (const [key, field] of Object.entries(value)) {
+    const fieldPath = `${path}.${key}`;
+    if (typeof field === 'string' && (textFields.has(key) || writtenFields.has(key) ||
+        (key === 'who' && Object.hasOwn(value, 'deliver')))) {
+      yield { path: fieldPath, text: field, chapter, reply: key === 'text' && Object.hasOwn(value, 'reply') };
+    } else if (Array.isArray(field) && lineFields.has(key)) {
+      for (const [i, line] of field.entries()) {
+        const linePath = `${fieldPath}[${i}]`;
+        if (typeof line === 'string') yield { path: linePath, text: line, chapter, gate: key === 'gate' };
+        else if ('say' in line) yield { path: `${linePath}.say`, text: line.say, chapter, gate: key === 'gate' };
+        else yield* textEntries(line, linePath, chapter);
+      }
+    } else {
+      yield* textEntries(field, fieldPath, chapter);
+    }
+  }
+}
+
+function* storyText(): Generator<StoryText> {
+  for (const beat of BEATS) yield* textEntries(beat, `BEATS.${beat.id}`, beat.chapter);
+  for (const [id, interlude] of Object.entries(INTERLUDES)) {
+    yield* textEntries(interlude, `INTERLUDES.${id}`, BEAT[id].chapter);
+  }
+  const opening = openingDialogue();
+  yield* textEntries(opening, 'opening', 0);
+  for (const [key, text] of Object.entries(opening.THINK)) yield { path: `opening.THINK.${key}`, text, chapter: 0 };
+  for (const key of ['CLASS_ROLES', 'CLASS_LINES'] as const) {
+    for (const [i, text] of opening[key].entries()) yield { path: `opening.${key}[${i}]`, text, chapter: 0 };
+  }
+}
+
+check('text_limits', () => {
+  const errors: string[] = [];
+  for (const { path, text, chapter, reply, gate } of storyText()) {
+    const label = `CH${chapter} ${path}`;
+    const describe = (message: string) => `${label}: ${message} (${JSON.stringify(text)})`;
+    // A journal paragraph (an interlude's why) is wrapped by the journal, so it may run longer than a spoken line.
+    const limit = reply ? 32 : path.endsWith('.why') ? 200 : 120;
+    // The existing story exceeds both length limits in chapters awaiting a rewrite.
+    if (WRITTEN_CHAPTERS.includes(chapter) && text.length > limit) {
+      errors.push(describe(`${text.length} characters, limit ${limit}`));
+    }
+    if (reply && text !== text.toUpperCase()) errors.push(describe('reply label is not uppercase'));
+    if (/[^\x20-\x7e]/.test(text)) errors.push(describe('non-ASCII character'));
+    for (const [token, name] of text.matchAll(/\{([^{}]*)\}/g)) {
+      if (!tokens.has(name)) errors.push(describe(`unknown token ${token}`));
+    }
+    if (gate && !text.includes('{missing}')) errors.push(describe('gate line needs {missing}'));
+    for (const [placeholder, chapterNumber] of text.matchAll(/\[CH(\d+)/g)) {
+      if (WRITTEN_CHAPTERS.includes(Number(chapterNumber))) errors.push(describe(`remaining ${placeholder} placeholder`));
+    }
+    const namesRazz = text.includes('{razz}') || text.includes('{fullname}') || /\bRazz\b/i.test(text);
+    if (namesRazz && /\b(?:he|she|him|her|his|hers)\b/i.test(text)) {
+      console.warn(`  warn  ${describe('Razz and a pronoun appear together')}`);
+    }
+  }
+  if (errors.length) throw new Error(`\n${errors.join('\n')}`);
+});
 function withLeanCall(run: () => void): void {
   const beat = BEAT.call, originalLines = beat.lines, originalChoices = beat.choices;
   beat.lines = ['Which reply?'];

@@ -1,0 +1,1694 @@
+{
+  "BEATS": [
+    {
+      "id": "crew_call",
+      "chapter": 1,
+      "chapterTitle": "THE INHERITANCE",
+      "title": "",
+      "contact": "telk",
+      "stage": 0,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "cold"
+          ]
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "warm"
+          ]
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "doubt"
+          ]
+        }
+      ],
+      "next": "call"
+    },
+    {
+      "id": "call",
+      "chapter": 1,
+      "chapterTitle": "THE INHERITANCE",
+      "title": "",
+      "contact": "mara",
+      "stage": 0,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "next": "deacon_meet"
+    },
+    {
+      "id": "deacon_meet",
+      "chapter": 1,
+      "chapterTitle": "THE INHERITANCE",
+      "title": "",
+      "contact": "mara",
+      "stage": 1,
+      "objective": "",
+      "trigger": "station",
+      "target": "TRADINGPOST ALPHA",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "knows_korrex"
+          ]
+        }
+      ],
+      "next": "deacon_price"
+    },
+    {
+      "id": "deacon_price",
+      "chapter": 2,
+      "chapterTitle": "OLD DEBTS",
+      "title": "",
+      "contact": "deacon",
+      "stage": 2,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "if": "knows_korrex",
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "deacon_trust"
+          ],
+          "log": ""
+        },
+        {
+          "if": "!knows_korrex",
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "deacon_trust"
+          ],
+          "log": ""
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "deacon_threat"
+          ],
+          "log": ""
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "credits": 300,
+          "set": [
+            "deacon_paid"
+          ],
+          "log": ""
+        }
+      ],
+      "next": "tail"
+    },
+    {
+      "id": "tail",
+      "chapter": 2,
+      "chapterTitle": "OLD DEBTS",
+      "title": "",
+      "contact": "deacon",
+      "stage": 3,
+      "objective": "",
+      "trigger": "pirates",
+      "amount": 1,
+      "spawn": "tail",
+      "limit": 100,
+      "failOnDeath": true,
+      "failText": "",
+      "lines": "<lines>",
+      "next": "jax_intro",
+      "fail": "deacon_burned",
+      "log": "",
+      "logFail": ""
+    },
+    {
+      "id": "jax_intro",
+      "chapter": 2,
+      "chapterTitle": "OLD DEBTS",
+      "title": "",
+      "contact": "jax",
+      "stage": 3,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "met_jax"
+          ]
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "met_jax"
+          ]
+        }
+      ],
+      "next": "manifest_lead"
+    },
+    {
+      "id": "manifest_lead",
+      "chapter": 2,
+      "chapterTitle": "OLD DEBTS",
+      "title": "",
+      "contact": "deacon",
+      "stage": 4,
+      "objective": "",
+      "trigger": "station",
+      "target": "OUTPOST KORREX",
+      "lines": "<lines>",
+      "next": "reyes"
+    },
+    {
+      "id": "deacon_burned",
+      "chapter": 2,
+      "chapterTitle": "OLD DEBTS",
+      "title": "",
+      "contact": "deacon",
+      "stage": 4,
+      "objective": "",
+      "trigger": "station",
+      "target": "SUNBREAKER DEN",
+      "lines": "<lines>",
+      "next": "broker"
+    },
+    {
+      "id": "reyes",
+      "chapter": 3,
+      "chapterTitle": "THE OFFICER",
+      "title": "",
+      "contact": "reyes",
+      "stage": 5,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "standing": [
+            0,
+            5
+          ],
+          "set": [
+            "reyes_honest"
+          ],
+          "log": ""
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "credits": -500,
+          "standing": [
+            0,
+            -3
+          ],
+          "set": [
+            "reyes_bribed"
+          ],
+          "log": ""
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "reyes_asked"
+          ],
+          "log": ""
+        }
+      ],
+      "next": "glasswake"
+    },
+    {
+      "id": "broker",
+      "chapter": 3,
+      "chapterTitle": "THE BROKER",
+      "title": "",
+      "contact": "tallow",
+      "stage": 5,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "credits": -600,
+          "standing": [
+            0,
+            -5
+          ],
+          "set": [
+            "tallow_paid",
+            "met_jax"
+          ],
+          "log": ""
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "standing": [
+            0,
+            -10
+          ],
+          "set": [
+            "tallow_debt",
+            "met_jax"
+          ],
+          "log": ""
+        },
+        {
+          "if": "tail:fail",
+          "text": "",
+          "reply": "<lines>",
+          "standing": [
+            0,
+            -10
+          ],
+          "set": [
+            "tallow_debt",
+            "met_jax"
+          ],
+          "log": ""
+        }
+      ],
+      "next": "glasswake"
+    },
+    {
+      "id": "glasswake",
+      "chapter": 3,
+      "chapterTitle": "THE OFFICER",
+      "title": "",
+      "contact": "locke",
+      "stage": 5,
+      "objective": "",
+      "trigger": "station",
+      "target": "GLASSWAKE ARCHIVE",
+      "lines": "<lines>",
+      "next": "archivist"
+    },
+    {
+      "id": "archivist",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 6,
+      "objective": "",
+      "trigger": "station",
+      "target": "RESEARCH STATION HELIX",
+      "lines": "<lines>",
+      "next": "graxis_run"
+    },
+    {
+      "id": "graxis_run",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 7,
+      "objective": "",
+      "trigger": "planet",
+      "target": "GRAXIS",
+      "limit": 450,
+      "failText": "",
+      "lines": "<lines>",
+      "next": "cache_found",
+      "fail": "cache_lost",
+      "log": "",
+      "logFail": ""
+    },
+    {
+      "id": "cache_found",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 7,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "next": "wreck"
+    },
+    {
+      "id": "cache_lost",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 7,
+      "objective": "",
+      "trigger": "pirates",
+      "amount": 1,
+      "spawn": "hauler",
+      "limit": 120,
+      "failOnDeath": true,
+      "failText": "",
+      "lines": "<lines>",
+      "next": "wreck",
+      "fail": "wreck",
+      "log": "",
+      "logFail": ""
+    },
+    {
+      "id": "wreck",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "tallow",
+      "stage": 7,
+      "objective": "",
+      "trigger": "station",
+      "target": "HOLLOW QUEEN",
+      "sector": 1,
+      "lines": "<lines>",
+      "next": "hive_call"
+    },
+    {
+      "id": "hive_call",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 7,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "if": "recorder",
+          "text": "",
+          "reply": "<lines>",
+          "go": "hive_found"
+        },
+        {
+          "if": "!recorder",
+          "text": "",
+          "reply": "<lines>",
+          "go": "hive_descent",
+          "log": ""
+        },
+        {
+          "if": "!recorder",
+          "text": "",
+          "reply": "<lines>",
+          "go": "hive_wings"
+        },
+        {
+          "if": "!recorder",
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "hive:skipped"
+          ],
+          "go": "offer",
+          "log": ""
+        }
+      ],
+      "next": "offer"
+    },
+    {
+      "id": "hive_wings",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 7,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "go": "hive_descent",
+          "log": ""
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "hive:skipped"
+          ],
+          "go": "offer",
+          "log": ""
+        }
+      ],
+      "next": "offer"
+    },
+    {
+      "id": "hive_descent",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 7,
+      "sector": 2,
+      "objective": "",
+      "trigger": "pirates",
+      "amount": 1,
+      "spawn": "brood",
+      "target": "LUMEN SHARD",
+      "failOnDeath": true,
+      "failText": "",
+      "lines": "<lines>",
+      "next": [
+        {
+          "if": "recorder",
+          "to": "hive_found"
+        },
+        {
+          "to": "hive_cave"
+        }
+      ],
+      "fail": "hive_lost",
+      "log": "",
+      "logFail": ""
+    },
+    {
+      "id": "hive_cave",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 7,
+      "sector": 2,
+      "objective": "",
+      "trigger": "hive",
+      "target": "LUMEN SHARD",
+      "failOnDeath": true,
+      "failText": "",
+      "lines": "<lines>",
+      "next": "hive_found",
+      "fail": "hive_lost",
+      "log": "",
+      "logFail": ""
+    },
+    {
+      "id": "hive_found",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 7,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "hive:proof"
+          ]
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "hive:proof",
+            "proof:copies"
+          ]
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "hive:proof"
+          ]
+        }
+      ],
+      "next": "hive_mara",
+      "log": ""
+    },
+    {
+      "id": "hive_mara",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "mara",
+      "stage": 7,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "blame_deacon"
+          ]
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "defend_deacon"
+          ]
+        }
+      ],
+      "next": "offer"
+    },
+    {
+      "id": "hive_lost",
+      "chapter": 4,
+      "chapterTitle": "THE DISCOVERY",
+      "title": "",
+      "contact": "locke",
+      "stage": 7,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "hive:fail"
+          ]
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "hive:fail"
+          ]
+        }
+      ],
+      "next": "offer"
+    },
+    {
+      "id": "offer",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "halvarn",
+      "stage": 8,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "go": "offer_terms"
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "go": "jax_warning",
+          "log": ""
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "go": "jax_warning",
+          "log": ""
+        }
+      ],
+      "next": "jax_warning"
+    },
+    {
+      "id": "offer_terms",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "halvarn",
+      "stage": 8,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "credits": 5000,
+          "set": [
+            "sold_out"
+          ],
+          "go": "mara_cuts",
+          "log": ""
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "go": "jax_warning",
+          "log": ""
+        },
+        {
+          "if": "hive:proof",
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "hive:threat"
+          ],
+          "go": "jax_warning",
+          "log": ""
+        }
+      ],
+      "next": "jax_warning"
+    },
+    {
+      "id": "jax_warning",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "jax",
+      "stage": 8,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "if": "!sold_out",
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "jax:trust"
+          ]
+        }
+      ],
+      "next": "hunted"
+    },
+    {
+      "id": "hunted",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "halvarn",
+      "stage": 9,
+      "objective": "",
+      "trigger": "pirates",
+      "amount": 3,
+      "spawn": "enforcers",
+      "failOnDeath": true,
+      "failText": "",
+      "lines": "<lines>",
+      "decisive": {
+        "rec": "",
+        "ask": "<lines>",
+        "again": "<lines>",
+        "waiting": "",
+        "readyReply": "<lines>",
+        "waitReply": "<lines>",
+        "concede": "",
+        "concedeReply": "<lines>",
+        "concedeLog": ""
+      },
+      "next": "mara_run",
+      "fail": "shard_taken",
+      "log": "",
+      "logFail": ""
+    },
+    {
+      "id": "mara_run",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "mara",
+      "stage": 10,
+      "objective": "",
+      "trigger": "escort",
+      "spawn": "vip",
+      "target": "KESTREL HAVEN",
+      "failOnDeath": true,
+      "failText": "",
+      "lines": "<lines>",
+      "next": "trench_run",
+      "fail": "trench_run",
+      "log": "",
+      "logFail": "",
+      "logAlone": ""
+    },
+    {
+      "id": "shard_taken",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "mara",
+      "stage": 10,
+      "objective": "",
+      "trigger": "station",
+      "target": "SHIPYARD DELTA",
+      "lines": "<lines>",
+      "next": "trench_run"
+    },
+    {
+      "id": "mara_cuts",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "mara",
+      "stage": 9,
+      "objective": "",
+      "trigger": "station",
+      "target": "HEX EXCHANGE",
+      "lines": "<lines>",
+      "next": "double_cross",
+      "log": ""
+    },
+    {
+      "id": "double_cross",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "halvarn",
+      "stage": 9,
+      "objective": "",
+      "trigger": "pirates",
+      "amount": 3,
+      "spawn": "enforcers",
+      "failOnDeath": true,
+      "failText": "",
+      "lines": "<lines>",
+      "decisive": {
+        "rec": "",
+        "ask": "<lines>",
+        "again": "<lines>",
+        "waiting": "",
+        "readyReply": "<lines>",
+        "waitReply": "<lines>",
+        "concede": "",
+        "concedeReply": "<lines>",
+        "concedeLog": ""
+      },
+      "next": "last_call",
+      "fail": "end_pawn",
+      "log": "",
+      "logFail": ""
+    },
+    {
+      "id": "last_call",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "locke",
+      "stage": 10,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "redeemed"
+          ],
+          "log": ""
+        }
+      ],
+      "next": "trench_run"
+    },
+    {
+      "id": "trench_run",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "locke",
+      "stage": 10,
+      "sector": 0,
+      "objective": "",
+      "trigger": "trench",
+      "target": "THE SPINDLE",
+      "failOnDeath": true,
+      "failText": "",
+      "lines": "<lines>",
+      "decisive": {
+        "rec": "",
+        "ask": "<lines>",
+        "again": "<lines>",
+        "waiting": "",
+        "readyReply": "<lines>",
+        "waitReply": "<lines>",
+        "concede": "",
+        "concedeReply": "<lines>",
+        "concedeLog": ""
+      },
+      "next": "rally",
+      "fail": "end_escape",
+      "log": "",
+      "logFail": ""
+    },
+    {
+      "id": "rally",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "locke",
+      "stage": 10,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "if": "tallow_debt",
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "tallow:settled"
+          ],
+          "log": ""
+        },
+        {
+          "if": "tallow_debt",
+          "text": "",
+          "reply": "<lines>",
+          "set": [
+            "tallow:refused"
+          ],
+          "log": ""
+        }
+      ],
+      "next": "ashgrave"
+    },
+    {
+      "id": "ashgrave",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "halvarn",
+      "stage": 10,
+      "objective": "",
+      "trigger": "boss",
+      "spawn": "boss",
+      "failOnDeath": true,
+      "failText": "",
+      "lines": "<lines>",
+      "decisive": {
+        "rec": "",
+        "ask": "<lines>",
+        "again": "<lines>",
+        "waiting": "",
+        "readyReply": "<lines>",
+        "waitReply": "<lines>",
+        "concede": "",
+        "concedeReply": "<lines>",
+        "concedeLog": ""
+      },
+      "next": [
+        {
+          "if": "sold_out",
+          "to": "end_ashes"
+        },
+        {
+          "to": "end_legacy"
+        }
+      ],
+      "captured": "end_captain",
+      "fail": "end_escape",
+      "log": "",
+      "logCaptured": "",
+      "logFail": ""
+    },
+    {
+      "id": "end_legacy",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "mara",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "next": "ghost_signal",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "standing": [
+            0,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end_captain",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "reyes",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "next": "ghost_signal",
+      "lines": "<lines>"
+    },
+    {
+      "id": "end_ashes",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "locke",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "next": "ghost_signal",
+      "lines": "<lines>"
+    },
+    {
+      "id": "end_escape",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "locke",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "next": "ghost_signal",
+      "lines": "<lines>"
+    },
+    {
+      "id": "end_pawn",
+      "chapter": 5,
+      "chapterTitle": "THE RECKONING",
+      "title": "",
+      "contact": "halvarn",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "next": "ghost_signal",
+      "lines": "<lines>"
+    },
+    {
+      "id": "ghost_signal",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "razz",
+      "stage": 11,
+      "sector": 0,
+      "objective": "",
+      "trigger": "station",
+      "target": "KESTREL HAVEN",
+      "lines": "<lines>",
+      "next": [
+        {
+          "if": "!mara_cuts:ok",
+          "to": "ghost_tell"
+        },
+        {
+          "if": "met_jax",
+          "to": "ghost_tell_jax"
+        },
+        {
+          "to": "ghost_tell_locke"
+        }
+      ]
+    },
+    {
+      "id": "ghost_tell",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "mara",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "next": "event_horizon"
+    },
+    {
+      "id": "ghost_tell_jax",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "jax",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "next": "event_horizon"
+    },
+    {
+      "id": "ghost_tell_locke",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "locke",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "next": "event_horizon"
+    },
+    {
+      "id": "event_horizon",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "razz",
+      "stage": 11,
+      "sector": 4,
+      "objective": "",
+      "trigger": "station",
+      "target": "EVENT HORIZON WATCH",
+      "lines": "<lines>",
+      "next": "corwin"
+    },
+    {
+      "id": "corwin",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "corwin",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "next": "confession"
+    },
+    {
+      "id": "confession",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "deacon",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "next": "last_stand"
+    },
+    {
+      "id": "last_stand",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "halvarn",
+      "stage": 11,
+      "sector": 4,
+      "objective": "",
+      "trigger": "boss",
+      "spawn": "boss",
+      "target": "TITAN'S MAW",
+      "failOnDeath": true,
+      "lines": "<lines>",
+      "decisive": {
+        "rec": "",
+        "ask": "<lines>",
+        "again": "<lines>",
+        "waiting": "",
+        "readyReply": "<lines>",
+        "waitReply": "<lines>",
+        "concede": "",
+        "concedeReply": "<lines>",
+        "concedeLog": ""
+      },
+      "next": "the_choice",
+      "captured": "the_choice",
+      "fail": "end_quiet"
+    },
+    {
+      "id": "the_choice",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "corwin",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "lines": "<lines>",
+      "choices": [
+        {
+          "text": "",
+          "reply": "<lines>",
+          "go": "end_open"
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "go": "end_dark"
+        },
+        {
+          "text": "",
+          "reply": "<lines>",
+          "go": "end_sold"
+        }
+      ],
+      "next": "end_open"
+    },
+    {
+      "id": "end_open",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "corwin",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "ending": "[CH6 end_open] Title for publishing the gate plans",
+      "epilogue": "<lines>",
+      "proof": "<lines>",
+      "lines": "<lines>"
+    },
+    {
+      "id": "end_dark",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "corwin",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "ending": "[CH6 end_dark] Title for shutting the gates",
+      "epilogue": "<lines>",
+      "proof": "<lines>",
+      "lines": "<lines>"
+    },
+    {
+      "id": "end_sold",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "corwin",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "ending": "[CH6 end_sold] Title for selling the gate plans",
+      "epilogue": "<lines>",
+      "proof": "<lines>",
+      "lines": "<lines>"
+    },
+    {
+      "id": "end_quiet",
+      "chapter": 6,
+      "chapterTitle": "THE LIVING",
+      "title": "",
+      "contact": "razz",
+      "stage": 11,
+      "objective": "",
+      "trigger": "talk",
+      "ending": "[CH6 end_quiet] Title for losing Corwin to Brightline",
+      "epilogue": "<lines>",
+      "proof": "<lines>",
+      "lines": "<lines>"
+    }
+  ],
+  "INTERLUDES": {
+    "deacon_price": {
+      "contact": "deacon",
+      "checkIn": 240,
+      "why": "DEACON WANTS TO BE SURE NOBODY FOLLOWED YOU BEFORE HE TALKS. A FEW DAYS OF HONEST COURIER WORK WILL SETTLE HIM.",
+      "close": "<lines>",
+      "goals": [
+        {
+          "kind": "earn",
+          "n": 600,
+          "text": "EARN 600 CR"
+        },
+        {
+          "kind": "contract",
+          "n": 1,
+          "text": "FINISH A CONTRACT OR SIDE JOB"
+        },
+        {
+          "kind": "upgrade",
+          "n": 1,
+          "text": "FIT A GUN OR SYSTEM UPGRADE"
+        },
+        {
+          "kind": "rating",
+          "gate": "deacon_price"
+        }
+      ],
+      "gate": "<lines>",
+      "busy": "<lines>",
+      "call": "<lines>",
+      "check": "<lines>",
+      "goReply": "<lines>",
+      "waitReply": "<lines>",
+      "offer": {
+        "who": "DEACON",
+        "deliver": "A FRIEND OF DEACON'S NEEDS THIS MOVED, QUIET AND QUICK. PAYS OVER THE RATE.",
+        "bounty": "RAIDERS HAVE BEEN SNIFFING ROUND TRADINGPOST ALPHA. DEACON'S FRIENDS PAY OVER THE BOUNTY TO SEE THEM GONE.",
+        "bar": "LOOKING FOR WORK? THE CONTRACT BOARD HAS A RUN FROM DEACON'S PEOPLE. THEY PAY OVER THE RATE."
+      }
+    },
+    "reyes": {
+      "contact": "reyes",
+      "checkIn": 360,
+      "why": "THE NAVY MOVES AT THE SPEED OF PAPERWORK: REYES WILL SEE YOU WHEN THE REQUEST CLEARS. MEANWHILE THE HEAT FROM THE TAIL DIES DOWN, AND REYES READS RECORDS.",
+      "close": "<lines>",
+      "goals": [
+        {
+          "kind": "earn",
+          "n": 1000,
+          "text": "EARN 1000 CR"
+        },
+        {
+          "kind": "contract",
+          "n": 1,
+          "text": "FINISH A CONTRACT OR SIDE JOB"
+        },
+        {
+          "kind": "repair",
+          "n": 1,
+          "text": "REPAIR YOUR HULL TO 100%"
+        },
+        {
+          "kind": "key",
+          "key": "codes",
+          "n": 1,
+          "text": "HOLD JUMP CODES"
+        }
+      ],
+      "gate": "<lines>",
+      "busy": "<lines>",
+      "call": "<lines>",
+      "check": "<lines>",
+      "goReply": "<lines>",
+      "waitReply": "<lines>",
+      "offer": {
+        "who": "KORREX NAVY",
+        "deliver": "THE NAVY QUARTERMASTER AT KORREX NEEDS THIS MOVED. IT LOOKS GOOD ON A RECORD, AND PAYS OVER THE RATE.",
+        "bounty": "THE KORREX PATROL IS STRETCHED THIN. A BOUNTY FLOWN FOR THEM IS NOTED, AND PAID OVER THE RATE.",
+        "bar": "THE NAVY IS POSTING WORK ON THE CONTRACT BOARD. IF YOU WANT A CLEAN RECORD, THAT IS WHERE YOU GET ONE."
+      }
+    },
+    "broker": {
+      "contact": "tallow",
+      "checkIn": 360,
+      "why": "MOTHER TALLOW NEVER SEES ANYONE THE SAME WEEK THEY WERE SHOT AT. LET THE HEAT DIE DOWN, AND EARN: HER PRICES ARE NOT CHEAP.",
+      "close": "<lines>",
+      "goals": [
+        {
+          "kind": "earn",
+          "n": 1200,
+          "text": "EARN 1200 CR"
+        },
+        {
+          "kind": "contract",
+          "n": 1,
+          "text": "FINISH A CONTRACT OR SIDE JOB"
+        },
+        {
+          "kind": "repair",
+          "n": 1,
+          "text": "REPAIR YOUR HULL TO 100%"
+        }
+      ],
+      "gate": "<lines>",
+      "busy": "<lines>",
+      "call": "<lines>",
+      "check": "<lines>",
+      "goReply": "<lines>",
+      "waitReply": "<lines>",
+      "offer": {
+        "who": "TALLOW",
+        "deliver": "ONE OF MOTHER TALLOW'S BUYERS WANTS THIS DELIVERED. NO QUESTIONS, A LITTLE EXTRA.",
+        "bounty": "RAIDERS ARE CUTTING INTO TALLOW'S TRADE. SHE PAYS OVER THE BOUNTY TO SEE THEM GONE.",
+        "bar": "MOTHER TALLOW HAS WORK ON THE CONTRACT BOARD. SHE PAYS OVER THE RATE, AND REMEMBERS WHO TOOK IT."
+      }
+    },
+    "archivist": {
+      "contact": "locke",
+      "checkIn": 420,
+      "why": "THE MANIFEST IS ON ITS WAY TO AN ARCHIVIST WHO CAN READ IT. DECODING TAKES DAYS. CHAPTER 4 IS A RACE: A REAL WARSHIP WILL HELP.",
+      "close": "<lines>",
+      "goals": [
+        {
+          "kind": "earn",
+          "n": 2000,
+          "text": "EARN 2000 CR"
+        },
+        {
+          "kind": "contract",
+          "n": 1,
+          "text": "FINISH A CONTRACT OR SIDE JOB"
+        },
+        {
+          "kind": "key",
+          "key": "skimmer",
+          "n": 1,
+          "text": "HOLD CLOUD-SKIMMER FIELD"
+        },
+        {
+          "kind": "rating",
+          "gate": "archivist"
+        }
+      ],
+      "gate": "<lines>",
+      "busy": "<lines>",
+      "call": "<lines>",
+      "check": "<lines>",
+      "goReply": "<lines>",
+      "waitReply": "<lines>",
+      "offer": {
+        "who": "HELIX",
+        "deliver": "THE LAB AT RESEARCH STATION HELIX NEEDS SUPPLIES. THE RESEARCH GRANT PAYS OVER THE RATE.",
+        "bounty": "RAIDERS HAVE BEEN SHADOWING SURVEY SHIPS. THE LAB AT HELIX PAYS OVER THE BOUNTY TO SEE THEM GONE.",
+        "bar": "THE LAB AT HELIX IS POSTING WORK ON THE CONTRACT BOARD. GRANT MONEY: IT PAYS OVER THE RATE."
+      }
+    },
+    "offer": {
+      "contact": "halvarn",
+      "checkIn": 480,
+      "why": "THE BRIGHTLINE COMBINE LOST FACE AT GRAXIS. THEY WILL REGROUP BEFORE THEY COME AT YOU, AND THEY WILL COME. THE FIGHTS AHEAD RECOMMEND A DESTROYER.",
+      "close": "<lines>",
+      "goals": [
+        {
+          "kind": "earn",
+          "n": 2500,
+          "text": "EARN 2500 CR"
+        },
+        {
+          "kind": "contract",
+          "n": 1,
+          "text": "FINISH A CONTRACT OR SIDE JOB"
+        },
+        {
+          "kind": "repair",
+          "n": 1,
+          "text": "REPAIR YOUR HULL TO 100%"
+        },
+        {
+          "kind": "rating",
+          "gate": "offer"
+        }
+      ],
+      "gate": "<lines>",
+      "busy": "<lines>",
+      "call": "<lines>",
+      "check": "<lines>",
+      "goReply": "<lines>",
+      "waitReply": "<lines>",
+      "offer": {
+        "who": "MARA'S FRIENDS",
+        "deliver": "MARA'S FRIENDS ON THE LANES NEED THIS MOVED BEFORE THE COMBINE NOTICES. THEY PAY WELL.",
+        "bounty": "COMBINE-PAID RAIDERS ARE TESTING THE LANES. MARA'S FRIENDS PAY OVER THE BOUNTY TO SEE THEM GONE.",
+        "bar": "FRIENDS OF MARA JANE ARE POSTING WORK ON THE CONTRACT BOARD. GOOD PAY, AND IT KEEPS THE COMBINE HONEST."
+      }
+    },
+    "trench_run": {
+      "contact": "locke",
+      "checkIn": 480,
+      "why": "HALVARN HAS GONE TO GROUND AT GRAXIS BEHIND SOMETHING LOCKE CALLS A WARD. LOCKE NEEDS DAYS TO WORK OUT A WAY IN. THEN IT IS THE ASHGRAVE: A DESTROYER AND UPGRADES ARE RECOMMENDED.",
+      "close": "<lines>",
+      "goals": [
+        {
+          "kind": "contract",
+          "n": 1,
+          "text": "FINISH A CONTRACT OR SIDE JOB"
+        },
+        {
+          "kind": "repair",
+          "n": 1,
+          "text": "REPAIR YOUR HULL TO 100%"
+        },
+        {
+          "kind": "rating",
+          "gate": "trench_run"
+        }
+      ],
+      "gate": "<lines>",
+      "busy": "<lines>",
+      "call": "<lines>",
+      "check": "<lines>",
+      "goReply": "<lines>",
+      "waitReply": "<lines>",
+      "offer": {
+        "who": "SHIPYARD DELTA",
+        "deliver": "THE OSSAR AT SHIPYARD DELTA OWED CORWIN. THEY PAY OVER THE RATE FOR THIS RUN.",
+        "bounty": "COMBINE OUTRIDERS ARE PROBING THE LANES ROUND GRAXIS. THE OSSAR PAY OVER THE BOUNTY TO SEE THEM GONE.",
+        "bar": "THE OSSAR AT SHIPYARD DELTA ARE POSTING WORK ON THE CONTRACT BOARD. THEY PAY WELL. THEY REMEMBER CORWIN."
+      }
+    },
+    "ghost_signal": {
+      "contact": "razz",
+      "checkIn": 120,
+      "why": "[CH6 ghost_signal] There is time to repair and earn credits before heading home.",
+      "close": "<lines>",
+      "goals": [
+        {
+          "kind": "repair",
+          "n": 1,
+          "text": "REPAIR YOUR HULL TO 100%"
+        },
+        {
+          "kind": "earn",
+          "n": 1000,
+          "text": "EARN 1000 CR"
+        },
+        {
+          "kind": "contract",
+          "n": 1,
+          "text": "FINISH A CONTRACT OR SIDE JOB"
+        },
+        {
+          "kind": "rating",
+          "gate": "ghost_signal"
+        }
+      ],
+      "gate": "<lines>",
+      "busy": "<lines>",
+      "call": "<lines>",
+      "check": "<lines>",
+      "goReply": "<lines>",
+      "waitReply": "<lines>",
+      "offer": {
+        "who": "KESTREL HAVEN",
+        "deliver": "[CH6 ghost_signal] Kestrel Haven offers a delivery contract.",
+        "bounty": "[CH6 ghost_signal] Kestrel Haven offers a bounty contract.",
+        "bar": "[CH6 ghost_signal] Kestrel Haven has work on the contract board."
+      }
+    }
+  },
+  "opening": {
+    "CALL": {
+      "m": [
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "razz",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "ask": [
+            {
+              "text": "",
+              "set": "cold",
+              "log": "",
+              "reply": "<lines>"
+            },
+            {
+              "text": "",
+              "set": "warm",
+              "log": "",
+              "reply": "<lines>"
+            },
+            {
+              "text": "",
+              "set": "doubt",
+              "log": "",
+              "reply": "<lines>"
+            }
+          ]
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "ask": [
+            {
+              "text": "",
+              "set": "suspicious",
+              "log": "",
+              "reply": "<lines>"
+            },
+            {
+              "text": "",
+              "set": "trusting",
+              "log": "",
+              "reply": "<lines>"
+            }
+          ]
+        }
+      ],
+      "f": [
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "razz",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "ask": [
+            {
+              "text": "",
+              "set": "cold",
+              "log": "",
+              "reply": "<lines>"
+            },
+            {
+              "text": "",
+              "set": "warm",
+              "log": "",
+              "reply": "<lines>"
+            },
+            {
+              "text": "",
+              "set": "doubt",
+              "log": "",
+              "reply": "<lines>"
+            }
+          ]
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "ask": [
+            {
+              "text": "",
+              "set": "suspicious",
+              "log": "",
+              "reply": "<lines>"
+            },
+            {
+              "text": "",
+              "set": "trusting",
+              "log": "",
+              "reply": "<lines>"
+            }
+          ]
+        }
+      ]
+    },
+    "GRUMBLE": {
+      "who": "razz",
+      "text": ""
+    },
+    "ANSWER": {
+      "who": "razz",
+      "text": ""
+    },
+    "THINK": {
+      "cold": "",
+      "warm": "",
+      "doubt": "",
+      "fallback": ""
+    },
+    "STARTERS": [
+      {
+        "race": 6,
+        "cls": 0,
+        "role": "",
+        "blurb": "",
+        "flag": "ship_fighter"
+      },
+      {
+        "race": 0,
+        "cls": 1,
+        "role": "",
+        "blurb": "",
+        "flag": "ship_shuttle"
+      },
+      {
+        "race": 3,
+        "cls": 2,
+        "role": "",
+        "blurb": "",
+        "flag": "ship_transport"
+      }
+    ],
+    "CLASS_ROLES": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "CLASS_LINES": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ]
+  }
+}
