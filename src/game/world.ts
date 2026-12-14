@@ -52,6 +52,7 @@ import { MANEUVER_COST, MANEUVER_DUR, MANEUVER_NAME, type ManeuverKind } from '.
 import { SPECIALS, Specials, makeDrone, specialOf, type SpecialDef } from './specials';
 import { ARMORY_MAX, FIXED, MAX_TIER, SIZE_NAMES, TIER_DMG, arcOf, fits, gunName, gunPrice, mountSize, paintPrice, resale, stockAt, type Fit } from './outfit';
 import { BOOST_PULSE, TIER_NAMES, UPGRADE_NAMES, cleanUpgrades, shieldRegenOf, upgradePrice, upgradeStats, type Upgrades } from './outfit';
+import { loadoutOf, rating } from './rating';
 import { battCap, cleanGear, isDefault, rechargeGear, sellsArms, shopGear, type Gear } from './gear';
 import { PILOT_COLORS, Pilot, SCAN_TIME, noseArcFor, type Controls, type Maneuver } from './pilot';
 import { SAVE_VERSION, STORY_PAID_MAX, loadedHull, spreadPilot, type ArcadeScores, type PilotSave, type SaveData, type SessionPilot, type SessionSave } from './save';
@@ -6226,6 +6227,10 @@ export class World implements StoryHost {
   /** The pilots the story's party is: everyone flying in the session (Razz alone in single player). */
   storyParty(): Pilot[] {
     return this.coopStory ? this.pilots.filter((q) => !q.auto) : [this.host];
+  }
+
+  storyRating(): number {
+    return this.storyParty().reduce((sum, pilot) => sum + rating(loadoutOf(pilot.ship, false)), 0);
   }
 
   storyCrew(): string[] {

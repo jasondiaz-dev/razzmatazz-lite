@@ -1322,6 +1322,8 @@ export interface StoryHost {
   partyFunds?(): number;
   /** What an interlude's goals read: the class of hull flown, system upgrade levels fitted, the hull at 100%. */
   storyKit?(): { cls: number; upgrades: number; repaired: boolean };
+  /** The party's summed ship rating (rating.ts), read by the chapter gates. */
+  storyRating?(): number;
 }
 
 /**

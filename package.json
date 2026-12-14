@@ -62,6 +62,7 @@
     "test:shield": "rolldown tools/shield/test.ts --file .gallery/shield.mjs --platform node && node .gallery/shield.mjs",
     "test:charge": "rolldown tools/charge/test.ts --file .gallery/charge.mjs --platform node && node .gallery/charge.mjs",
     "test:storyfix": "rolldown tools/storyfix/test.ts --file .gallery/storyfix.mjs --platform node && node .gallery/storyfix.mjs",
+    "test:gate": "rolldown tools/gate/test.ts --file .gallery/gate.mjs --platform node && node .gallery/gate.mjs",
     "test:storydeep": "rolldown tools/storydeep/test.ts --file .gallery/storydeep.mjs --platform node && node .gallery/storydeep.mjs",
     "test:convoy": "rolldown tools/convoy/test.ts --file .gallery/convoy.mjs --platform node && node .gallery/convoy.mjs",
     "test:pacing": "rolldown tools/pacing/test.ts --file .gallery/pacing.mjs --platform node && node .gallery/pacing.mjs",
