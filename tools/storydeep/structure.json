@@ -3,7 +3,7 @@
     {
       "id": "crew_call",
       "chapter": 1,
-      "chapterTitle": "THE INHERITANCE",
+      "chapterTitle": "",
       "title": "",
       "contact": "telk",
       "stage": 0,
@@ -38,19 +38,24 @@
     {
       "id": "call",
       "chapter": 1,
-      "chapterTitle": "THE INHERITANCE",
+      "chapterTitle": "",
       "title": "",
       "contact": "mara",
       "stage": 0,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        "",
+        "!suspicious",
+        "suspicious"
+      ],
       "next": "deacon_meet"
     },
     {
       "id": "deacon_meet",
       "chapter": 1,
-      "chapterTitle": "THE INHERITANCE",
+      "chapterTitle": "",
       "title": "",
       "contact": "mara",
       "stage": 1,
@@ -58,6 +63,9 @@
       "trigger": "station",
       "target": "TRADINGPOST ALPHA",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "choices": [
         {
           "text": "",
@@ -72,7 +80,7 @@
     {
       "id": "deacon_price",
       "chapter": 2,
-      "chapterTitle": "OLD DEBTS",
+      "chapterTitle": "",
       "title": "",
       "contact": "deacon",
       "stage": 2,
@@ -121,7 +129,7 @@
     {
       "id": "tail",
       "chapter": 2,
-      "chapterTitle": "OLD DEBTS",
+      "chapterTitle": "",
       "title": "",
       "contact": "deacon",
       "stage": 3,
@@ -133,6 +141,9 @@
       "failOnDeath": true,
       "failText": "",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "jax_intro",
       "fail": "deacon_burned",
       "log": "",
@@ -141,7 +152,7 @@
     {
       "id": "jax_intro",
       "chapter": 2,
-      "chapterTitle": "OLD DEBTS",
+      "chapterTitle": "",
       "title": "",
       "contact": "jax",
       "stage": 3,
@@ -169,7 +180,7 @@
     {
       "id": "manifest_lead",
       "chapter": 2,
-      "chapterTitle": "OLD DEBTS",
+      "chapterTitle": "",
       "title": "",
       "contact": "deacon",
       "stage": 4,
@@ -177,12 +188,15 @@
       "trigger": "station",
       "target": "OUTPOST KORREX",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "reyes"
     },
     {
       "id": "deacon_burned",
       "chapter": 2,
-      "chapterTitle": "OLD DEBTS",
+      "chapterTitle": "",
       "title": "",
       "contact": "deacon",
       "stage": 4,
@@ -190,12 +204,15 @@
       "trigger": "station",
       "target": "SUNBREAKER DEN",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "broker"
     },
     {
       "id": "reyes",
       "chapter": 3,
-      "chapterTitle": "THE OFFICER",
+      "chapterTitle": "",
       "title": "",
       "contact": "reyes",
       "stage": 5,
@@ -242,7 +259,7 @@
     {
       "id": "broker",
       "chapter": 3,
-      "chapterTitle": "THE BROKER",
+      "chapterTitle": "",
       "title": "",
       "contact": "tallow",
       "stage": 5,
@@ -297,7 +314,7 @@
     {
       "id": "glasswake",
       "chapter": 3,
-      "chapterTitle": "THE OFFICER",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 5,
@@ -305,12 +322,15 @@
       "trigger": "station",
       "target": "GLASSWAKE ARCHIVE",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "archivist"
     },
     {
       "id": "archivist",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 6,
@@ -318,12 +338,15 @@
       "trigger": "station",
       "target": "RESEARCH STATION HELIX",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "graxis_run"
     },
     {
       "id": "graxis_run",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 7,
@@ -333,6 +356,9 @@
       "limit": 450,
       "failText": "",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "cache_found",
       "fail": "cache_lost",
       "log": "",
@@ -341,19 +367,22 @@
     {
       "id": "cache_found",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 7,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "wreck"
     },
     {
       "id": "cache_lost",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 7,
@@ -365,6 +394,9 @@
       "failOnDeath": true,
       "failText": "",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "wreck",
       "fail": "wreck",
       "log": "",
@@ -373,7 +405,7 @@
     {
       "id": "wreck",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "tallow",
       "stage": 7,
@@ -382,12 +414,15 @@
       "target": "HOLLOW QUEEN",
       "sector": 1,
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "hive_call"
     },
     {
       "id": "hive_call",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 7,
@@ -430,7 +465,7 @@
     {
       "id": "hive_wings",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 7,
@@ -459,7 +494,7 @@
     {
       "id": "hive_descent",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 7,
@@ -472,6 +507,9 @@
       "failOnDeath": true,
       "failText": "",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": [
         {
           "if": "recorder",
@@ -488,7 +526,7 @@
     {
       "id": "hive_cave",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 7,
@@ -499,6 +537,9 @@
       "failOnDeath": true,
       "failText": "",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "hive_found",
       "fail": "hive_lost",
       "log": "",
@@ -507,7 +548,7 @@
     {
       "id": "hive_found",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 7,
@@ -544,13 +585,16 @@
     {
       "id": "hive_mara",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "mara",
       "stage": 7,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "choices": [
         {
           "text": "",
@@ -572,7 +616,7 @@
     {
       "id": "hive_lost",
       "chapter": 4,
-      "chapterTitle": "THE DISCOVERY",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 7,
@@ -600,7 +644,7 @@
     {
       "id": "offer",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "halvarn",
       "stage": 8,
@@ -631,7 +675,7 @@
     {
       "id": "offer_terms",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "halvarn",
       "stage": 8,
@@ -671,13 +715,16 @@
     {
       "id": "jax_warning",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "jax",
       "stage": 8,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "choices": [
         {
           "if": "!sold_out",
@@ -693,7 +740,7 @@
     {
       "id": "hunted",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "halvarn",
       "stage": 9,
@@ -715,6 +762,9 @@
         "concedeReply": "<lines>",
         "concedeLog": ""
       },
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "mara_run",
       "fail": "shard_taken",
       "log": "",
@@ -723,7 +773,7 @@
     {
       "id": "mara_run",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "mara",
       "stage": 10,
@@ -734,6 +784,9 @@
       "failOnDeath": true,
       "failText": "",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "trench_run",
       "fail": "trench_run",
       "log": "",
@@ -743,7 +796,7 @@
     {
       "id": "shard_taken",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "mara",
       "stage": 10,
@@ -751,12 +804,15 @@
       "trigger": "station",
       "target": "SHIPYARD DELTA",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "trench_run"
     },
     {
       "id": "mara_cuts",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "mara",
       "stage": 9,
@@ -764,13 +820,16 @@
       "trigger": "station",
       "target": "HEX EXCHANGE",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "double_cross",
       "log": ""
     },
     {
       "id": "double_cross",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "halvarn",
       "stage": 9,
@@ -792,6 +851,9 @@
         "concedeReply": "<lines>",
         "concedeLog": ""
       },
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "last_call",
       "fail": "end_pawn",
       "log": "",
@@ -800,13 +862,16 @@
     {
       "id": "last_call",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 10,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "choices": [
         {
           "text": "",
@@ -822,7 +887,7 @@
     {
       "id": "trench_run",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 10,
@@ -833,6 +898,9 @@
       "failOnDeath": true,
       "failText": "",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "decisive": {
         "rec": "",
         "ask": "<lines>",
@@ -852,13 +920,17 @@
     {
       "id": "rally",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 10,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        "",
+        "!tallow_debt"
+      ],
       "choices": [
         {
           "if": "tallow_debt",
@@ -884,7 +956,7 @@
     {
       "id": "ashgrave",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "halvarn",
       "stage": 10,
@@ -905,6 +977,9 @@
         "concedeReply": "<lines>",
         "concedeLog": ""
       },
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": [
         {
           "if": "sold_out",
@@ -923,7 +998,7 @@
     {
       "id": "end_legacy",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "mara",
       "stage": 11,
@@ -931,6 +1006,9 @@
       "trigger": "talk",
       "next": "ghost_signal",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "choices": [
         {
           "text": "",
@@ -945,55 +1023,67 @@
     {
       "id": "end_captain",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "reyes",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
       "next": "ghost_signal",
-      "lines": "<lines>"
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
     },
     {
       "id": "end_ashes",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
       "next": "ghost_signal",
-      "lines": "<lines>"
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
     },
     {
       "id": "end_escape",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
       "next": "ghost_signal",
-      "lines": "<lines>"
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
     },
     {
       "id": "end_pawn",
       "chapter": 5,
-      "chapterTitle": "THE RECKONING",
+      "chapterTitle": "",
       "title": "",
       "contact": "halvarn",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
       "next": "ghost_signal",
-      "lines": "<lines>"
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
     },
     {
       "id": "ghost_signal",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "razz",
       "stage": 11,
@@ -1002,6 +1092,9 @@
       "trigger": "station",
       "target": "KESTREL HAVEN",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": [
         {
           "if": "!mara_cuts:ok",
@@ -1019,43 +1112,52 @@
     {
       "id": "ghost_tell",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "mara",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "event_horizon"
     },
     {
       "id": "ghost_tell_jax",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "jax",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "event_horizon"
     },
     {
       "id": "ghost_tell_locke",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "locke",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "event_horizon"
     },
     {
       "id": "event_horizon",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "razz",
       "stage": 11,
@@ -1069,31 +1171,37 @@
     {
       "id": "corwin",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "corwin",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "confession"
     },
     {
       "id": "confession",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "deacon",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "next": "last_stand"
     },
     {
       "id": "last_stand",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "halvarn",
       "stage": 11,
@@ -1104,6 +1212,9 @@
       "target": "TITAN'S MAW",
       "failOnDeath": true,
       "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ],
       "decisive": {
         "rec": "",
         "ask": "<lines>",
@@ -1122,7 +1233,7 @@
     {
       "id": "the_choice",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "corwin",
       "stage": 11,
@@ -1151,65 +1262,77 @@
     {
       "id": "end_open",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "corwin",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
-      "ending": "[CH6 end_open] Title for publishing the gate plans",
+      "ending": "<text>",
       "epilogue": "<lines>",
       "proof": "<lines>",
-      "lines": "<lines>"
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
     },
     {
       "id": "end_dark",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "corwin",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
-      "ending": "[CH6 end_dark] Title for shutting the gates",
+      "ending": "<text>",
       "epilogue": "<lines>",
       "proof": "<lines>",
-      "lines": "<lines>"
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
     },
     {
       "id": "end_sold",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "corwin",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
-      "ending": "[CH6 end_sold] Title for selling the gate plans",
+      "ending": "<text>",
       "epilogue": "<lines>",
       "proof": "<lines>",
-      "lines": "<lines>"
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
     },
     {
       "id": "end_quiet",
       "chapter": 6,
-      "chapterTitle": "THE LIVING",
+      "chapterTitle": "",
       "title": "",
       "contact": "razz",
       "stage": 11,
       "objective": "",
       "trigger": "talk",
-      "ending": "[CH6 end_quiet] Title for losing Corwin to Brightline",
+      "ending": "<text>",
       "epilogue": "<lines>",
       "proof": "<lines>",
-      "lines": "<lines>"
+      "lines": "<lines>",
+      "talkOnlyConditions": [
+        ""
+      ]
     }
   ],
   "INTERLUDES": {
     "deacon_price": {
       "contact": "deacon",
       "checkIn": 240,
-      "why": "DEACON WANTS TO BE SURE NOBODY FOLLOWED YOU BEFORE HE TALKS. A FEW DAYS OF HONEST COURIER WORK WILL SETTLE HIM.",
+      "why": "",
       "close": "<lines>",
       "goals": [
         {
@@ -1240,15 +1363,15 @@
       "waitReply": "<lines>",
       "offer": {
         "who": "DEACON",
-        "deliver": "A FRIEND OF DEACON'S NEEDS THIS MOVED, QUIET AND QUICK. PAYS OVER THE RATE.",
-        "bounty": "RAIDERS HAVE BEEN SNIFFING ROUND TRADINGPOST ALPHA. DEACON'S FRIENDS PAY OVER THE BOUNTY TO SEE THEM GONE.",
-        "bar": "LOOKING FOR WORK? THE CONTRACT BOARD HAS A RUN FROM DEACON'S PEOPLE. THEY PAY OVER THE RATE."
+        "deliver": "",
+        "bounty": "",
+        "bar": ""
       }
     },
     "reyes": {
       "contact": "reyes",
       "checkIn": 360,
-      "why": "THE NAVY MOVES AT THE SPEED OF PAPERWORK: REYES WILL SEE YOU WHEN THE REQUEST CLEARS. MEANWHILE THE HEAT FROM THE TAIL DIES DOWN, AND REYES READS RECORDS.",
+      "why": "",
       "close": "<lines>",
       "goals": [
         {
@@ -1281,15 +1404,15 @@
       "waitReply": "<lines>",
       "offer": {
         "who": "KORREX NAVY",
-        "deliver": "THE NAVY QUARTERMASTER AT KORREX NEEDS THIS MOVED. IT LOOKS GOOD ON A RECORD, AND PAYS OVER THE RATE.",
-        "bounty": "THE KORREX PATROL IS STRETCHED THIN. A BOUNTY FLOWN FOR THEM IS NOTED, AND PAID OVER THE RATE.",
-        "bar": "THE NAVY IS POSTING WORK ON THE CONTRACT BOARD. IF YOU WANT A CLEAN RECORD, THAT IS WHERE YOU GET ONE."
+        "deliver": "",
+        "bounty": "",
+        "bar": ""
       }
     },
     "broker": {
       "contact": "tallow",
       "checkIn": 360,
-      "why": "MOTHER TALLOW NEVER SEES ANYONE THE SAME WEEK THEY WERE SHOT AT. LET THE HEAT DIE DOWN, AND EARN: HER PRICES ARE NOT CHEAP.",
+      "why": "",
       "close": "<lines>",
       "goals": [
         {
@@ -1316,15 +1439,15 @@
       "waitReply": "<lines>",
       "offer": {
         "who": "TALLOW",
-        "deliver": "ONE OF MOTHER TALLOW'S BUYERS WANTS THIS DELIVERED. NO QUESTIONS, A LITTLE EXTRA.",
-        "bounty": "RAIDERS ARE CUTTING INTO TALLOW'S TRADE. SHE PAYS OVER THE BOUNTY TO SEE THEM GONE.",
-        "bar": "MOTHER TALLOW HAS WORK ON THE CONTRACT BOARD. SHE PAYS OVER THE RATE, AND REMEMBERS WHO TOOK IT."
+        "deliver": "",
+        "bounty": "",
+        "bar": ""
       }
     },
     "archivist": {
       "contact": "locke",
       "checkIn": 420,
-      "why": "THE MANIFEST IS ON ITS WAY TO AN ARCHIVIST WHO CAN READ IT. DECODING TAKES DAYS. CHAPTER 4 IS A RACE: A REAL WARSHIP WILL HELP.",
+      "why": "",
       "close": "<lines>",
       "goals": [
         {
@@ -1356,15 +1479,15 @@
       "waitReply": "<lines>",
       "offer": {
         "who": "HELIX",
-        "deliver": "THE LAB AT RESEARCH STATION HELIX NEEDS SUPPLIES. THE RESEARCH GRANT PAYS OVER THE RATE.",
-        "bounty": "RAIDERS HAVE BEEN SHADOWING SURVEY SHIPS. THE LAB AT HELIX PAYS OVER THE BOUNTY TO SEE THEM GONE.",
-        "bar": "THE LAB AT HELIX IS POSTING WORK ON THE CONTRACT BOARD. GRANT MONEY: IT PAYS OVER THE RATE."
+        "deliver": "",
+        "bounty": "",
+        "bar": ""
       }
     },
     "offer": {
       "contact": "halvarn",
       "checkIn": 480,
-      "why": "THE BRIGHTLINE COMBINE LOST FACE AT GRAXIS. THEY WILL REGROUP BEFORE THEY COME AT YOU, AND THEY WILL COME. THE FIGHTS AHEAD RECOMMEND A DESTROYER.",
+      "why": "",
       "close": "<lines>",
       "goals": [
         {
@@ -1395,15 +1518,15 @@
       "waitReply": "<lines>",
       "offer": {
         "who": "MARA'S FRIENDS",
-        "deliver": "MARA'S FRIENDS ON THE LANES NEED THIS MOVED BEFORE THE COMBINE NOTICES. THEY PAY WELL.",
-        "bounty": "COMBINE-PAID RAIDERS ARE TESTING THE LANES. MARA'S FRIENDS PAY OVER THE BOUNTY TO SEE THEM GONE.",
-        "bar": "FRIENDS OF MARA JANE ARE POSTING WORK ON THE CONTRACT BOARD. GOOD PAY, AND IT KEEPS THE COMBINE HONEST."
+        "deliver": "",
+        "bounty": "",
+        "bar": ""
       }
     },
     "trench_run": {
       "contact": "locke",
       "checkIn": 480,
-      "why": "HALVARN HAS GONE TO GROUND AT GRAXIS BEHIND SOMETHING LOCKE CALLS A WARD. LOCKE NEEDS DAYS TO WORK OUT A WAY IN. THEN IT IS THE ASHGRAVE: A DESTROYER AND UPGRADES ARE RECOMMENDED.",
+      "why": "",
       "close": "<lines>",
       "goals": [
         {
@@ -1429,15 +1552,15 @@
       "waitReply": "<lines>",
       "offer": {
         "who": "SHIPYARD DELTA",
-        "deliver": "THE OSSAR AT SHIPYARD DELTA OWED CORWIN. THEY PAY OVER THE RATE FOR THIS RUN.",
-        "bounty": "COMBINE OUTRIDERS ARE PROBING THE LANES ROUND GRAXIS. THE OSSAR PAY OVER THE BOUNTY TO SEE THEM GONE.",
-        "bar": "THE OSSAR AT SHIPYARD DELTA ARE POSTING WORK ON THE CONTRACT BOARD. THEY PAY WELL. THEY REMEMBER CORWIN."
+        "deliver": "",
+        "bounty": "",
+        "bar": ""
       }
     },
     "ghost_signal": {
       "contact": "razz",
       "checkIn": 120,
-      "why": "[CH6 ghost_signal] There is time to repair and earn credits before heading home.",
+      "why": "",
       "close": "<lines>",
       "goals": [
         {
@@ -1468,12 +1591,109 @@
       "waitReply": "<lines>",
       "offer": {
         "who": "KESTREL HAVEN",
-        "deliver": "[CH6 ghost_signal] Kestrel Haven offers a delivery contract.",
-        "bounty": "[CH6 ghost_signal] Kestrel Haven offers a bounty contract.",
-        "bar": "[CH6 ghost_signal] Kestrel Haven has work on the contract board."
+        "deliver": "",
+        "bounty": "",
+        "bar": ""
       }
     }
   },
+  "ALLIES": [
+    {
+      "id": "reyes",
+      "name": "KORREX PATROL (CMDR REYES)",
+      "if": "reyes_honest",
+      "ships": [
+        "frigate",
+        "fighter"
+      ]
+    },
+    {
+      "id": "reyes_one",
+      "name": "KORREX FIGHTER (OFF THE BOOKS)",
+      "if": "reyes_asked",
+      "ships": [
+        "fighter"
+      ]
+    },
+    {
+      "id": "mara",
+      "name": "LANTERN (MARA JANE)",
+      "if": "mara_run:ok&!sold_out",
+      "ships": [
+        "frigate"
+      ]
+    },
+    {
+      "id": "deacon",
+      "name": "DEACON",
+      "if": "deacon_trust&!tail:fail|deacon_paid&!tail:fail",
+      "ships": [
+        "fighter"
+      ]
+    },
+    {
+      "id": "tallow",
+      "name": "TALLOW'S DEN FIGHTER",
+      "if": "tallow_paid",
+      "ships": [
+        "fighter",
+        "fighter"
+      ]
+    },
+    {
+      "id": "jax",
+      "name": "JAX STRAND'S CORSAIR",
+      "if": "jax:trust",
+      "ships": [
+        "fighter"
+      ]
+    }
+  ],
+  "CONTACTS": {
+    "mara": {
+      "name": "MARA JANE",
+      "color": 15913835
+    },
+    "deacon": {
+      "name": "DEACON",
+      "color": 9429130
+    },
+    "reyes": {
+      "name": "CMDR REYES",
+      "color": 9090303
+    },
+    "locke": {
+      "name": "DR SENA LOCKE",
+      "color": 7336959
+    },
+    "halvarn": {
+      "name": "HALVARN",
+      "color": 16738906
+    },
+    "tallow": {
+      "name": "MOTHER TALLOW",
+      "color": 14718010
+    },
+    "corwin": {
+      "name": "CORWIN VANN",
+      "color": 12954242
+    },
+    "jax": {
+      "name": "CAPT JAX STRAND",
+      "color": 15186264
+    },
+    "telk": {
+      "name": "AMBROSE TELK",
+      "color": 14207120
+    },
+    "razz": {
+      "name": "RAZZ",
+      "color": 16754784
+    }
+  },
+  "START": "call",
+  "INTERLUDE_MIN": 20,
+  "INTERLUDE_PAY": 1.5,
   "opening": {
     "CALL": {
       "m": [

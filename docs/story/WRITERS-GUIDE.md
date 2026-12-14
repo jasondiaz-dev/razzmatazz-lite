@@ -13,8 +13,12 @@ In `src/game/story.ts` (and `src/ui/opening.ts` for the opening), for the beats 
   `waitReply` / `concedeReply`, an ending's `epilogue` / `proof`, an interlude's lines.
 - A choice's `text` (what Razz says), `log` and the beat's `log*` / `failText` / `objective` / `title` /
   `waiting` / `concede` / `concedeLog` / `rec` wording (keep `rec`'s meaning).
-- Add `{ if: <condition>, say: '...' }` lines, and add or remove replies that only talk (no `set`, `credits`,
-  `standing`, `go`). You may add `lean: 'mara'` or `lean: 'jax'` to a reply (see Romance).
+- The `chapterTitle`, nonempty ending titles, an interlude's `why`, and `offer.deliver` / `offer.bounty` / `offer.bar`.
+  Keep `offer.who` fixed.
+- Add `{ if: <condition>, say: '...' }` lines. You may add or remove a talk-only reply (no `set`, `credits`,
+  `standing`, or `go`) only when another talk-only reply on that beat has the same condition. Two unconditional
+  replies count as having the same condition. To add a flirt without a matching reply, put `lean: 'mara'`
+  or `lean: 'jax'` on an existing reply (see Romance).
 
 Never change: beat ids, `trigger`, `target`, `sector`, `stage`, `spawn`, `amount`, `limit`, `next` / `fail` /
 `captured` / `go`, a reply's `set` / `credits` / `standing` / `if` that is already there, `ALLIES`, or any code.
@@ -23,13 +27,19 @@ compares the structure before and after your edit with all text blanked.
 
 ## Format rules
 
-- A line is at most 120 characters (aim for 60-100). A reply's `text` is ALL CAPS, at most 32 characters.
+- A line is at most 116 characters, what the comms box fits (aim for 60-100). An interlude's `why` can run up to 200 characters.
+- Reply labels, including a decisive beat's `concede`, are ALL CAPS and at most 32 characters. Keep reply
+  labels unique within each beat.
 - ASCII only: straight quotes, `...` for an ellipsis, no em-dashes, no curly quotes, no emoji.
 - 3 to 7 lines per beat before the replies; 1 to 3 lines per reply. Short, spoken sentences.
-- Tokens, resolved by the game: `{razz}` (Razz), `{fullname}` (Rasputin or Rasputina, by the player's look),
-  `{FULLNAME}` (upper case, for reply texts), `{crew}` (the co-op crew's names, e.g. "Ana and Bo").
+  Every beat's `lines` and each spoken array in an interlude need at least one unconditional string, or lines whose conditions cover every case (e.g. `sold_out` and `!sold_out`).
+- Use tokens only in spoken lines and reply labels. The opening has no tokens.
+  `{razz}` resolves to Razz, `{fullname}` to Rasputin or Rasputina, and `{crew}` to the co-op crew's names.
+  Use `{FULLNAME}` for the name in all caps. Keep `{crew}`, `{razz}`, and `{fullname}` out of reply labels.
   Include `{missing}` in every gate check-in line. It lists the unmet goals and their progress, separated by commas.
-- Never give Razz a pronoun (no he/she/him/her for Razz). Razz can be either; the name is the only fixed thing.
+- Replace every placeholder, including `[CH...]`, `[GATE ...]`, `[INTERLUDE ...]`, and other bracketed
+  placeholders that start with an uppercase word. An interlude belongs to the chapter of the beat it precedes.
+- Never give Razz a pronoun (no he/she/him/her for Razz). Razz can be either. The name is the only fixed thing.
 
 ## Conditions you can use
 
@@ -193,6 +203,6 @@ can be noticed ("Your crew voted for that line, didn't they?"). Never write line
 
 ## Your deliverable for a chapter
 
-Edit the chapter's beats and interludes in place. Replace every placeholder (`[CH...]`). Then list, at the end of
+Edit the chapter's beats and interludes in place. Replace every placeholder in the chapter. Then list, at the end of
 your report: each new character name you invented, each flirt reply you added (beat and text), and any line you were
 unsure fits a condition.

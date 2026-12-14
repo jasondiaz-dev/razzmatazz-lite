@@ -7,13 +7,13 @@ import { buildModels } from '../../src/game/models';
 import { DIFFICULTIES } from '../../src/game/difficulty';
 import { C_DREADNOUGHT, C_FIGHTER, R_HELIOS, R_KAELOS } from '../../src/game/races';
 import { addVoxelFile } from '../../src/game/shipModels';
-import { ALLIES, BEAT, BEATS, INTERLUDES, type Choice, type Line } from '../../src/game/story';
+import { ALLIES, BEAT, BEATS, CONTACTS, INTERLUDES, type Choice, type Line } from '../../src/game/story';
 import { ASH_PATCHED, PARTY_TAG, World, type Pilot, type Ship } from '../../src/game/world';
 import { MemoryNet } from '../../src/net/memory';
 import { GuestSession, HostSession } from '../../src/net/session';
-import { lineFields, openingDialogue, storyStructure, textFields } from './structure';
+import { isEditableText, lineFields, openingDialogue, storyStructure } from './structure';
 
-export const WRITTEN_CHAPTERS: number[] = [];
+export const WRITTEN_CHAPTERS: number[] = [0, 1];
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
@@ -78,32 +78,45 @@ check('text_only', () => {
   }
 });
 
-interface StoryText { path: string; text: string; chapter: number; reply?: boolean; gate?: boolean }
+interface StoryText {
+  path: string;
+  text: string;
+  chapter: number;
+  prose?: boolean;
+  reply?: boolean;
+  spoken?: boolean;
+  gate?: boolean;
+}
 
-const writtenFields = new Set(['chapterTitle', 'ending', 'why', 'deliver', 'bounty', 'bar', 'role', 'blurb']);
 const tokens = new Set(['razz', 'fullname', 'FULLNAME', 'crew', 'missing']);
+const forbiddenReplyTokens = new Set(['crew', 'razz', 'fullname']);
 
 function* textEntries(value: unknown, path: string, chapter: number): Generator<StoryText> {
-  if (Array.isArray(value)) {
+  if (typeof value === 'string') {
+    yield { path, text: value, chapter };
+  } else if (Array.isArray(value)) {
     for (const [i, item] of value.entries()) yield* textEntries(item, `${path}[${i}]`, chapter);
-    return;
-  }
-  if (value === null || typeof value !== 'object') return;
-
-  for (const [key, field] of Object.entries(value)) {
-    const fieldPath = `${path}.${key}`;
-    if (typeof field === 'string' && (textFields.has(key) || writtenFields.has(key) ||
-        (key === 'who' && Object.hasOwn(value, 'deliver')))) {
-      yield { path: fieldPath, text: field, chapter, reply: key === 'text' && Object.hasOwn(value, 'reply') };
-    } else if (Array.isArray(field) && lineFields.has(key)) {
-      for (const [i, line] of field.entries()) {
-        const linePath = `${fieldPath}[${i}]`;
-        if (typeof line === 'string') yield { path: linePath, text: line, chapter, gate: key === 'gate' };
-        else if ('say' in line) yield { path: `${linePath}.say`, text: line.say, chapter, gate: key === 'gate' };
-        else yield* textEntries(line, linePath, chapter);
+  } else if (value !== null && typeof value === 'object') {
+    for (const [key, field] of Object.entries(value)) {
+      const fieldPath = `${path}.${key}`;
+      if (typeof field === 'string' && (isEditableText(key, value) ||
+          (key === 'text' && Object.hasOwn(value, 'kind')) ||
+          (key === 'who' && Object.hasOwn(value, 'deliver')))) {
+        const reply = key === 'concede' || (key === 'text' && Object.hasOwn(value, 'reply'));
+        yield { path: fieldPath, text: field, chapter, prose: true, reply };
+      } else if (Array.isArray(field) && lineFields.has(key)) {
+        const flags = { chapter, prose: true, spoken: true, gate: key === 'gate' };
+        for (const [i, line] of field.entries()) {
+          const linePath = `${fieldPath}[${i}]`;
+          if (typeof line === 'string') yield { path: linePath, text: line, ...flags };
+          else if ('say' in line) {
+            yield { path: `${linePath}.say`, text: line.say, ...flags };
+            yield { path: `${linePath}.if`, text: line.if, chapter };
+          } else yield* textEntries(line, linePath, chapter);
+        }
+      } else {
+        yield* textEntries(field, fieldPath, chapter);
       }
-    } else {
-      yield* textEntries(field, fieldPath, chapter);
     }
   }
 }
@@ -113,41 +126,105 @@ function* storyText(): Generator<StoryText> {
   for (const [id, interlude] of Object.entries(INTERLUDES)) {
     yield* textEntries(interlude, `INTERLUDES.${id}`, BEAT[id].chapter);
   }
-  const opening = openingDialogue();
+  yield* textEntries(ALLIES, 'ALLIES', 0);
+  yield* textEntries(CONTACTS, 'CONTACTS', 0);
+  const { THINK, CLASS_ROLES, CLASS_LINES, ...opening } = openingDialogue();
   yield* textEntries(opening, 'opening', 0);
-  for (const [key, text] of Object.entries(opening.THINK)) yield { path: `opening.THINK.${key}`, text, chapter: 0 };
-  for (const key of ['CLASS_ROLES', 'CLASS_LINES'] as const) {
-    for (const [i, text] of opening[key].entries()) yield { path: `opening.${key}[${i}]`, text, chapter: 0 };
+  for (const [key, text] of Object.entries(THINK)) {
+    yield { path: `opening.THINK.${key}`, text, chapter: 0, prose: true };
+  }
+  for (const [key, lines] of Object.entries({ CLASS_ROLES, CLASS_LINES })) {
+    for (const [i, text] of lines.entries()) {
+      yield { path: `opening.${key}[${i}]`, text, chapter: 0, prose: true };
+    }
   }
 }
 
-check('text_limits', () => {
+/** True if, for every combination of the flags its conditions name, at least one line shows. */
+function covers(lines: Line[]): boolean {
+  if (lines.some((line) => typeof line === 'string')) return true;
+  const conds = lines.map((line) => (line as { if: string }).if);
+  const atoms = [...new Set(conds.flatMap((c) => c.split(/[|&]/).map((t) => t.trim().replace(/^!/, ''))))];
+  if (!atoms.length || atoms.length > 12) return false;
+  const holds = (c: string, on: Set<string>) => c.split('|').some((alt) => alt.split('&').every((t) => {
+    const k = t.trim();
+    return k.startsWith('!') ? !on.has(k.slice(1)) : on.has(k);
+  }));
+  for (let m = 0; m < 1 << atoms.length; m++) {
+    const on = new Set(atoms.filter((_, i) => m & (1 << i)));
+    if (!conds.some((c) => holds(c, on))) return false;
+  }
+  return true;
+}
+
+function textLimitErrors(): string[] {
   const errors: string[] = [];
-  for (const { path, text, chapter, reply, gate } of storyText()) {
+  const requireLine = (lines: Line[], path: string) => {
+    if (!covers(lines)) errors.push(`${path}: some players would see no line (add an unconditional line, or cover every case)`);
+  };
+  for (const beat of BEATS) {
+    const label = `CH${beat.chapter} BEATS.${beat.id}`;
+    requireLine(beat.lines, `${label}.lines`);
+    const labels = new Set<string>();
+    for (const [i, choice] of (beat.choices ?? []).entries()) {
+      if (labels.has(choice.text)) {
+        errors.push(`${label}.choices[${i}].text: duplicate reply label (${JSON.stringify(choice.text)})`);
+      }
+      labels.add(choice.text);
+    }
+    if (beat.decisive && labels.has(beat.decisive.concede)) {
+      errors.push(`${label}.decisive.concede: duplicate reply label (${JSON.stringify(beat.decisive.concede)})`);
+    }
+  }
+  for (const [id, interlude] of Object.entries(INTERLUDES)) {
+    for (const [key, lines] of Object.entries(interlude)) {
+      if (Array.isArray(lines) && lineFields.has(key)) requireLine(lines, `CH${BEAT[id].chapter} INTERLUDES.${id}.${key}`);
+    }
+  }
+  for (const { path, text, chapter, prose, reply, spoken, gate } of storyText()) {
     const label = `CH${chapter} ${path}`;
     const describe = (message: string) => `${label}: ${message} (${JSON.stringify(text)})`;
+    if (path.startsWith('opening.') || !(reply || spoken)) {
+      if (/[{}]/.test(text)) errors.push(describe('braces are allowed only in story lines and story reply labels'));
+    } else {
+      const bare = text.replace(/\{([^{}]*)\}/g, (token, name: string) => {
+        if (!tokens.has(name)) errors.push(describe(`unknown token ${token}`));
+        if (reply && forbiddenReplyTokens.has(name)) errors.push(describe(`token ${token} is forbidden in reply labels`));
+        return '';
+      });
+      if (/[{}]/.test(bare)) errors.push(describe('unmatched token brace'));
+    }
+    if (!prose) continue;
     // A journal paragraph (an interlude's why) is wrapped by the journal, so it may run longer than a spoken line.
-    const limit = reply ? 32 : path.endsWith('.why') ? 200 : 120;
+    // 116 is what the comms box fits (tools/story/routes.ts checks the same).
+    const limit = reply ? 32 : path.endsWith('.why') ? 200 : 116;
     // The existing story exceeds both length limits in chapters awaiting a rewrite.
     if (WRITTEN_CHAPTERS.includes(chapter) && text.length > limit) {
       errors.push(describe(`${text.length} characters, limit ${limit}`));
     }
-    if (reply && text !== text.toUpperCase()) errors.push(describe('reply label is not uppercase'));
-    if (/[^\x20-\x7e]/.test(text)) errors.push(describe('non-ASCII character'));
-    for (const [token, name] of text.matchAll(/\{([^{}]*)\}/g)) {
-      if (!tokens.has(name)) errors.push(describe(`unknown token ${token}`));
+    if (reply) {
+      const caps = text.replace(/\{(?:FULLNAME|crew|razz|fullname)\}/g, '');
+      if (caps !== caps.toUpperCase()) errors.push(describe('reply label is not uppercase'));
     }
+    if (/[^\x20-\x7e]/.test(text)) errors.push(describe('non-ASCII character'));
     if (gate && !text.includes('{missing}')) errors.push(describe('gate line needs {missing}'));
-    for (const [placeholder, chapterNumber] of text.matchAll(/\[CH(\d+)/g)) {
-      if (WRITTEN_CHAPTERS.includes(Number(chapterNumber))) errors.push(describe(`remaining ${placeholder} placeholder`));
+    for (const [placeholder, chapterNumber] of text.matchAll(/\[CH(\d+)|\[[A-Z][A-Z0-9_]*(?=\s|\])/g)) {
+      const owner = chapterNumber === undefined ? chapter : Number(chapterNumber);
+      if (WRITTEN_CHAPTERS.includes(owner)) errors.push(describe(`remaining ${placeholder} placeholder`));
     }
     const namesRazz = text.includes('{razz}') || text.includes('{fullname}') || /\bRazz\b/i.test(text);
     if (namesRazz && /\b(?:he|she|him|her|his|hers)\b/i.test(text)) {
       console.warn(`  warn  ${describe('Razz and a pronoun appear together')}`);
     }
   }
+  return errors;
+}
+
+check('text_limits', () => {
+  const errors = textLimitErrors();
   if (errors.length) throw new Error(`\n${errors.join('\n')}`);
 });
+
 function withLeanCall(run: () => void): void {
   const beat = BEAT.call, originalLines = beat.lines, originalChoices = beat.choices;
   beat.lines = ['Which reply?'];
