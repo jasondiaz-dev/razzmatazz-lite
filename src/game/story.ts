@@ -32,7 +32,7 @@ import { RACES } from './races';
 export type Trigger = 'talk' | 'station' | 'pirates' | 'planet' | 'boss' | 'escort' | 'hive' | 'trench';
 /** Who a beat sends in once its contact has finished talking. */
 /** ('swarm' and 'brood': bugs over a hive world, bugs.ts; they come only once Razz is down on its surface.) */
-export type Spawn = 'tail' | 'enforcers' | 'boss' | 'hauler' | 'vip' | 'swarm' | 'brood';
+export type Spawn = 'tail' | 'enforcers' | 'boss' | 'flagship' | 'hauler' | 'vip' | 'swarm' | 'brood';
 /** A condition on the story's flags: 'flag', '!flag', terms joined with '&', alternatives with '|'. */
 export type Cond = string;
 /** A line on the channel, said only when its condition holds. */
@@ -972,18 +972,18 @@ export const BEATS: Beat[] = [
   },
   {
     id: 'last_stand', chapter: 6, chapterTitle: CH6, title: 'LAST STAND', contact: 'halvarn', stage: 11, sector: 4,
-    objective: 'Defend Corwin at Event Horizon Watch.', trigger: 'boss', spawn: 'boss',
-    target: 'EVENT HORIZON WATCH', failOnDeath: true,
+    objective: "Defend Corwin off TITAN'S MAW.", trigger: 'boss', spawn: 'boss',
+    target: "TITAN'S MAW", failOnDeath: true,
     lines: ['[CH6 last_stand] Halvarn threatens to take Corwin and bury the design.'],
     choices: [{ text: 'CORWIN STAYS HERE', reply: ['[CH6 last_stand] Halvarn answers the refusal.'] }],
     decisive: {
       rec: '[CH6 last_stand] Recommend a destroyer with Mk III upgrades and allies.',
       ask: ['[CH6 last_stand] Halvarn calls for Corwin to be handed over.'],
       again: ['[CH6 last_stand] Halvarn repeats the demand after the recovery.'],
-      waiting: '[CH6 last_stand] Brightline holds position off Event Horizon Watch.',
+      waiting: "[CH6 last_stand] Brightline holds position off Titan's Maw.",
       readyReply: ['[CH6 last_stand] Halvarn prepares to fight.'],
       waitReply: ['[CH6 last_stand] Brightline gives the crew time to prepare.'],
-      concede: 'LET THEM TAKE CORWIN',
+      concede: 'LET THEM TAKE HIM',
       concedeReply: ['[CH6 last_stand] Brightline takes Corwin into custody.'],
       concedeLog: '[CH6 last_stand] Record the surrender of Corwin to Brightline.',
     },
@@ -998,6 +998,7 @@ export const BEATS: Beat[] = [
       { text: 'SHUT THE GATES', reply: ['[CH6 the_choice] Corwin prepares to shut the gates.'], go: 'end_dark' },
       { text: 'SELL IT', reply: ['[CH6 the_choice] Corwin acknowledges the sale.'], go: 'end_sold' },
     ],
+    next: 'end_open',
   },
   {
     id: 'end_open', chapter: 6, chapterTitle: CH6, title: 'OPEN', contact: 'corwin', stage: 11,
@@ -1256,7 +1257,7 @@ export function chapterOfStage(stage: number): number {
 
 /** The tag the world gives ships a beat sends in. */
 export function spawnTag(s: Spawn): string {
-  return s === 'enforcers' ? 'enforcer' : s;
+  return s === 'enforcers' ? 'enforcer' : s === 'flagship' ? 'boss' : s;
 }
 
 /**
@@ -1495,6 +1496,13 @@ export class Story {
   /** The beat under way (null at an ending, in an interlude, or with no story). */
   get current(): Beat | null {
     return this.complete || !this.active || this.il ? null : BEAT[this.id] ?? null;
+  }
+
+  /** Last Stand uses Brightline's flagship if the Ashgrave was destroyed or taken. */
+  get currentSpawn(): Spawn | undefined {
+    const b = this.current;
+    if (b?.id === 'last_stand' && this.test('ashgrave:ok|ashgrave:captured')) return 'flagship';
+    return b?.spawn;
   }
 
   /** The interlude the story is in (it waits before beat `id`), or null. */
@@ -1742,7 +1750,7 @@ export class Story {
     this.line = this.script.length ? 0 : -1;
     this.serial++;
     // Whoever the beat sends in arrives once the contact has finished talking (a decisive beat's: once Razz is ready).
-    this.pendingSpawn = b.spawn ?? null;
+    this.pendingSpawn = this.currentSpawn ?? null;
     this.ready = !b.decisive;
     this.retries = 0;
     this.asking = false;
@@ -1975,7 +1983,7 @@ export class Story {
     this.kills = 0;
     this.timer = b.limit ?? -1;
     if (b.spawn) this.host.storyDismiss?.(spawnTag(b.spawn));
-    this.pendingSpawn = b.spawn ?? null;
+    this.pendingSpawn = this.currentSpawn ?? null;
     this.flash = 3.5;
     this.flashSeq++;
     this.flashOk = false;

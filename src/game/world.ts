@@ -79,6 +79,8 @@ export const PARTY_HULL = 0.4;
 export const MARA_FROM = 'KESTREL HAVEN', MARA_TO = 'SHIPYARD DELTA';
 /** The patched Ashgrave: her hull and shields as shares of the Chapter 5 fight's (patchAshgrave). */
 export const ASH_PATCHED = 0.7;
+const SOVEREIGN_DAWN = 'SOVEREIGN DAWN';
+const bossName = (s: Ship): string => s.label === SOVEREIGN_DAWN ? SOVEREIGN_DAWN : 'THE ASHGRAVE';
 /** A bug (bugs.ts): hostile to every hull, at peace with its own kind, nobody's to talk to or take. */
 export { ROLE_FAUNA };
 
@@ -1865,8 +1867,10 @@ export class World implements StoryHost {
         s.target = p;
         this.ships.push(s);
       });
-      if (followers.length)
-        this.say(followers.some((s) => s.tag === 'boss') ? 'THE ASHGRAVE FOLLOWED YOU THROUGH THE GATE' : 'HOSTILES FOLLOWED YOU THROUGH THE GATE', C.red);
+      if (followers.length) {
+        const boss = followers.find((s) => s.tag === 'boss');
+        this.say(`${boss ? bossName(boss) : 'HOSTILES'} FOLLOWED YOU THROUGH THE GATE`, C.red);
+      }
       this.maybeTitan();
     }
     // The Seam starts its run as the party comes down into it (a guest is told the host's: mirrorTrench).
@@ -4465,7 +4469,7 @@ export class World implements StoryHost {
     if (gap >= p.half + 90) need.push(`CLOSE IN (${Math.round(gap)})`);
     const rel = Math.hypot(p.vx - s.vx, p.vy - s.vy);
     if (rel >= 90) need.push(`MATCH HER SPEED (${Math.round(rel)}/90)`);
-    return need.length ? `TO BOARD THE ASHGRAVE: ${need.join(', ')}` : null;
+    return need.length ? `TO BOARD ${bossName(s)}: ${need.join(', ')}` : null;
   }
 
   /** Another pilot of the session is aboard this ship now (their boarding tube is latched to her). */
@@ -6335,7 +6339,7 @@ export class World implements StoryHost {
    */
   spawnStoryShips(kind: Spawn): boolean {
     const ok = this.spawnStoryKind(kind);
-    if (ok && this.coopStory && (kind === 'tail' || kind === 'enforcers' || kind === 'hauler' || kind === 'boss')) {
+    if (ok && this.coopStory && (kind === 'tail' || kind === 'enforcers' || kind === 'hauler' || spawnTag(kind) === 'boss')) {
       const others = this.storyParty().filter((q) => q !== this.host && q.ship.alive);
       // (Those still about from the last wave count: never more than partyExtra at once.)
       const h = this.host.ship, n = this.partyExtra - this.ships.filter((s) => s.alive && s.tag === PARTY_TAG).length;
@@ -6443,12 +6447,14 @@ export class World implements StoryHost {
       // The Seam's Bellows hit burned her shield generators: they are out as she comes (the boarding window),
       // unless she is coming back to a fight she left (a surface trip: keepStoryFight), hurt as she was.
       const kept = this.bossKept;
-      const s = this.placeAshgrave(x, y, 0, !kept && this.story.flags.has('trench_run:ok') && b?.id === 'ashgrave');
-      if (b?.id !== 'ashgrave' && !kept) this.patchAshgrave(s);
+      const s = this.placeAshgrave(x, y, 0, kind === 'boss' && !kept && this.story.flags.has('trench_run:ok') && b?.id === 'ashgrave');
+      // Both Last Stand ships use the old reckoning's tuning, even when returning to a fight.
+      if (b?.id !== 'ashgrave' || kind === 'flagship') this.patchAshgrave(s);
+      if (kind === 'flagship') s.label = SOVEREIGN_DAWN;
       this.scaleStoryShip(s);
       if (kept) { s.hull = Math.max(1, Math.round(s.hullMax * kept.hull)); s.shield = Math.round(s.shieldMax * kept.shield); }
       s.target = p;
-      this.say(kept ? 'THE ASHGRAVE HAS FOUND YOU AGAIN' : 'WARNING: CAPITAL SHIP INBOUND - ASHGRAVE', C.red);
+      this.say(kept ? `${bossName(s)} HAS FOUND YOU AGAIN` : `WARNING: CAPITAL SHIP INBOUND - ${kind === 'flagship' ? SOVEREIGN_DAWN : 'ASHGRAVE'}`, C.red);
       if (this.bellowsT > 0) this.say(`HER SHIELDS ARE OUT FOR ${Math.round(this.bellowsT)} SECONDS - BOARD HER: CLOSE, SLOW, ALONGSIDE`, C.orange);
       this.spawnAllies(s);
     }
@@ -6487,19 +6493,20 @@ export class World implements StoryHost {
     }
     // The fight they came for is over (won, given up, or the story moved on): allies head home after a while,
     // and the enforcers' escort fighter leaves with the rest of Halvarn's people.
-    if (b?.spawn !== 'boss' && this.ships.some((s) => s.alive && s.tag === 'ally')) {
+    if (b?.trigger !== 'boss' && this.ships.some((s) => s.alive && s.tag === 'ally')) {
       this.alliesT += dt;
       if (this.alliesT > 20) { this.alliesT = 0; this.storyDismiss('ally'); this.say('YOUR ALLIES HEAD HOME', C.green); }
     } else this.alliesT = 0;
     if (b?.spawn !== 'enforcers' && this.ships.some((s) => s.alive && s.tag === 'escort')) this.storyDismiss('escort');
     // (The party's extra fighters go with the fight they came for: won, lost, retried or moved on.)
     if (!st.fighting && this.ships.some((s) => s.alive && s.tag === PARTY_TAG)) this.storyDismiss(PARTY_TAG);
-    if (!b?.spawn || !st.fighting) return;
-    const kind = b.spawn;
-    if (kind !== 'tail' && kind !== 'enforcers' && kind !== 'hauler' && kind !== 'boss') return;
-    const here = this.ships.find((s) => s.alive && s.tag === spawnTag(kind));
+    const kind = st.currentSpawn;
+    if (!kind || !st.fighting) return;
+    const tag = spawnTag(kind);
+    if (kind !== 'tail' && kind !== 'enforcers' && kind !== 'hauler' && tag !== 'boss') return;
+    const here = this.ships.find((s) => s.alive && s.tag === tag);
     if (here) {
-      if (kind === 'boss') this.bossKept = { hull: here.hull / here.hullMax, shield: here.shieldMax ? here.shield / here.shieldMax : 0 };
+      if (tag === 'boss') this.bossKept = { hull: here.hull / here.hullMax, shield: here.shieldMax ? here.shield / here.shieldMax : 0 };
       this.keepT = -1;
       return;
     }
@@ -6511,7 +6518,7 @@ export class World implements StoryHost {
     if (this.keepT < 0 && this.spawnStoryShips(kind)) this.keepT = -1;
   }
 
-  /** The Ashgrave's hull and shields (shares) as she was last seen in this beat, if she left a fight unfinished. */
+  /** The boss's hull and shields (shares) when last seen in this beat. */
   private bossKept: { hull: number; shield: number } | null = null;
 
   /**

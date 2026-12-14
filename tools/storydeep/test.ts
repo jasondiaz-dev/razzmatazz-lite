@@ -4,10 +4,11 @@ import { Camera } from '../../src/render/camera';
 import { FrameBuffer } from '../../src/render/framebuffer';
 import { StackRenderer } from '../../src/render/stack';
 import { buildModels } from '../../src/game/models';
-import { C_FIGHTER, R_HELIOS, R_KAELOS } from '../../src/game/races';
+import { DIFFICULTIES } from '../../src/game/difficulty';
+import { C_DREADNOUGHT, C_FIGHTER, R_HELIOS, R_KAELOS } from '../../src/game/races';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { ALLIES, BEAT, type Choice, type Line } from '../../src/game/story';
-import { World } from '../../src/game/world';
+import { ASH_PATCHED, PARTY_TAG, World, type Pilot, type Ship } from '../../src/game/world';
 import { MemoryNet } from '../../src/net/memory';
 import { GuestSession, HostSession } from '../../src/net/session';
 
@@ -481,6 +482,170 @@ check('choice_split', () => {
     while (w.story.replying) advanceLine(w);
     equal(w.story.id, ['end_open', 'end_dark', 'end_sold'][picks[0]]);
   }
+});
+
+type StandWorld = {
+  damage(s: Ship, dmg: number, x: number, y: number, z: number, attacker: Ship): void;
+  kill(s: Ship, killer: Ship): void;
+  capture(pilot: Pilot, s: Ship): void;
+  keepStoryFight(dt: number): void;
+};
+const standWorld = (w: World): StandWorld => w as unknown as StandWorld;
+const standBoss = (w: World): Ship | undefined => w.ships.find((s) => s.alive && s.tag === 'boss');
+
+function chooseStandReply(w: World, act?: Choice['act']): void {
+  while (w.story.talking && !w.story.choosing) advanceLine(w);
+  const i = w.story.choices.findIndex((c) => c.act === act);
+  equal(i >= 0, true);
+  for (const pilot of w.storyParty()) w.storyPick(pilot, i);
+  while (w.story.replying) advanceLine(w);
+}
+
+function atStand(flags: string[], difficulty = 1, party = false, sector = 4): World {
+  const w = new World(models, stacks, { multiplayer: party, story: true });
+  w.difficulty = difficulty;
+  if (party) w.addPilot({ name: 'Ana' });
+  w.loadSector(sector, false);
+  resumeBeat(w, 'last_stand', flags);
+  chooseStandReply(w);
+  equal(standBoss(w), undefined);
+  return w;
+}
+
+function readyStand(w: World): void {
+  chooseStandReply(w, 'ready');
+  w.story.update(0.1);
+}
+
+check('stand_ashgrave', () => {
+  for (const flags of [[], ['ashgrave:fail', 'trench_run:ok']]) {
+    const w = atStand(flags);
+    readyStand(w);
+    const boss = standBoss(w)!;
+    equal(boss.label, 'ASHGRAVE (HALVARN, PATCHED)');
+    equal(boss.shield, boss.shieldMax);
+    equal(w.bellowsT, 0);
+    standWorld(w).kill(boss, w.host.ship);
+    equal(w.story.id, 'the_choice');
+    equal(w.story.flags.has('last_stand:ok'), true);
+  }
+});
+
+check('stand_flagship', () => {
+  for (const flag of ['ashgrave:ok', 'ashgrave:captured']) {
+    for (let i = 0; i < DIFFICULTIES.length; i++) {
+      const w = atStand([flag], i);
+      readyStand(w);
+      const boss = standBoss(w)!;
+      equal(boss.label, 'SOVEREIGN DAWN');
+      equal(boss.race, R_HELIOS);
+      equal(boss.cls, C_DREADNOUGHT);
+      equal(boss.hull, Math.round(Math.round(boss.def.hull * w.diff.ashHull) * ASH_PATCHED));
+      equal(boss.shield, Math.round(Math.round(boss.def.shield * w.diff.ashShield) * ASH_PATCHED));
+      equal(w.bellowsT, 0);
+      const p = w.host.ship;
+      p.shield = 100;
+      standWorld(w).damage(p, 10, p.x, p.y, p.z, boss);
+      const damage = 10 * (p.mounts.length ? w.diff.cap : w.diff.wdmg) * w.diff.ashDmg;
+      equal(p.shield, 100 - damage);
+    }
+  }
+});
+
+check('stand_retry', () => {
+  const w = atStand(['ashgrave:ok', 'jax:trust']);
+  readyStand(w);
+  const boss = standBoss(w)!;
+  equal(w.ships.some((s) => s.alive && s.tag === 'ally' && s.target === boss), true);
+  standWorld(w).kill(w.host.ship, boss);
+  equal(w.story.id, 'last_stand');
+  equal(w.story.waiting, true);
+  equal(w.story.retries, 1);
+  equal(w.story.complete, false);
+  equal(w.story.flags.has('last_stand:fail'), false);
+  equal(standBoss(w), undefined);
+  equal(w.ships.some((s) => s.alive && s.tag === 'ally'), false);
+  w.loadSector(4, false);
+  w.host.ship.alive = true;
+  w.host.deadTimer = 0;
+  w.story.update(7);
+  readyStand(w);
+  equal(standBoss(w)?.label, 'SOVEREIGN DAWN');
+});
+
+check('stand_concede', () => {
+  const w = atStand([]);
+  chooseReply(w, (c) => c.act === 'concede' && c.text === 'LET THEM TAKE HIM');
+  equal(w.story.id, 'end_quiet');
+  equal(w.story.flags.has('last_stand:conceded'), true);
+  equal(w.story.flags.has('last_stand:fail'), true);
+  equal(standBoss(w), undefined);
+  chooseReply(w, () => true);
+  equal(w.story.ending, 'end_quiet');
+});
+
+check('stand_board', () => {
+  for (const flags of [[], ['ashgrave:captured']]) {
+    const w = atStand(flags);
+    readyStand(w);
+    const boss = standBoss(w)!;
+    equal(w.boardable(w.host, boss), false);
+    boss.shield = 0;
+    equal(w.boardable(w.host, boss), true);
+    standWorld(w).capture(w.host, boss);
+    equal(w.story.id, 'the_choice');
+    equal(w.story.flags.has('last_stand:captured'), true);
+    equal(w.story.flags.has('last_stand:ok'), false);
+  }
+});
+
+check('stand_party', () => {
+  for (const flags of [['ashgrave:fail'], ['ashgrave:ok']]) {
+    const solo = atStand(flags);
+    readyStand(solo);
+    const base = standBoss(solo)!;
+    const w = atStand(flags, 1, true);
+    readyStand(w);
+    const boss = standBoss(w)!;
+    equal(w.storyScale > 1, true);
+    equal(boss.hullMax, Math.round(base.hullMax * w.storyScale));
+    equal(boss.shieldMax, Math.round(base.shieldMax * w.storyScale));
+    equal(w.ships.some((s) => s.alive && s.tag === PARTY_TAG), true);
+  }
+});
+
+check('stand_keep_fight', () => {
+  for (const flags of [['ashgrave:fail'], ['ashgrave:ok']]) {
+    const w = atStand(flags, 1, false, 3);
+    readyStand(w);
+    equal(standBoss(w), undefined);
+    w.loadSector(4, false);
+    equal(w.objectivePos()?.label, "TITAN'S MAW");
+    w.story.update(0.1);
+    const boss = standBoss(w)!;
+    equal(Math.round(Math.hypot(boss.x - w.host.ship.x, boss.y - w.host.ship.y)), 3600);
+    boss.hull = Math.round(boss.hullMax * 0.4);
+    boss.shield = Math.round(boss.shieldMax * 0.3);
+    standWorld(w).keepStoryFight(0.1);
+    w.loadSector(3, false);
+    standWorld(w).keepStoryFight(5);
+    equal(standBoss(w), undefined);
+    w.loadSector(4, false);
+    standWorld(w).keepStoryFight(5);
+    const back = standBoss(w)!;
+    deepEqual([back.label, back.hullMax, back.shieldMax, back.hull, back.shield],
+      [boss.label, boss.hullMax, boss.shieldMax, boss.hull, boss.shield]);
+  }
+});
+
+check('choice_settle', () => {
+  const w = new World(models, stacks);
+  resumeBeat(w, 'the_choice');
+  w.story.settle('ok');
+  equal(w.story.id, 'end_open');
+  equal(w.story.complete, false);
+  w.story.settle('ok');
+  equal(w.story.ending, 'end_open');
 });
 
 console.log(failures ? `${failures} FAILED` : 'OK');
