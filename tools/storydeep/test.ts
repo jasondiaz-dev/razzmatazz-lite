@@ -13,7 +13,7 @@ import { MemoryNet } from '../../src/net/memory';
 import { GuestSession, HostSession } from '../../src/net/session';
 import { isEditableText, lineFields, openingDialogue, storyStructure } from './structure';
 
-export const WRITTEN_CHAPTERS: number[] = [0, 1, 2];
+export const WRITTEN_CHAPTERS: number[] = [0, 1, 2, 3];
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
