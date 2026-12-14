@@ -387,7 +387,7 @@ export const BEATS: Beat[] = [
     id: 'broker', chapter: 3, chapterTitle: CH3B, title: 'MOTHER TALLOW', contact: 'tallow', stage: 5,
     objective: 'Deal with Mother Tallow for the manifest.', trigger: 'talk',
     lines: [
-      "Corwin Vann's little courier. I wondered when you'd wash up at my door, dear.",
+      "Corwin Vann's little courier. Sit, dear. I kept you waiting long enough to be sure of you.",
       'I have his manifest. Guard wax on the seal, Brightline money under it. Wax melts. Codes, back doors: all for sale.',
       "A free sample, family. A berth clerk drinks here. Corwin's ship, that night, and Deacon's right beside it.",
       'He told you he was nowhere near Korrex? Family is told all sorts, dear. It costs less than the truth.',
@@ -522,7 +522,7 @@ export const BEATS: Beat[] = [
     objective: "Hear Dr. Locke out about Corwin's first ping.", trigger: 'talk',
     lines: [
       { if: 'wreck:ok', say: "You're at the Queen! Orm says your BOARDING CLAMP is fitted. He asked me to say it was free. Twice." },
-      'Now, before the Combine moves again: I went back through my array. Corwin pinged it twice, not once.',
+      'Now, before the Combine moves again: I went back through my array. Corwin pinged it twice before he died.',
       "The first came three days before Graxis, from LUMEN SHARD in the Azure Spur. From the ground.",
       "Nobody lives on the Shard. Something nests there now, and Corwin left something of his under it.",
       { if: 'recorder', say: "...You've already been down there? And you came back out with his recorder. Play it for me." },
@@ -647,7 +647,7 @@ export const BEATS: Beat[] = [
       'Ambrose Telk sold us the will and your address, you know. He was frightened. I was prompt.',
       { if: 'trusting', say: 'You thought him a friend. He was a frightened man with a price. Most of us are.' },
       { if: 'suspicious', say: 'You were right to doubt him. It changed nothing.' },
-      "I was born on an outer world, Razz. When the sun fails, the Guard's plan leaves it to the dark.",
+      "I was born on Orrin's Rest, Razz. My sister still lights a lamp on its quay. The Guard's plan leaves it to the dark.",
       'Panic kills more than the sun will. Only one hand on the way out keeps it orderly. Corwin refused me.',
     ],
     choices: [
@@ -663,7 +663,7 @@ export const BEATS: Beat[] = [
     lines: [
       { if: '!crew', say: 'Bring the shard to the Hex Exchange, alone. The five thousand is yours the moment you agree.' },
       { if: 'crew', say: 'Bring the shard to the Hex Exchange. Your crew may wait at the dock. The five thousand is yours.' },
-      'My sister lights a lamp on the quay at Orrin\'s Rest every dusk. I would like her to have a seat when it counts.',
+      'I would like my sister to have a seat when it counts. So, I suspect, would you.',
       "Mara Jane will be disappointed in you, of course. She'll live. That's rather the point.",
     ],
     choices: [
@@ -804,7 +804,7 @@ export const BEATS: Beat[] = [
     objective: 'Hear Dr. Locke out.', trigger: 'talk',
     lines: [
       "Razz. It's Sena Locke. I know what you did, and I'm calling anyway.",
-      "Halvarn has the shard, and he's gone to ground at Graxis with the Ashgrave. He means to open the cache.",
+      "Halvarn has the shard. He's gone to ground at Graxis with his flagship, the Ashgrave, to open the cache.",
       "It's a race: his cutters against whatever I can find to get past his defences. Days, not hours.",
       'Stop him, and I will make sure Mara hears who did it.',
     ],
@@ -820,7 +820,7 @@ export const BEATS: Beat[] = [
     objective: 'Fly the Seam on the Spindle at Graxis and hit the Bellows while it is open.', trigger: 'trench', target: 'THE SPINDLE',
     failOnDeath: true, failText: 'THE CACHE WOKE',
     lines: [
-      "Razz, it's Sena Locke. The cache isn't a vault. It's the drive record of a ship: the Spindle, in Graxis's ring.",
+      "The cache in the cloud tops was only its door. The record is a ship's: the Spindle, in Graxis's ring.",
       { if: 'hunted:fail|sold_out', say: "Halvarn has docked the Ashgrave in it with your shard, and the Spindle's ward is up round him." },
       { if: '!hunted:fail&!sold_out', say: "Halvarn has docked the Ashgrave in it, cutting in without the shard. Its ward is up round him." },
       'Iskel-built, the only gate-free hull that ever worked. Brightline would bury it, then sell seats off dying worlds.',
@@ -848,11 +848,14 @@ export const BEATS: Beat[] = [
       readyReply: ['Go down onto the hull over Graxis. The Seam starts where you land.'],
       waitReply: ['Then make ready. He is not quick, and the Spindle is not kind.'],
       concede: 'LET HIM HAVE IT.',
-      concedeReply: ['...Then he opens it, and we live with that. Come home, Razz.'],
+      concedeReply: [
+        { if: HAS_SHARD, say: '...Then he opens it, and we live with that. Come home, Razz.' },
+        { if: NO_SHARD, say: '...Then he cuts what he can and runs. Without your shard it stays shut. Come home, Razz.' },
+      ],
       concedeLog: 'LEFT HALVARN TO THE CACHE BEHIND THE SPINDLE\'S WARD.',
     },
     next: 'rally', fail: 'end_escape',
-    log: "PUT A SHOT THROUGH THE BELLOWS. THE SPINDLE'S WARD FELL.", logFail: "HALVARN OPENED THE CACHE BEHIND THE SPINDLE'S WARD.",
+    log: "PUT A SHOT THROUGH THE BELLOWS. THE SPINDLE'S WARD FELL.", logFail: "THE SPINDLE'S WARD HELD. HALVARN GOT AWAY.",
   },
   {
     // Before the Ashgrave: who comes to help, and why (world.ts spawnAllies reads the same flags: ALLIES).
@@ -892,7 +895,7 @@ export const BEATS: Beat[] = [
       'Every seat I sell is a life I save. You are about to cost me a great many of them.',
       { if: 'hunted:fail|sold_out', say: 'Beat her and you take the shard back. Lose, and I jump out with it, and the Combine opens the cache.' },
       { if: '!hunted:fail&!sold_out', say: 'Beat her and the cache stays shut. Lose, and I jump out, and the Combine comes back for it and you.' },
-      { if: 'hive:threat', say: "You threatened me with a dead man's voice. I want to hear how yours sounds." },
+      { if: 'hive:threat', say: 'You threatened me with a recording. Let us hear how you sound without one.' },
     ],
     decisive: {
       rec: 'RECOMMENDED: A DESTROYER OR BETTER, SHIELDS MK I, AND ALLIES',
@@ -927,7 +930,7 @@ export const BEATS: Beat[] = [
       { if: 'hunted:fail&cache_lost:fail', say: "Locke's drones found the shard and the stolen cache core in the wreck, both whole." },
       { if: '!hunted:fail&!cache_lost:fail', say: "The shard's still with you, and the cache is still shut. That's a good day." },
       { if: '!hunted:fail&cache_lost:fail', say: "The shard's still with you, and Locke has the stolen core from her hold." },
-      { if: 'mara:alone', say: 'You left me to make Delta on my own. I made it. Next time, stay on my wing, {fullname}.' },
+      { if: 'mara:alone', say: 'I made Delta on my own in the end. Next time, stay on my wing, {fullname}.' },
       { if: 'tallow:settled', say: "Mother Tallow's salvagers were on the wreck first. Your debt to her is settled." },
       "But Locke counted a launch leaving the wreck, and a signal she can't place. Something's still out there.",
     ],
@@ -948,7 +951,7 @@ export const BEATS: Beat[] = [
       { if: all(HAS_SHARD, '!cache_lost:fail'), say: "Your shard was in his cabin safe. It's on its way to Dr. Locke." },
       { if: all(HAS_SHARD, 'cache_lost:fail'), say: 'Your shard and the stolen cache core were both aboard. Both are on their way to Dr. Locke.' },
       { if: `${NO_SHARD}&cache_lost:fail`, say: 'The cache core the Combine stole was in her hold. It is on its way to Dr. Locke.' },
-      "One thing bothers me. Her logs show a signal nobody on my watch can place. Dr. Locke wants a word.",
+      "One thing bothers me. Her logs show a signal nobody on my watch can place. Dr. Locke is chasing it.",
     ],
     choices: [
       { text: "SHE'S MINE NOW.", reply: ['Then fly her well. And stay out of my courts.'] },
@@ -986,7 +989,7 @@ export const BEATS: Beat[] = [
       "Go home and rest, Razz. One thing: my array is picking up a signal I can't place, and I don't like it.",
     ],
     choices: [
-      { text: "IT'S OVER, THEN.", reply: ["For this round. I'll call when I know what that signal is."] },
+      { text: "IT'S OVER, THEN.", reply: ["For this round. I'll keep listening to that signal."] },
       { text: 'IT WAS NEVER MY FIGHT.', reply: ['Then why are you still on this channel?'] },
     ],
   },
@@ -997,6 +1000,7 @@ export const BEATS: Beat[] = [
       'You ran. Sensible. Keep the five thousand, Razz. Call it severance.',
       'The cache is mine. The shard is mine. And you are nobody again, which is all you were for.',
       { if: 'hive:proof', say: "Oh, and my people took Corwin's recorder off your ship at the Exchange. I listened once. Then I burned it." },
+      { if: 'hive:proof&proof:copies', say: "Dr. Locke kept copies, I'm told. Copies can be argued with." },
       'Odd, though. My people are logging a signal that is not mine. I dislike what I cannot place.',
     ],
     choices: [
@@ -1090,7 +1094,7 @@ export const BEATS: Beat[] = [
       "The cell here went silent years ago. The bar talk says it hums, alone. Today it answers.",
       '"UNIT MAY DOCK. WE HAVE BEEN EXPECTING THE FIN."',
       '"WE WENT QUIET BECAUSE WE HEARD THE GATES. ALL OF THEM. THEY HUM. IT HURT THE WHOLE."',
-      '"WHEN THE SPINDLE WOKE, WE SPOKE ALOUD. THE FIRST WORDS IN YEARS. OTHERS HEARD."',
+      '"WHEN THE SPINDLE STIRRED, WE SPOKE ALOUD. THE FIRST WORDS IN YEARS. OTHERS HEARD."',
       '"SINCE KORREX WE HAVE HIDDEN A MAN. HE HUMS OFF-KEY. WE ALLOW IT."',
     ],
     next: 'corwin',
@@ -1125,8 +1129,8 @@ export const BEATS: Beat[] = [
       "They paid me to kill him. Paid in full, to my account. Bought him a new life and me a bad night's sleep.",
       "Berth ten, the one beside his, was mine. I held the clamp while he walked out the back. So much for 'nowhere near.'",
       "'Corwin is... was.' I said that to you at the start. I never was much good at the past tense.",
-      { if: 'blame_deacon', say: "You named me out loud, once. Fair. I lied about Korrex and I had it coming. I'd have blamed me too." },
-      { if: 'defend_deacon', say: "You defended me when I'd given you no reason. I didn't expect that. It hurts worse than the accusation." },
+      { if: 'blame_deacon', say: "Mara told me you named me, once. Fair. I'd built the case against myself, brick by brick." },
+      { if: 'defend_deacon', say: "Mara says you stood up for me when I'd given you no reason. That hurts worse than the accusation would." },
       { if: 'tail:fail', say: "When that tail got on you, I ran. If they'd followed me home, they'd have found him. I'd do it again, and hate it." },
       "I'm sorry I let you grieve. That's the whole sentence. I'm sorry.",
     ],
@@ -1153,10 +1157,10 @@ export const BEATS: Beat[] = [
     decisive: {
       rec: 'RECOMMENDED: A DESTROYER OR BETTER, MK III UPGRADES, AND ALLIES',
       ask: ["My ship holds off Titan's Maw. I will give you time to say your goodbyes.", 'Send Corwin out and I let you go. Or come and stop me.'],
-      again: ['Still breathing? The Maw does not hurry, and neither do I.', 'Mend your ship and tell me when.'],
+      again: ['Up again? The Maw does not hurry, and tonight neither do I.', 'Mend your ship and tell me when.'],
       waiting: "BRIGHTLINE HOLDS OFF TITAN'S MAW",
       readyReply: ['Then we begin. I shall be brief.'],
-      waitReply: ["Make your arrangements. I am a patient man, and Titan's Maw is a patient place."],
+      waitReply: ["Make your arrangements. For once I can afford patience, and Titan's Maw is a patient place."],
       concede: 'LET THEM TAKE HIM',
       concedeReply: ['Thank you. Mr Vann, if you would. This will be quiet.', 'Razz. Do forget the coordinates.'],
       concedeLog: 'LET BRIGHTLINE TAKE CORWIN.',
@@ -1198,7 +1202,7 @@ export const BEATS: Beat[] = [
       { if: 'last_stand:ok', say: "Halvarn's ship went down off Titan's Maw, and Brightline's next fixer has fewer secrets to sell." },
       { if: 'ashgrave:captured', say: "The Ashgrave flies under Razz's colours, and Brightline does not dare ask for her back." },
       "At Orrin's Rest, someone lit a lamp on the quay for the first ship out.",
-      { if: 'tallow_paid|tallow:settled', say: "Mother Tallow sold copies of the drawings 'at cost'." },
+      { if: 'tallow_paid|tallow:settled&ashgrave:ok', say: "Mother Tallow sold copies of the drawings 'at cost'." },
       { if: 'choice:split', say: 'The crew did not vote as one. They flew together all the same, and that was what Corwin remembered.' },
     ],
     proof: ["Halvarn's kill order went out with the drawings, read aloud by the man it was meant to kill."],
@@ -1212,7 +1216,8 @@ export const BEATS: Beat[] = [
       { if: 'last_stand:ok', say: "His ship's a field of sparks over Titan's Maw. I take no pleasure in that. A little." },
       { if: '!sold_out', say: "Mara's on the other line. She says she'll forgive me by spring. She said it holding a spanner." },
       { if: 'sold_out', say: "Mara isn't on the line. Give her time. I had to." },
-      { if: 'tallow_paid|tallow:settled', say: "Tallow's already selling copies 'at cost, dear'. I have never been so proud, or so robbed." },
+      { if: 'tallow_paid|tallow:settled&ashgrave:ok', say: "Tallow's already selling copies 'at cost, dear'. I have never been so proud, or so robbed." },
+      { if: 'tallow:refused', say: "Tallow's selling copies too, and charging you double. She did say she'd remember." },
       { if: 'choice:split', say: "Your crew didn't all vote the same, I noticed. Good. Nobody should agree about a thing like this." },
     ],
     choices: [{ text: 'LET THEM BUILD', reply: [
@@ -1283,7 +1288,7 @@ export const BEATS: Beat[] = [
       { if: 'last_stand:ok', say: "Halvarn's dead. Nobody at the signing said his name. That's how they mourn." },
       { if: '!sold_out', say: "Mara hung up before I'd finished. I don't blame her. I'd have liked to say sorry." },
       { if: 'sold_out', say: "Deke wouldn't take his cut. He says taking Brightline's money twice would cost him his sleep." },
-      { if: 'tallow_paid|tallow:settled', say: "Tallow takes five percent for 'introductions'. I never asked for introductions." },
+      { if: 'tallow_paid|tallow:settled&ashgrave:ok', say: "Tallow takes five percent for 'introductions'. I never asked for introductions." },
     ],
     choices: [{ text: 'THE DEAL IS DONE', reply: [
       "Go, kid. Spend it somewhere honest, if that place still exists.",
@@ -1314,7 +1319,7 @@ export const BEATS: Beat[] = [
       { if: 'deacon_trust|deacon_paid', say: "Deke sat with his engine off for an hour. Then: 'I took their money once. I won't take it twice.'" },
       { if: '!sold_out', say: 'Mara said she was not angry. She said it three times.' },
       { if: 'sold_out', say: "Mara didn't call. I didn't expect her to." },
-      { if: 'jax:trust', say: "Strand said he'd have fired. I said I know. He said he was sorry he wasn't there. Unreliable, but honest." },
+      { if: 'jax:trust', say: "Strand said he'd have kept firing if I'd let him. I said I know. Unreliable, but honest." },
       { if: 'crew', say: '{crew} said nothing all the way home. It was the good kind of silence.' },
     ],
     choices: [{ text: 'GO HOME', reply: [
@@ -1380,10 +1385,10 @@ export const INTERLUDES: Record<string, InterludeDef> = {
   // Chapter 1 to 2: Deacon watches before he talks.
   deacon_price: {
     contact: 'deacon', checkIn: 240,
-    why: 'DEACON WILL NOT NAME HIS PRICE YET. HE SAYS HE IS CHECKING THAT NOBODY FOLLOWED YOU. HONEST COURIER WORK WILL PASS THE TIME.',
+    why: 'DEACON WILL NOT NAME HIS PRICE YET. HE SAYS HE IS CHECKING THAT NOBODY FOLLOWED YOU. HONEST COURIER WORK WILL PASS THE TIME, AND A GUN OR SHIELD UPGRADE WOULD NOT HURT.',
     close: [
       "Deacon's people saw you dock. He won't talk to anyone fresh off an estate call until he's sure nobody followed you.",
-      "Give him a few days. Work like the courier you are, earn a little, keep your head down. He'll call you.",
+      "Give him a few days. Earn a little, fit a gun that can bite back, keep your head down. He'll call you.",
     ],
     goals: [earn(600), jobs(1), kit(1), ratingGoal('deacon_price')],
     gate: ["Patience, kid. I'm not stalling. I'm... arranging. Still needed: {missing}."],
@@ -1440,11 +1445,11 @@ export const INTERLUDES: Record<string, InterludeDef> = {
   // Chapter 3 to 4: Locke needs days to decode the manifest.
   archivist: {
     contact: 'locke', checkIn: 420,
-    why: "LOCKE HAS THE FRAGMENT AND CORWIN'S GLASSWAKE READINGS. READING ONE AGAINST THE OTHER TAKES DAYS. CHAPTER 4 IS A RACE: A REAL WARSHIP WILL HELP.",
+    why: "LOCKE HAS A COPY OF YOUR FRAGMENT AND CORWIN'S GLASSWAKE READINGS. READING ONE AGAINST THE OTHER TAKES DAYS. THE COMBINE IS WATCHING: A SHIP THAT CAN TAKE A HIT WILL HELP.",
     close: [
       { if: 'glasswake:ok', say: 'Docked! Ninefold, the Deep Cantor, is singing it. Listen: "Depositor Vann. Eleven years of readings. We hold them."' },
       { if: 'glasswake:ok', say: '"The sun of Helios dims. The gates are crossed. Each dimming sits beside a crossing, as a note beside a breath."' },
-      { if: 'glasswake:ok', say: "Did you hear? More gate traffic, more dimming. I don't know why yet! And Corwin left a recording, for you." },
+      { if: 'glasswake:ok', say: "Did you hear that? I don't know why yet! And Corwin left a recording, for you." },
       { if: 'glasswake:ok', say: "'Kid. Jump count against sun readings, eleventh year. Every crossing, the sun drops a hair. I hate sums.'" },
       { if: 'glasswake:ok', say: "'Nobody wants to hear the lights are going out. I meant to call you about it. I'm better at jumps than calls.'" },
       { if: 'glasswake:ok', say: "The Cantor loaded Corwin's CLOUD-SKIMMER FIELD into your shields. I need days to read your fragment against this." },
@@ -1472,7 +1477,7 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       'Use the time. A better hull, better shields. When they call, I want you able to say no.',
     ],
     goals: [earn(2500), jobs(1), GOAL_REPAIR, ratingGoal('offer')],
-    gate: ['I would rather you came to this armed, Razz. A fair negotiation needs two sides. Still needed: {missing}.'],
+    gate: ["You don't know this voice yet, Razz. You will, once you can stand behind what you say. Until then: {missing}."],
     busy: ['This channel is not one you gave out, Razz. Indulge me a moment.'],
     call: ['Ah. You have been expecting me, I think.'],
     check: ['A patient man would wait longer, Razz. I am not one. Shall we talk?'],
@@ -1486,16 +1491,15 @@ export const INTERLUDES: Record<string, InterludeDef> = {
   // Chapter 5, before the Ashgrave arc: Locke works out how to reach Halvarn behind the Spindle's ward.
   trench_run: {
     contact: 'locke', checkIn: 480,
-    why: "HALVARN HAS GONE TO GROUND AT GRAXIS BEHIND SOMETHING LOCKE CALLS A WARD. LOCKE NEEDS DAYS TO WORK OUT A WAY IN. THEN IT IS THE ASHGRAVE: A DESTROYER AND UPGRADES ARE RECOMMENDED.",
-    whyAlt: [{ if: 'sold_out', why: "LOCKE WILL STILL WORK WITH YOU, BRIGHTLINE'S MONEY AND ALL, WARILY. SHE NEEDS DAYS TO FIND A WAY PAST HALVARN'S WARD. THEN THE ASHGRAVE: A DESTROYER AND UPGRADES." }],
+    why: "HALVARN HAS GONE TO GROUND AT GRAXIS BEHIND SOMETHING LOCKE CALLS A WARD. LOCKE NEEDS DAYS TO WORK OUT A WAY IN. THEN IT IS HIS FLAGSHIP, THE ASHGRAVE: A DESTROYER AND UPGRADES ARE RECOMMENDED.",
+    whyAlt: [{ if: 'sold_out', why: "LOCKE WILL STILL WORK WITH YOU, BRIGHTLINE'S MONEY AND ALL, WARILY. SHE NEEDS DAYS TO FIND A WAY PAST HALVARN'S WARD. THEN HIS FLAGSHIP, THE ASHGRAVE: A DESTROYER AND UPGRADES." }],
     close: [
       { if: 'mara_run:ok&!mara:pod&!mara:alone', say: "Delta, safe and docked. Thank you, Razz. The Ossar are already arguing over the Lantern's guns." },
       { if: 'mara:pod', say: "I'm in a pod off Delta, and the Lantern's in pieces. The Ossar are fishing me out. I'm fine. Mostly." },
       { if: 'mara:alone', say: "I made Delta on my own, {fullname}. I'd rather not do that again." },
-      { if: '!sold_out', say: "Halvarn's gone to ground at Graxis, behind a ward. Locke needs a few days to work out how we get at him." },
-      { if: '!sold_out', say: "His cutters will take as long. Use it, Razz: destroyer, upgrades, sound hull. When Locke calls, it's the Ashgrave." },
-      { if: 'sold_out', say: "He's behind a ward I can't cut yet. Give me a few days to find a way past it." },
-      { if: 'sold_out', say: "Spend them well, Razz: a destroyer, upgrades, a sound hull. I'm still willing to work with you. Carefully." },
+      { if: '!sold_out', say: "Halvarn's at Graxis behind a ward. Locke needs days to find a way in; his cutters need as long." },
+      { if: '!sold_out', say: "Use it, Razz: destroyer, upgrades, sound hull. When Locke calls, it's his flagship, the Ashgrave." },
+      { if: 'sold_out', say: 'While I look for the way in, spend the days well, Razz: a destroyer, upgrades, a sound hull.' },
     ],
     goals: [jobs(1), GOAL_REPAIR, ratingGoal('trench_run')],
     gate: ["His cutters are slow, Razz, and what guards him is not kind. I'll call when you're ready. Still needed: {missing}."],
@@ -1527,17 +1531,17 @@ export const INTERLUDES: Record<string, InterludeDef> = {
   },
   // Chapter 5 to 6: a chance to repair and earn some credits before returning home.
   ghost_signal: {
-    contact: 'razz', checkIn: 120,
-    why: 'THE FIGHT IS OVER, BUT A SIGNAL NOBODY CAN PLACE IS STILL OUT THERE. MEND THE SHIP, EARN SOMETHING, AND GO HOME TO KESTREL HAVEN.',
+    contact: 'razz', checkIn: 300,
+    why: 'THE FIGHT IS OVER, BUT A SIGNAL NOBODY CAN PLACE IS STILL OUT THERE. MEND THE SHIP, ARM IT FOR WHATEVER SENT THAT SIGNAL, EARN SOMETHING, AND GO HOME TO KESTREL HAVEN.',
     close: [
       { if: 'end_legacy:ok', say: "Go home, Razz. Kestrel Haven. Mend the ship and sleep. Whatever Locke heard out there can wait a week." },
-      { if: 'end_captain:ok', say: "That is all from Korrex. Whatever Locke wants, patch your hull and go home first, courier. The signal will keep." },
+      { if: 'end_captain:ok', say: "That is all from Korrex. Patch your hull and go home first, courier. The signal will keep." },
       { if: 'end_ashes:ok', say: "Go home and rest, Razz. I'll keep my array on that signal. Call if the sky does anything odd." },
       { if: 'end_escape:ok', say: "Mend the ship first, Razz. Whatever that signal is, it will still be there when you're home." },
       { if: '!end_legacy:ok&!end_captain:ok&!end_ashes:ok&!end_escape:ok', say: "Go home, Razz. I would rather not have to take an interest in you again." },
     ],
     goals: [GOAL_REPAIR, earn(1000), jobs(1), ratingGoal('ghost_signal')],
-    gate: ['Not yet. Before I head home: {missing}.'],
+    gate: ["Not yet. I'm not flying home in this until I've seen to it: {missing}."],
     busy: ['Hull patched, pockets fuller. Time I slept in my own bunk at Kestrel Haven.'],
     call: ['Right. Kestrel Haven. My own dock, my own bunk, and nobody shooting at either.'],
     check: ['Hull mended and pockets fed. Time to go home, or one more lap first?'],

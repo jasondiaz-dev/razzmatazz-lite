@@ -1578,7 +1578,7 @@
     },
     "ghost_signal": {
       "contact": "razz",
-      "checkIn": 120,
+      "checkIn": 300,
       "why": "",
       "close": "<lines>",
       "goals": [
