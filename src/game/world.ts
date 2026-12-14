@@ -2785,6 +2785,8 @@ export class World implements StoryHost {
    */
   private autoValid(owner: Ship, o: Ship): boolean {
     if (o === owner || !o.alive || o.cloaked || this.sheltered(o)) return false;
+    // (Below MK III a capital is off limits altogether: never a target, and its hull stops the shot, so a stray never lands on one.)
+    if (o.length >= CAPITAL_LEN && owner.upgrades[U_TURRETS] < MAX_TIER) return false;
     if (o.fauna) return this.bugs.hittable(o) && this.hostile(owner, o);
     if (o.role < ROLE_PIRATE || o.pilot || o.wing || o.drone || o.captured) return false;
     // (A mirror does not know whom a pirate is hunting, only that it is one: it shows the host's shots landing.)
@@ -2835,10 +2837,7 @@ export class World implements StoryHost {
     if (!pilot) return;
     const level = s.upgrades[U_TURRETS], t = autoTurrets(s.cls, level);
     if (!t) return;
-    const busy = pilot.berthed || this.jumping(pilot) || (pilot.warp.phase > 0 && pilot.warp.phase < 4);
-    const silent = s.captured || s.overloadT >= 0 || s.down.includes('weapons')
-      || ((s.fleeFrom !== null || s.fleeing > 0) && s.target !== null && this.hullGap(s, s.target) > 150);
-    const hold = busy || s.cloaked || silent || this.tutorial !== null;
+    const hold = this.autosHeld(s);
     const spec = WEAPONS[W_FLAK], reach = t.reach * s.rangeMul;
     let fired = false;
     for (let k = 0; k < s.autos.length; k++) {
@@ -2874,6 +2873,16 @@ export class World implements StoryHost {
       fired = true;
     }
     if (fired) this.sfxAt = undefined;
+  }
+
+  /** Whether a pilot ship's auto turrets hold fire now: in port, jumping, warping, cloaked, silenced or fleeing, or in the tutorial (the HUD greys their line by this too). */
+  autosHeld(s: Ship): boolean {
+    const pilot = s.pilot;
+    if (!pilot) return true;
+    const busy = pilot.berthed || this.jumping(pilot) || (pilot.warp.phase > 0 && pilot.warp.phase < 4);
+    const silent = s.captured || s.overloadT >= 0 || s.down.includes('weapons')
+      || ((s.fleeFrom !== null || s.fleeing > 0) && s.target !== null && this.hullGap(s, s.target) > 150);
+    return busy || s.cloaked || silent || this.tutorial !== null;
   }
 
   /** One auto-turret shot: a single bolt along the turret's bearing, off by a wobble drawn now. */

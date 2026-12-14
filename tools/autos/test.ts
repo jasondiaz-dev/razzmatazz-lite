@@ -106,6 +106,13 @@ console.log('Who they shoot:');
     check(r.shots > 0 && capShots === 0, `capitals: at MK III a fighter in reach is shot, the destroyer beside it is not aimed at (${r.shots} shots)`);
   }
   {
+    // (Below MK III a capital in the line of fire is like a trader there: the turrets hold, and a stray never lands on her.)
+    const r = new Rig(C_TRANSPORT, 2);
+    const f = r.foe(C_FIGHTER, 0, -300), d = r.foe(C_DESTROYER, 0, -150);
+    r.run(20, () => { hold(f, r.x, r.y - 300); hold(d, r.x, r.y - 150); f.target = d.target = r.s; });
+    check(r.shots === 0 && r.hits.every((e) => !(e.to === d && e.kind === K_AUTO)), `capitals: at MK II a destroyer between the turrets and a fighter is never hit and the turrets hold (${r.shots} shots)`);
+  }
+  {
     const r = new Rig(C_TRANSPORT, 1);
     const fr = r.foe(C_FRIGATE, 0, -250);
     r.run(15, () => { hold(fr, r.x, r.y - 250); fr.target = r.s; });

@@ -2180,9 +2180,9 @@ async function boot(): Promise<void> {
           : out ? { text: `WING  ${out} OUT${p.wingCd > 0 ? `  ${Math.ceil(p.wingCd)}S` : ''}`, color: hex(0x6ff3ff) }
           : p.wingCd > 0 ? { text: `WING  ${Math.ceil(p.wingCd)}S`, color: plain } : { text: keys(`WING  READY (L)`, 'flight'), color: hex(0x8fe08a) });
       }
-      // The auto turrets fire by themselves: a line to say they are fitted (greyed while they hold fire: silent, cloaked or in port).
+      // The auto turrets fire by themselves: a line to say they are fitted (greyed while they hold fire, by the same rule the turrets use).
       if (p.autos.length) {
-        const held = p.cloaked || p.captured || p.down.includes('weapons') || me.berthed;
+        const held = world.autosHeld(p);
         weaponsList.push({ text: `AUTO ${TIER_NAMES[p.upgrades[U_TURRETS]]}`, color: held ? hex(0x6b7288) : hex(0x7fe6d0) });
       }
     }
