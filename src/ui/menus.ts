@@ -45,7 +45,7 @@ import { RoomScene, type RoomId } from './roomScene';
 import { drawHull } from './scenes/hull';
 import { BAR_VOICES, ROUND_COST, barLook, rumour, tradeTip, troubleReport } from './barTalk';
 import type { PortVerb } from '../game/port';
-import { TIER_NAMES, UPGRADE_NAMES, upgradePrice, upgradeStats, type Upgrades } from '../game/outfit';
+import { TIER_NAMES, UPGRADE_NAMES, autoTurrets, upgradeFits, upgradePrice, upgradeStats, type Upgrades } from '../game/outfit';
 import { BAYER4, clamp } from '../core/math';
 import { interludeLine, jobPos, jobRisk, jobStatus } from '../game/quests';
 import type { Mission } from '../game/economy';
@@ -477,7 +477,8 @@ export class DockMenu {
     } else if (this.tab === TAB_UPGRADES && st.def.yard.length) {
       if (kind === 'buy' || enter) {
         const next = world.local.ship.upgrades[this.sel] + 1;
-        if (next <= MAX_TIER) go('buy', 'upgradeHull', this.sel, next, world.local.ship.cls);
+        if (!upgradeFits(world.local.ship.cls, this.sel)) { sfx('uiError'); this.flash(`NO TURRET RING ON A ${CLASSES[world.local.ship.cls].name}`); }
+        else if (next <= MAX_TIER) go('buy', 'upgradeHull', this.sel, next, world.local.ship.cls);
       }
     } else if (this.tab === TAB_YARD && st.def.yard.length) {
       const n = st.def.yard.length;
@@ -1101,6 +1102,7 @@ export class DockMenu {
     const here = upgradeStats(ship.cls, ship.upgrades);
     const step = Math.min(34, Math.floor((ph - 69) / UPGRADE_NAMES.length));
     for (let i = 0; i < UPGRADE_NAMES.length; i++) {
+      const fitsHull = upgradeFits(ship.cls, i);
       const level = ship.upgrades[i], next = level + 1, top = level === MAX_TIER;
       const levels: Upgrades = [...ship.upgrades];
       if (!top) levels[i] = next;
@@ -1108,20 +1110,36 @@ export class DockMenu {
       const ry = y + 12 + i * step;
       const { sel } = this.row(fb, i, px + 5, ry - 2, pw - 10, step - 2);
       const mk = TIER_NAMES[level] || 'STOCK';
-      text(fb, `${UPGRADE_NAMES[i]}   ${mk}${top ? '  (MAX)' : ' > ' + TIER_NAMES[next]}`, px + 8, ry, sel ? WHITE : CYAN);
+      text(fb, fitsHull ? `${UPGRADE_NAMES[i]}   ${mk}${top ? '  (MAX)' : ' > ' + TIER_NAMES[next]}` : UPGRADE_NAMES[i], px + 8, ry, !fitsHull ? DIM : sel ? WHITE : CYAN);
       const change = (a: number, b: number, digits = 0): string => a.toFixed(digits) + (top ? '' : '>' + b.toFixed(digits));
       const figures = i === 0 ? `CAPACITY ${change(here.shield, after.shield)}  RECHARGE ${change(here.shieldRegen, after.shieldRegen, 1)}/S`
         : i === 1 ? `TOP SPEED ${change(here.speed, after.speed, 1)}  ACCEL ${change(here.accel, after.accel, 1)}`
         : i === 2 ? `TURN ${change(here.turn * 180 / Math.PI, after.turn * 180 / Math.PI, 1)} DEG/S  RESPONSE ${change(here.turnResp, after.turnResp, 1)}`
-        : `TANK ${change(here.boostMax * 100, after.boostMax * 100)}  RECHARGE ${change(here.boostPulse * 100, after.boostPulse * 100, 1)}/BEAT`;
-      text(fb, figures, px + 8, ry + 9, hex(0xb8c0d8));
-      if (!top) {
+        : i === 3 ? `TANK ${change(here.boostMax * 100, after.boostMax * 100)}  RECHARGE ${change(here.boostPulse * 100, after.boostPulse * 100, 1)}/BEAT`
+        : fitsHull ? this.turretFigures(ship.cls, level, top ? level : next) : 'TRANSPORT AND UP';
+      text(fb, figures, px + 8, ry + 9, fitsHull ? hex(0xb8c0d8) : DIM);
+      if (!top && fitsHull) {
         const delta = ratingDelta(score, rating({ ...kit, upgrades: levels }));
         text(fb, delta, px + pw - 14 - textWidth(delta), ry + 9, GOLD);
         const cost = upgradePrice(ship.cls, next), buy = `BUY ${cost} CR`;
         button(fb, buy, px + pw - textWidth(buy) - 14, ry - 1, `buy:${i}`, GOLD, credits >= cost);
       }
     }
+  }
+
+  /** The turret row's figures: turrets, total damage a second, reach in thousands of units and how well they aim, now and after the next level. */
+  private turretFigures(cls: number, now: number, next: number): string {
+    const stat = (level: number) => {
+      const t = autoTurrets(cls, level);
+      return t ? { n: t.count, dps: (t.count * t.dmg) / t.interval, reach: t.reach / 1000, aim: t.lead >= 1 ? 'SHARP' : t.lead > 0 ? 'FAIR' : 'POOR' } : null;
+    };
+    const a = stat(now), b = stat(next);
+    if (!b) return 'NONE FITTED';
+    const dps = (v: number) => v.toFixed(1), reach = (v: number) => v.toFixed(1) + 'K';
+    return a && now !== next
+      ? `${a.n}>${b.n} GUNS  ${dps(a.dps)}>${dps(b.dps)} DPS  ${reach(a.reach)}>${reach(b.reach)}  AIM ${b.aim}`
+      : a ? `${a.n} GUNS  ${dps(a.dps)} DPS  ${reach(a.reach)}  AIM ${a.aim}`
+      : `${b.n} GUNS  ${dps(b.dps)} DPS  ${reach(b.reach)}  AIM ${b.aim}`;
   }
 
   private drawContracts(fb: FrameBuffer, world: World, st: Station, px: number, y: number, pw: number): void {

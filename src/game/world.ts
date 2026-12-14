@@ -5536,6 +5536,7 @@ export class World implements StoryHost {
   private upgradeHull(pilot: Pilot, line: number, next: number): string {
     const p = pilot.ship, name = UPGRADE_NAMES[line];
     if (!name) return '';
+    if (!upgradeFits(p.cls, line)) return `NO TURRET RING ON A ${CLASSES[p.cls].name}`;
     if (p.upgrades[line] === MAX_TIER) return `${name} ALREADY AT ${TIER_NAMES[MAX_TIER]}`;
     if (next !== p.upgrades[line] + 1) return 'PLEASE CHECK THE CURRENT FITTING';
     const cost = upgradePrice(p.cls, next, line);

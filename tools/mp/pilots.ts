@@ -1289,6 +1289,35 @@ console.log('Auto turret prices and fittings:');
   check(fighter.upgrades[U_TURRETS] === 0 && trans.upgrades[U_TURRETS] === 3, 'auto_turret_clamp: a fighter keeps no turrets, a transport keeps MK III');
 }
 
+console.log('Auto turrets at the shipyard:');
+{
+  const yard = new World(models, stacks);
+  quiet(yard);
+  talk(yard);
+  const p = yard.host;
+  const station = yard.stations.find((s) => s.def.yard.length)!;
+  const hullAs = (cls: number): void => { const c = p.credits; p.credits = 1e8; yard.buyShip(p, p.ship.race, cls); p.credits = c; };
+  const buy = (level: number) => yard.portDo(p, 'upgradeHull', [U_TURRETS, level, p.ship.cls]);
+  p.docked = station;
+  for (const [cls, name] of [[C_FIGHTER, 'FIGHTER'], [C_SHUTTLE, 'SHUTTLE']] as const) {
+    hullAs(cls);
+    p.credits = 1e6;
+    const r = buy(1);
+    check(!r.ok && r.text === `NO TURRET RING ON A ${name}` && p.credits === 1e6 && p.ship.upgrades[U_TURRETS] === 0,
+      `auto_turret_refused: a ${name.toLowerCase()} gets "${r.text}" and keeps its credits`);
+  }
+  hullAs(C_TRANSPORT);
+  p.credits = 1e6;
+  const one = buy(1), two = buy(2);
+  check(one.ok && two.ok && p.ship.upgrades[U_TURRETS] === 2 && p.credits === 1e6 - 300 - 1320, 'auto_turret_buy: a transport buys MK I for 300 then MK II for 1,320');
+  const saved = JSON.parse(JSON.stringify(yard.saveState())) as SaveData;
+  const loaded = new World(models, stacks);
+  loaded.loadState(saved);
+  check(loaded.host.ship.cls === C_TRANSPORT && loaded.host.ship.upgrades[U_TURRETS] === 2, 'auto_turret_buy: the level survives save and load');
+  hullAs(C_FREIGHTER);
+  check(p.ship.upgrades[U_TURRETS] === 0, 'auto_turret_buy: a hull change resets the turret level');
+}
+
 console.log('Hull upgrades:');
 {
   const yard = new World(models, stacks);
