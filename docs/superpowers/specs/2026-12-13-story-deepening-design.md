@@ -455,3 +455,44 @@ required." So, replacing the line above that kept earn and jobs goals as suggest
 goals are required too** *(my reading of "some grinding required")*, and every gate has at least one jobs goal.
 The pacing test reports, per gate, the credits and play time a player needs from the previous gate, so the grind
 can be tuned later; there is no upper limit on it in this design.
+
+## 12. Breaking up the grind before the hive (2026-12-14)
+
+The user, on the pacing question (all of Normal's ~21 jobs / 31,520 CR fell at the chapter 3 to 4 gate, sized for the
+hive): "Add some story line, or sub story before the hive to break up the grind", then approved three side stories
+("Yes, build them"), then "Add something before the hive fight as a smaller gate so it doesnt feel as grindy". Both
+are built.
+
+**A smaller gate before the hive.** The chapter 4 gate (`archivist` interlude) no longer carries the hive: its bar
+covers `story-hauler` only. A new gate, the `hive_descent` interlude, sits between choosing to go down (`hive_call` /
+`hive_wings`: I'LL GO DOWN) and `hive_descent`, and carries `story-brood`. Fiction: Locke pulls the Kaelos survey's sky
+readings before Razz rides the cloud down. Its goals: earn 1500, a job, repair, the hive's rating bar. Choosing NOT NOW
+skips it (and the hive) as before; the recorder route (already went down) never meets it. The grind is now two smaller
+stretches with chapter 4's opening (archivist, Graxis, the cache, the wreck) between them. Bars are recalibrated;
+`offer`'s bar may now show its own grind.
+
+**Side stories.** Optional short episodes (one to three beats) that play inside a gate's interlude while the main
+story waits, built from the same beat machinery (lines, replies, crew votes, `talk` / `dock` / `pirates` triggers).
+- **When:** the episode's contact calls (TAKE IT / LATER) once Razz is in flight, at least `INTERLUDE_MIN` into the
+  interlude, the channel is quiet, and its unlock holds: jobs finished in this interlude >= its threshold, or the
+  gate's goals are all met (so nobody skips one by over-earning). An available episode is offered before the
+  contact's "goals met" call. LATER: offered again after the next job.
+- **While it plays:** the interlude stays as it is (same main beat id, goals, check-ins counted but not rung); the HUD
+  shows the episode's objective under the interlude line; the journal's STORY entry lists it. CONTINUE THE STORY waits
+  until it ends.
+- **Ends:** success pays its `pay` once (every pilot in co-op), counts as one job, sets `side:<episode>`. Failure pays
+  nothing; the episode can be offered again after the next job. Unfinished episodes close with their interlude.
+- **Saves and co-op:** a running episode is saved and replays its current beat from the start; old saves are
+  unchanged. Guests mirror it and vote on its replies like any other.
+- **Payoffs:** later main beats add a line when `side:<episode>` is set; no routes, allies or rewards change.
+
+The episodes (dialogue in the build brief; *my calls:* order, thresholds, 3,000 CR each):
+
+| Gate | Episode | Contact | Unlock (jobs) | Shape | Payoff |
+|---|---|---|---|---|---|
+| archivist | STRAND'S BOUNTY | Jax | 1 | fight a Brightline paymaster's escort near the Slagworks (Ember Reach), then Jax splits the pay and flirts | `jax_warning` |
+| archivist | CORWIN'S LOCKER | Mara | 3 | dock at Outpost Korrex; Corwin's locker: jacket, the bent-fin holo, the cheap stuff; a near-moment interrupted | `mara_run` |
+| hive_descent | THE NIGHT AT KORREX | Ida Pell (new: Korrex's old night-shift dock hand) | 1 | drive off Brightline watchers at Tradingpost Alpha; Pell says Deacon paid the night shift to forget; optional call to Deacon, who dodges | `hive_mara`, `confession` |
+
+Pell's account is true and misleading, the way the evidence against Deacon is meant to be: he paid the shift to forget
+a man walking out the back, not a man dying.
