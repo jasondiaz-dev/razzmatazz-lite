@@ -74,11 +74,11 @@ delivery and bounty per board. Each interlude can also have its own goals.
 | deacon_price | ACE | 0 | 22520 | 15.4 |
 | archivist | EASY | 0 | 3520 | 2.4 |
 | archivist | NORMAL | 0 | 15520 | 10.5 |
-| archivist | HARD | 0 | 31797 | 21.5 |
+| archivist | HARD | 0 | 25937 | 17.5 |
 | archivist | ACE | 0 | 18230 | 12.3 |
 | hive_descent | EASY | 0 | 6800 | 4.6 |
 | hive_descent | NORMAL | 0 | 15230 | 10.3 |
-| hive_descent | HARD | 0 | 22670 | 15.3 |
+| hive_descent | HARD | 0 | 24620 | 16.6 |
 | hive_descent | ACE | 0 | 29870 | 20.2 |
 | offer | EASY | 0 | 0 | 0.0 |
 | offer | NORMAL | 0 | 0 | 0.0 |
