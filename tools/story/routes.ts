@@ -13,7 +13,7 @@
  *
  *   npm run test:story
  */
-import { BEAT, BEATS, START, LEGACY, RECKONING, Story, type Outcome, type StoryHost } from '../../src/game/story';
+import { BEAT, BEATS, START, LEGACY, Story, type Outcome, type StoryHost } from '../../src/game/story';
 
 let failures = 0;
 const fail = (msg: string): void => { failures++; console.error(`FAIL: ${msg}`); };
@@ -53,7 +53,9 @@ const host: StoryHost = {
 
 interface State { id: string; flags: string[] }
 // These replies are walked, but their two flags have no effect on later routes or offers.
-const key = (s: State): string => `${s.id}|${s.flags.filter((f) => f !== 'blame_deacon' && f !== 'defend_deacon').sort().join(',')}`;
+const key = (s: State): string => BEAT[s.id].chapter === 6
+  ? `${s.id}|${s.id === 'ghost_signal' ? s.flags.filter((f) => f === 'mara_cuts:ok' || f === 'met_jax').sort().join(',') : ''}`
+  : `${s.id}|${s.flags.filter((f) => f !== 'blame_deacon' && f !== 'defend_deacon').sort().join(',')}`;
 
 /** A story placed at the start of a beat with these flags. */
 function at(s: State): Story {
@@ -69,9 +71,9 @@ function talkOut(st: Story): boolean {
 }
 
 /** Where a beat can lead: one result per reply and outcome (the next beat's state, or an ending). */
-function successors(s: State): { to: State | null; ending: string; how: string; flags?: string[] }[] {
+function successors(s: State): { to: State | null; ending: string; how: string }[] {
   const b = BEAT[s.id];
-  const out: { to: State | null; ending: string; how: string; flags?: string[] }[] = [];
+  const out: { to: State | null; ending: string; how: string }[] = [];
   const probe = at(s);
   const offered = talkOut(probe) ? probe.choices.length : 0;
   if (b.choices?.length) {
@@ -98,11 +100,11 @@ function successors(s: State): { to: State | null; ending: string; how: string; 
         for (let i = 0; i < 200 && st.line >= 0; i++) st.advance();
         if (o) st.settle(o);
         const how = `${said || '(no reply)'}${o ? ` / ${o}` : ''}`;
-        out.push(st.complete ? { to: null, ending: st.ending, how, flags: [...st.flags] } : { to: { id: st.id, flags: [...st.flags] }, ending: '', how });
+        out.push(st.complete ? { to: null, ending: st.ending, how } : { to: { id: st.id, flags: [...st.flags] }, ending: '', how });
       } else {
         for (let i = 0; i < 200 && st.line >= 0; i++) st.advance();
         if (o) st.settle(o);
-        out.push(st.complete ? { to: null, ending: st.ending, how: o ?? '', flags: [...st.flags] } : { to: { id: st.id, flags: [...st.flags] }, ending: '', how: o ?? '' });
+        out.push(st.complete ? { to: null, ending: st.ending, how: o ?? '' } : { to: { id: st.id, flags: [...st.flags] }, ending: '', how: o ?? '' });
       }
     }
   }
@@ -138,14 +140,6 @@ function walk(s: State, path: string[]): number {
       reached.add(n.ending);
       endings.set(n.ending, (endings.get(n.ending) ?? 0) + 1);
       routes += 1;
-      // THE LONG GAME is an ending, and a while later the reckoning picks up from it (Story.longGame).
-      if (n.ending === 'end_escape') {
-        const q = new Story(host);
-        q.resume({ id: n.ending, flags: n.flags ?? [], timer: -1, log: [], complete: true, ending: n.ending });
-        q.pickUpLongGame();
-        if (q.complete || q.id !== RECKONING) fail('THE LONG GAME did not pick up again');
-        else { edges.get(s.id)!.add(RECKONING); routes += walk({ id: q.id, flags: [...q.flags] }, [...path, s.id, n.ending]); }
-      }
     }
   }
   onPath.delete(k);
@@ -166,6 +160,13 @@ for (const a of ['', 'cold', 'warm', 'doubt'])
       total += walk({ id: st.id, flags: [...st.flags] }, []);
     }
 
+// A legacy save can have lost Mara before the campaign tracked meeting Jax.
+const migrated = new Story(host);
+migrated.resume({ id: 'long_trail', flags: ['mara_cuts:ok'], timer: -1, log: [], complete: false, ending: '' });
+migrated.skipInterlude();
+memo.clear();
+walk({ id: migrated.id, flags: [...migrated.flags] }, []);
+
 // Sessions skip the opening and vote on Telk's call instead.
 const session = new Story(host);
 session.start('crew_call');
@@ -175,7 +176,7 @@ total += walk({ id: session.id, flags: [...session.flags] }, []);
 for (const b of BEATS) if (!reached.has(b.id)) fail(`beat '${b.id}' is never reached`);
 const endingIds = BEATS.filter((b) => b.ending).map((b) => b.id);
 for (const e of endingIds) if (!endings.has(e)) fail(`ending '${e}' is never reached`);
-if (endingIds.length < 3) fail('fewer than three endings');
+for (const id of ['end_open', 'end_dark', 'end_sold', 'end_quiet']) if (!endings.has(id)) fail(`missing Chapter 6 ending: ${id}`);
 
 // Old saves: every place on the original line resumes onto a beat of the graph.
 for (let i = 0; i < LEGACY.length; i++) {
@@ -186,7 +187,7 @@ for (let i = 0; i < LEGACY.length; i++) {
 {
   const st = new Story(host);
   st.resume(null, 11, true);
-  if (!st.complete || st.ending !== 'end_legacy') fail('a completed legacy save did not resume as complete');
+  if (st.complete || st.id !== 'ghost_signal' || !st.interlude) fail('a completed legacy save did not resume at the Chapter 6 interlude');
 }
 
 // ---- the hive detour, way by way ---------------------------------------------------------------

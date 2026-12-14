@@ -113,7 +113,7 @@ w2.loadState(old);
 check(w2.story.id === 'reyes', 'an old save at beat 5 resumes at Commander Reyes');
 w2 = new World(models, stacks);
 w2.loadState({ ...old, beat: 11, complete: true });
-check(w2.story.complete && w2.story.endingTitle === "CORWIN'S LEGACY", 'an old finished save loads as finished');
+check(!w2.story.complete && w2.story.id === 'ghost_signal' && !!w2.story.interlude, 'an old finished save loads into the Chapter 6 interlude');
 
 // ---- the back door, the race, the hauler, the money ---------------------------------------------
 goTo(w, 'SUNBREAKER DEN');
@@ -188,8 +188,8 @@ check(!!boss, 'the Ashgrave is sent in');
 tick(w);
 check(w.story.id === 'end_captain', 'boarded and captured: the captain ending');
 talk(w);
-check(w.story.complete && w.story.endingTitle === 'CAPTAIN OF THE ASHGRAVE', 'the story is over: CAPTAIN OF THE ASHGRAVE');
-check(w.saveState().chapter === 'THE INHERITANCE - CAPTAIN OF THE ASHGRAVE', 'the save slot names the ending');
+check(!w.story.complete && w.story.id === 'ghost_signal', 'the captain route goes on to Chapter 6');
+check(w.saveState().chapter === 'CH 6 THE LIVING', 'the save slot names Chapter 6');
 
 // ---- the loyal route: shot down, Mara's run, the flagship destroyed ------------------------------
 console.log('Loyal route from Halvarn\'s offer: shot down by the enforcers, then the escort, then the Ashgrave destroyed:');
@@ -231,7 +231,7 @@ const ash = tagged(w, 'boss')[0];
 tick(w);
 check(w.story.id === 'end_legacy', "the Ashgrave destroyed: Corwin's legacy");
 talk(w);
-check(w.story.complete && w.story.endingTitle === "CORWIN'S LEGACY", 'the story is over');
+check(!w.story.complete && w.story.id === 'ghost_signal', 'the legacy route goes on to Chapter 6');
 
 // ---- the hive detour on LUMEN SHARD ---------------------------------------------------------------
 console.log('The hive detour on LUMEN SHARD:');

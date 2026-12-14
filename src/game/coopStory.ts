@@ -153,6 +153,7 @@ export class CoopStory {
     const st = this.w.story;
     // (An interlude's check-in answered: whoever said NOT YET in it no longer asks to go on. Their latest word stands.)
     if (st.interlude) for (const [id, v] of this.votes) if (st.choices[v]?.act === 'wait') this.cont.delete(id);
+    if (st.id === 'the_choice' && [...this.votes.values()].some((v) => v !== i)) st.flags.add('choice:split');
     this.votes.clear();
     this.votedAt.clear();
     this.key = -1;

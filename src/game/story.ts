@@ -157,8 +157,8 @@ export interface Beat {
 const R_HELIOS = 0;
 
 /**
- * Who joins Razz against the Ashgrave (and against her again in the reckoning), and the flags that earn them:
- * Locke says who on the channel ('rally', 'long_found'), and the world sends them in with her (spawnAllies).
+ * Who joins Razz against the Ashgrave and in Last Stand, and the flags that earn them:
+ * Locke says who on the channel ('rally'), and the world sends them in (spawnAllies).
  * `ships`: what each brings.
  */
 export interface Ally { id: string; name: string; if: Cond; ships: ('frigate' | 'fighter')[] }
@@ -183,8 +183,7 @@ const NO_ALLIES = ['!mara_run:ok&tail:fail', '!mara_run:ok&!deacon_trust&!deacon
   .map((t) => `!reyes_honest&!reyes_asked&!tallow_paid&!jax:trust&${t}`).join('|');
 
 const CH1 = 'THE INHERITANCE', CH2 = 'OLD DEBTS', CH3 = 'THE OFFICER', CH3B = 'THE BROKER', CH4 = 'THE DISCOVERY', CH5 = 'THE RECKONING';
-/** After THE LONG GAME (Story.longGame). */
-const CH6 = 'THE LONG GAME';
+const CH6 = 'THE LIVING';
 
 const CREW_CALL_GREETING: Line = { if: 'crew', say: '[CH1 crew_call] Telk addresses the crew, {crew}, on the open channel.' };
 
@@ -804,15 +803,7 @@ export const BEATS: Beat[] = [
   // got away: 'cache_lost:fail') and whether the cache was opened (OPENED), not just which ending it is.
   {
     id: 'end_legacy', chapter: 5, chapterTitle: CH5, title: "CORWIN'S LEGACY", contact: 'mara', stage: 11,
-    objective: 'Hear Mara out.', trigger: 'talk', ending: "CORWIN'S LEGACY",
-    epilogue: [
-      'HALVARN IS DEAD AND THE ASHGRAVE IS SCRAP.',
-      { if: 'hunted:fail', say: 'THE SHARD CAME OUT OF HER WRECK.' },
-      { if: '!hunted:fail', say: "THE SHARD NEVER LEFT RAZZ'S HANDS." },
-      { if: 'cache_lost:fail', say: "SO DID THE CACHE CORE THE COMBINE'S HAULER TOOK." },
-      "CORWIN'S CACHE WILL BE OPENED IN THE OPEN, THE WAY HE WANTED.",
-    ],
-    proof: ["CORWIN'S RECORDER AND HALVARN'S KILL ORDER WENT PUBLIC. THE COMBINE CALLS IT A FORGERY. NOBODY BELIEVES THEM."],
+    objective: 'Hear Mara out.', trigger: 'talk', next: 'ghost_signal',
     lines: [
       "You did it. Halvarn's gone, and the cache is safe.",
       { if: 'hunted:fail', say: "Locke's drones found the shard in the Ashgrave's wreck. Of course it survived. It's the only thing that would." },
@@ -835,14 +826,7 @@ export const BEATS: Beat[] = [
   },
   {
     id: 'end_captain', chapter: 5, chapterTitle: CH5, title: 'THE NEW CAPTAIN', contact: 'reyes', stage: 11,
-    objective: 'Hear Commander Reyes out.', trigger: 'talk', ending: 'CAPTAIN OF THE ASHGRAVE',
-    epilogue: [
-      'THE ASHGRAVE STRUCK HER COLOURS TO RAZZ. A COMBINE DREADNOUGHT, WAITING FOR A CAPTAIN.',
-      { if: HAS_SHARD, say: "THE SHARD WAS IN HALVARN'S CABIN SAFE." },
-      { if: 'cache_lost:fail', say: 'THE CACHE CORE WAS IN HER HOLD.' },
-      'THE CACHE IS STILL SHUT, AND THE KEY IS BACK WITH CORWIN\'S PEOPLE.',
-    ],
-    proof: ["HALVARN'S KILL ORDER IS NAVY EVIDENCE NOW. HE WILL ANSWER FOR CORWIN IN COURT."],
+    objective: 'Hear Commander Reyes out.', trigger: 'talk', next: 'ghost_signal',
     lines: [
       { if: 'tail:fail', say: "We haven't met. Commander Reyes, Outpost Korrex. My scopes say the Ashgrave just struck her colours." },
       { if: '!tail:fail', say: 'Commander Reyes. My scopes say the Ashgrave just struck her colours. To you.' },
@@ -863,14 +847,7 @@ export const BEATS: Beat[] = [
   },
   {
     id: 'end_ashes', chapter: 5, chapterTitle: CH5, title: 'A FORTUNE IN ASHES', contact: 'locke', stage: 11,
-    objective: 'Hear Dr. Locke out.', trigger: 'talk', ending: 'A FORTUNE IN ASHES',
-    epilogue: [
-      'RAZZ SOLD THE SHARD, WAS BETRAYED, AND BURNED THE ASHGRAVE ANYWAY.',
-      'THE SHARD CAME OUT OF HER WRECK.',
-      { if: 'cache_lost:fail', say: 'SO DID THE CACHE CORE.' },
-      'THE CACHE GOES PUBLIC. MARA IS NOT ANSWERING.',
-    ],
-    proof: ["CORWIN'S RECORDER IS ON THE PUBLIC ARCHIVE. HIS VOICE OUTLIVED THE MAN WHO HAD HIM KILLED."],
+    objective: 'Hear Dr. Locke out.', trigger: 'talk', next: 'ghost_signal',
     lines: [
       { if: 'redeemed', say: "Razz? The Ashgrave is gone. I told Mara, as I promised. She hasn't answered. Give her time." },
       { if: '!redeemed', say: "The Ashgrave is gone, and Halvarn with it. You did it for the salvage, and I find I don't care why." },
@@ -885,18 +862,8 @@ export const BEATS: Beat[] = [
     ],
   },
   {
-    // An ending of the campaign. (A while later, Halvarn's trail is picked up again: the reckoning, below.)
     id: 'end_escape', chapter: 5, chapterTitle: CH5, title: 'THE LONG GAME', contact: 'locke', stage: 11,
-    objective: 'Hear Dr. Locke out.', trigger: 'talk', ending: 'THE LONG GAME',
-    epilogue: [
-      { if: OPENED, say: 'HALVARN OPENED CORWIN\'S CACHE INSIDE THE SPINDLE AND GOT AWAY WITH THE SHARD AND WHAT WAS IN IT.' },
-      { if: `trench_run:fail&${NO_SHARD}`, say: "HALVARN COULD NOT OPEN THE CACHE WITHOUT THE SHARD. HE RAN. THE SHARD IS STILL RAZZ'S." },
-      { if: all('!trench_run:fail', HAS_SHARD), say: 'HALVARN GOT AWAY WITH THE SHARD. THE CACHE IS STILL SHUT, BUT HE HOLDS THE KEY.' },
-      { if: `!trench_run:fail&${NO_SHARD}`, say: "HALVARN GOT AWAY EMPTY-HANDED. THE CACHE IS STILL SHUT, AND THE SHARD IS STILL RAZZ'S." },
-      { if: 'cache_lost:fail', say: 'THE COMBINE STILL HOLDS THE CACHE CORE.' },
-      'THE CAMPAIGN IS OVER: NOT THE WAY ANYONE WANTED.',
-    ],
-    proof: ['BUT HIS KILL ORDER IS PUBLIC, AND THE WHOLE REACH KNOWS WHAT THE CACHE COST CORWIN VANN.'],
+    objective: 'Hear Dr. Locke out.', trigger: 'talk', next: 'ghost_signal',
     lines: [
       { if: '!trench_run:fail', say: 'Razz? Thank the stars. Your beacon is on my array, and the Ashgrave is not.' },
       { if: 'trench_run:fail', say: "Razz? You're clear of the Spindle. Good. I watched its ward flare from here." },
@@ -917,16 +884,7 @@ export const BEATS: Beat[] = [
   },
   {
     id: 'end_pawn', chapter: 5, chapterTitle: CH5, title: "THE COMBINE'S PAWN", contact: 'halvarn', stage: 11,
-    objective: 'Hear Halvarn out.', trigger: 'talk', ending: "THE COMBINE'S PAWN",
-    epilogue: [
-      "RAZZ SOLD CORWIN'S SHARD TO THE MAN WHO KILLED HIM, AND RAN FROM HIS DOUBLE-CROSS.",
-      { if: 'cache_lost:fail', say: 'WITH THE SHARD AND THE CORE BOTH IN HIS HANDS,' },
-      'THE COMBINE OWNS THE CACHE.',
-    ],
-    proof: [
-      { if: 'proof:copies', say: "HALVARN BURNED CORWIN'S RECORDER. HE DOES NOT KNOW DR. LOCKE KEPT COPIES." },
-      { if: '!proof:copies', say: "CORWIN'S RECORDER, THE ONLY PROOF, WENT INTO HALVARN'S FURNACE." },
-    ],
+    objective: 'Hear Halvarn out.', trigger: 'talk', next: 'ghost_signal',
     lines: [
       'You ran. Sensible. Keep the five thousand, Razz. Call it severance.',
       'The cache is mine. The shard is mine. And you are nobody again, which is all you were for.',
@@ -939,126 +897,148 @@ export const BEATS: Beat[] = [
     ],
   },
 
-  // ---- After THE LONG GAME: the reckoning (picked up a while after that ending: Story.longGame) ----------
+  // ---- Chapter 6: The Living --------------------------------------------------------------------
   {
-    id: 'long_call', chapter: 6, chapterTitle: CH6, title: 'THE ARRAY LISTENS', contact: 'locke', stage: 11,
-    objective: "Hear Dr. Locke out.", trigger: 'talk',
+    id: 'ghost_signal', chapter: 6, chapterTitle: CH6, title: 'GHOST SIGNAL', contact: 'razz', stage: 11, sector: 0,
+    objective: 'Check the parcel at Kestrel Haven.', trigger: 'station', target: 'KESTREL HAVEN',
     lines: [
-      "Razz. It's Sena Locke. I told Mara I'd keep the array listening. It heard something.",
-      { if: HAS_SHARD, say: 'The Ashgrave made a jump three nights ago, out past the Cinder Veil. Halvarn still has your shard.' },
-      { if: NO_SHARD, say: 'The Ashgrave made a jump three nights ago, out past the Cinder Veil. He still wants your shard.' },
-      { if: OPENED, say: "He's selling what came out of Corwin's cache, piece by piece. Every sale leaves a jump wake I can follow." },
-      { if: 'sold_out', say: 'Mara asked me to call you. She did not say why. I think she wants to know who you are now.' },
-      'A fuel fence at Deephold, in the Cinder Veil, filled his tanks. Whoever sold it knows where he went.',
+      '[CH6 ghost_signal] A parcel for Courier 449 was posted after Corwin died.',
+      '[CH6 ghost_signal] Razz recognizes the crooked-fin ship on the chart.',
+      { if: 'crew', say: '[CH6 ghost_signal] The crew watches Razz piece the clues together.' },
     ],
     choices: [
-      { text: 'WHY TELL ME?', reply: ['Because you were there at the start, and because it is not over while he is out there.'] },
-      { text: "LET'S FINISH IT.", reply: ['Deephold, then, in the Cinder Veil. Mind the pirate lanes.'], log: "TOOK UP HALVARN'S TRAIL AGAIN." },
+      { text: 'FIND CORWIN', reply: ['[CH6 ghost_signal] Razz decides whom to tell about the chart.'] },
     ],
-    next: 'long_trail',
+    next: [
+      { if: '!mara_cuts:ok', to: 'ghost_tell' },
+      { if: 'met_jax', to: 'ghost_tell_jax' },
+      { to: 'ghost_tell_locke' },
+    ],
   },
   {
-    id: 'long_trail', chapter: 6, chapterTitle: CH6, title: 'COMBINE FUEL', contact: 'locke', stage: 11, sector: 3,
-    objective: 'Fly to Deephold in the Cinder Veil and find who fuelled the Ashgrave.', trigger: 'station', target: 'DEEPHOLD',
+    id: 'ghost_tell', chapter: 6, chapterTitle: CH6, title: 'GHOST TELL', contact: 'mara', stage: 11,
+    objective: 'Show Mara the chart.', trigger: 'talk',
+    lines: ['[CH6 ghost_tell] Mara reacts to the signature and points Razz toward Event Horizon Watch.'],
+    choices: [{ text: 'FOLLOW THE CHART', reply: ['[CH6 ghost_tell] Mara responds to the plan.'] }],
+    next: 'event_horizon',
+  },
+  {
+    id: 'ghost_tell_jax', chapter: 6, chapterTitle: CH6, title: 'GHOST TELL', contact: 'jax', stage: 11,
+    objective: 'Show Jax the chart.', trigger: 'talk',
+    lines: ['[CH6 ghost_tell_jax] Jax recognizes the heading for Event Horizon Watch.'],
+    choices: [{ text: 'FOLLOW THE CHART', reply: ['[CH6 ghost_tell_jax] Jax responds to the plan.'] }],
+    next: 'event_horizon',
+  },
+  {
+    id: 'ghost_tell_locke', chapter: 6, chapterTitle: CH6, title: 'GHOST TELL', contact: 'locke', stage: 11,
+    objective: 'Show Dr. Locke the chart.', trigger: 'talk',
+    lines: ['[CH6 ghost_tell_locke] Locke traces the plotted course to Event Horizon Watch.'],
+    choices: [{ text: 'FOLLOW THE CHART', reply: ['[CH6 ghost_tell_locke] Locke responds to the plan.'] }],
+    next: 'event_horizon',
+  },
+  {
+    id: 'event_horizon', chapter: 6, chapterTitle: CH6, title: 'EVENT HORIZON', contact: 'razz', stage: 11, sector: 4,
+    objective: 'Follow the chart to Event Horizon Watch.', trigger: 'station', target: 'EVENT HORIZON WATCH',
+    lines: ['[CH6 event_horizon] Razz follows the chart to Corwin and the silent hive near the black hole.'],
+    next: 'corwin',
+  },
+  {
+    id: 'corwin', chapter: 6, chapterTitle: CH6, title: 'CORWIN VANN', contact: 'corwin', stage: 11,
+    objective: 'Hear Corwin out.', trigger: 'talk',
     lines: [
-      'Deephold is a mining hold with a long memory and a short temper. Ask about Combine fuel, and pay what they ask.',
+      '[CH6 corwin] Corwin explains the staged death, the sealed parcel, the gates and what Mara is owed.',
+      { if: 'cold', say: '[CH6 corwin] Corwin answers the cold reply to Telk.' },
+      { if: 'warm', say: '[CH6 corwin] Corwin answers the warm reply to Telk.' },
+      { if: 'doubt', say: '[CH6 corwin] Corwin answers the doubts raised with Telk.' },
+      { if: 'lean:mara', say: '[CH6 corwin] Corwin teases Razz about Mara.' },
+      { if: 'lean:jax', say: '[CH6 corwin] Corwin teases Razz about Jax.' },
+    ],
+    choices: [{ text: 'CALL DEACON', reply: ['[CH6 corwin] Corwin brings Deacon onto the channel.'] }],
+    next: 'confession',
+  },
+  {
+    id: 'confession', chapter: 6, chapterTitle: CH6, title: 'CONFESSION', contact: 'deacon', stage: 11,
+    objective: 'Hear Deacon out.', trigger: 'talk',
+    lines: [
+      '[CH6 confession] Deacon admits taking the payment and using it to help Corwin disappear.',
+      { if: 'blame_deacon', say: '[CH6 confession] Deacon answers the accusation.' },
+      { if: 'defend_deacon', say: '[CH6 confession] Deacon acknowledges the earlier defense.' },
+      { if: 'tail:fail', say: '[CH6 confession] Deacon explains fleeing in Chapter 2.' },
     ],
     choices: [
-      { text: 'ANY ADVICE?', reply: ['The Veil is pirate country. Keep your shields up and your hold empty.'] },
-      { text: 'ON MY WAY.', reply: ["I'll be listening."] },
+      { text: 'I HEARD YOU', reply: ['[CH6 confession] Deacon acknowledges the answer.'] },
     ],
-    next: 'long_found',
+    next: 'last_stand',
   },
   {
-    id: 'long_found', chapter: 6, chapterTitle: CH6, title: 'UNDER THE MAW', contact: 'locke', stage: 11,
-    objective: 'Hear Dr. Locke out.', trigger: 'talk',
-    lines: [
-      "The fence talked. The Ashgrave is refitting in the Maw, off TITAN'S MAW, under the black hole's shadow.",
-      'No law reaches there. Nobody would follow him. Except, I think, you.',
-      { if: 'reyes_honest', say: "Commander Reyes says the Maw is out of his reach, and he's coming anyway with the Korrex patrol." },
-      { if: 'reyes_asked', say: 'Commander Reyes is sending his off-the-books fighter again. He says he never sent it the first time.' },
-      { if: 'mara_run:ok&!sold_out', say: 'Mara is bringing the Lantern. She says she is not missing the end twice.' },
-      { if: 'deacon_trust&!tail:fail|deacon_paid&!tail:fail', say: 'And Deacon is coming. He says he hates the Maw, and he hates Halvarn more.' },
-      { if: 'tallow_paid', say: "Mother Tallow is sending her den's two fighters again. She wants the wreck this time. All of it." },
-      { if: NO_ALLIES, say: 'Nobody else will go into the Maw, Razz. It is you and that hull. I am sorry.' },
-    ],
-    choices: [
-      { text: 'HOW BADLY IS SHE HURT?', reply: ['Patched. Her shields work this time. Her crew is half what it was.'] },
-      { text: "I'M GOING IN.", reply: ['Then I will be listening, to the end.'] },
-    ],
-    next: 'reckoning',
-  },
-  {
-    id: 'reckoning', chapter: 6, chapterTitle: CH6, title: 'THE RECKONING', contact: 'halvarn', stage: 11, sector: 4,
-    objective: "Find the Ashgrave off TITAN'S MAW in the Maw, and destroy her or board her and take her.", trigger: 'boss', spawn: 'boss',
-    target: "TITAN'S MAW", failOnDeath: true, failText: 'THE ASHGRAVE GOT AWAY',
-    lines: [
-      "Corwin's kin. You followed me to the edge of the map. I'm almost flattered.",
-      { if: HAS_SHARD, say: "Beat me and you take the shard back, and I'm finished. Lose, and I go where nobody follows." },
-      { if: NO_SHARD, say: "Beat me and I'm finished. Lose, and I go where nobody follows, and one day I come back for the shard." },
-    ],
+    id: 'last_stand', chapter: 6, chapterTitle: CH6, title: 'LAST STAND', contact: 'halvarn', stage: 11, sector: 4,
+    objective: 'Defend Corwin at Event Horizon Watch.', trigger: 'boss', spawn: 'boss',
+    target: 'EVENT HORIZON WATCH', failOnDeath: true,
+    lines: ['[CH6 last_stand] Halvarn threatens to take Corwin and bury the design.'],
+    choices: [{ text: 'CORWIN STAYS HERE', reply: ['[CH6 last_stand] Halvarn answers the refusal.'] }],
     decisive: {
-      rec: 'RECOMMENDED: A DESTROYER OR BETTER WITH MK III UPGRADES, AND ALLIES',
-      ask: ["The Ashgrave is refitting off TITAN'S MAW. Come when you are ready. I am not going anywhere.", 'Bring your friends. It will save me finding them later.'],
-      again: ['Still breathing. The Ashgrave holds off TITAN\'S MAW. Come back when you are ready to finish it.'],
-      waiting: "THE ASHGRAVE WAITS OFF TITAN'S MAW",
-      readyReply: ['Then come.'],
-      waitReply: ['Take your time. I have plenty.'],
-      concede: 'LET HIM GO.',
-      concedeReply: ['Wise, at last. Goodbye, Razz.'],
-      concedeLog: 'FOUND HALVARN AT THE MAW AND LET HIM GO.',
+      rec: '[CH6 last_stand] Recommend a destroyer with Mk III upgrades and allies.',
+      ask: ['[CH6 last_stand] Halvarn calls for Corwin to be handed over.'],
+      again: ['[CH6 last_stand] Halvarn repeats the demand after the recovery.'],
+      waiting: '[CH6 last_stand] Brightline holds position off Event Horizon Watch.',
+      readyReply: ['[CH6 last_stand] Halvarn prepares to fight.'],
+      waitReply: ['[CH6 last_stand] Brightline gives the crew time to prepare.'],
+      concede: 'LET THEM TAKE CORWIN',
+      concedeReply: ['[CH6 last_stand] Brightline takes Corwin into custody.'],
+      concedeLog: '[CH6 last_stand] Record the surrender of Corwin to Brightline.',
     },
-    choices: [
-      { text: 'THIS ENDS HERE.', reply: ['It does. One way or the other.'] },
-      { text: 'FOR CORWIN.', reply: ['He said much the same. At the end.'] },
-    ],
-    next: 'end_reckoning', captured: 'end_reckoning', fail: 'end_loose',
-    log: 'DESTROYED THE ASHGRAVE AT THE MAW.', logCaptured: 'BOARDED AND TOOK THE ASHGRAVE AT THE MAW.', logFail: 'LET HALVARN GO AT THE MAW.',
+    next: 'the_choice', captured: 'the_choice', fail: 'end_quiet',
   },
   {
-    id: 'end_reckoning', chapter: 6, chapterTitle: CH6, title: 'SETTLED', contact: 'mara', stage: 11,
-    objective: 'Hear Mara out.', trigger: 'talk', ending: 'A RECKONING AT THE MAW',
-    epilogue: [
-      { if: 'reckoning:ok', say: 'RAZZ RAN HALVARN DOWN IN THE MAW. HE DIED WITH THE ASHGRAVE.' },
-      { if: 'reckoning:captured', say: 'RAZZ RAN HALVARN DOWN IN THE MAW AND TOOK THE ASHGRAVE. HE WILL STAND TRIAL.' },
-      { if: HAS_SHARD, say: 'THE SHARD IS BACK WITH CORWIN\'S PEOPLE.' },
-      { if: OPENED, say: "WHAT HE TOOK OUT OF THE CACHE IS IN DR. LOCKE'S HANDS." },
-      { if: 'cache_lost:fail', say: 'SO IS THE CACHE CORE.' },
-      'THE LONG GAME IS SETTLED.',
-    ],
-    proof: ["CORWIN'S RECORDER AND HALVARN'S KILL ORDER ARE ON EVERY FEED IN THE REACH. NOBODY DOUBTS THEM NOW."],
-    lines: [
-      { if: '!sold_out', say: "Razz, it's Mara. Locke patched me through. It's done. It's really done." },
-      { if: 'sold_out', say: "Razz. It's Mara. Locke told me what you did out there. I'm still angry. But thank you." },
-      { if: 'reckoning:ok', say: 'Halvarn went down with the Ashgrave. I thought I would feel more than tired.' },
-      { if: 'reckoning:captured', say: "Halvarn's in a cell aboard his own flagship. Commander Reyes is coming for him, Maw or no Maw." },
-      { if: HAS_SHARD, say: "And the shard is back where Corwin meant it to be. With people who'll give it away." },
-      { if: OPENED, say: "Locke has what he took out of the cache. Most of it. She says that's more than anyone deserved." },
-      { if: 'cache_lost:fail', say: 'The core was in his hold. Locke has the whole of Corwin\'s find now.' },
-      'Come back to Kestrel Haven, Razz. Corwin would have bought the first round. I will.',
-    ],
+    id: 'the_choice', chapter: 6, chapterTitle: CH6, title: 'THE CHOICE', contact: 'corwin', stage: 11,
+    objective: 'Decide what happens to the gate plans.', trigger: 'talk',
+    lines: ['[CH6 the_choice] Corwin and the others lay out the cost of each choice.'],
     choices: [
-      { text: "I'LL BE THERE.", reply: ['Good. Bring the long version of the story.'], standing: [R_HELIOS, 3] },
-      { text: 'FOR CORWIN.', reply: ['For Corwin. And for us.'] },
+      { text: 'RELEASE IT', reply: ['[CH6 the_choice] Corwin prepares to publish the plans.'], go: 'end_open' },
+      { text: 'SHUT THE GATES', reply: ['[CH6 the_choice] Corwin prepares to shut the gates.'], go: 'end_dark' },
+      { text: 'SELL IT', reply: ['[CH6 the_choice] Corwin acknowledges the sale.'], go: 'end_sold' },
     ],
   },
   {
-    id: 'end_loose', chapter: 6, chapterTitle: CH6, title: 'A LOOSE END', contact: 'locke', stage: 11,
-    objective: 'Hear Dr. Locke out.', trigger: 'talk', ending: 'A LOOSE END',
+    id: 'end_open', chapter: 6, chapterTitle: CH6, title: 'OPEN', contact: 'corwin', stage: 11,
+    objective: 'Hear Corwin out.', trigger: 'talk', ending: '[CH6 end_open] Title for publishing the gate plans',
     epilogue: [
-      'RAZZ FOUND HALVARN AT THE MAW, AND LET HIM GO.',
-      { if: HAS_SHARD, say: 'HE KEEPS THE SHARD.' },
-      'SOME ENDS ARE NOT OURS TO TIE.',
+      '[CH6 end_open] The plans spread and worlds begin to build their own way out.',
+      { if: 'choice:split', say: '[CH6 end_open] Recall the crew disagreement over publishing.' },
     ],
-    proof: ['HIS KILL ORDER IS STILL ON EVERY FEED. WHEREVER HE GOES, IT GOT THERE FIRST.'],
-    lines: [
-      "You let him go. I won't pretend I understand. But I think I'm glad you came home.",
-      'The Maw will keep him, or it won\'t. Either way, it is not ours to carry any more.',
+    proof: ['[CH6 end_open] Record what becomes public alongside the plans.'],
+    lines: ['[CH6 end_open] Corwin reflects on the reach of the plans.'],
+    choices: [{ text: 'LET THEM BUILD', reply: ['[CH6 end_open] Corwin says goodbye.'] }],
+  },
+  {
+    id: 'end_dark', chapter: 6, chapterTitle: CH6, title: 'DARK', contact: 'corwin', stage: 11,
+    objective: 'Hear Corwin out.', trigger: 'talk', ending: '[CH6 end_dark] Title for shutting the gates',
+    epilogue: [
+      '[CH6 end_dark] The sun is saved and the worlds are cut off for a generation.',
+      { if: 'choice:split', say: '[CH6 end_dark] Recall the crew disagreement over closing the gates.' },
     ],
-    choices: [
-      { text: "IT'S DONE.", reply: ["It's done. Go and live, Razz."] },
-      { text: "HE WASN'T WORTH IT.", reply: ['No. He never was.'] },
+    proof: ['[CH6 end_dark] Record the evidence left after the gates shut.'],
+    lines: ['[CH6 end_dark] Corwin reckons with what isolation will cost.'],
+    choices: [{ text: 'CLOSE THEM', reply: ['[CH6 end_dark] Corwin says goodbye.'] }],
+  },
+  {
+    id: 'end_sold', chapter: 6, chapterTitle: CH6, title: 'SOLD', contact: 'corwin', stage: 11,
+    objective: 'Hear Corwin out.', trigger: 'talk', ending: '[CH6 end_sold] Title for selling the gate plans',
+    epilogue: [
+      '[CH6 end_sold] The buyer decides which worlds get a way out.',
+      { if: 'choice:split', say: '[CH6 end_sold] Recall the crew disagreement over the sale.' },
     ],
+    proof: ['[CH6 end_sold] Record who controls the plans and the evidence.'],
+    lines: ['[CH6 end_sold] Corwin reflects on the terms of the sale.'],
+    choices: [{ text: 'THE DEAL IS DONE', reply: ['[CH6 end_sold] Corwin says goodbye.'] }],
+  },
+  {
+    id: 'end_quiet', chapter: 6, chapterTitle: CH6, title: 'QUIET', contact: 'razz', stage: 11,
+    objective: 'Mark what happened.', trigger: 'talk', ending: '[CH6 end_quiet] Title for losing Corwin to Brightline',
+    epilogue: ['[CH6 end_quiet] Brightline takes Corwin and buries the gate design.'],
+    proof: ['[CH6 end_quiet] Record what Brightline suppresses.'],
+    lines: ['[CH6 end_quiet] Razz reflects on leaving Corwin behind.'],
+    choices: [{ text: 'GO HOME', reply: ['[CH6 end_quiet] Razz closes the channel.'] }],
   },
 ];
 
@@ -1228,39 +1208,22 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       bar: 'THE OSSAR AT SHIPYARD DELTA ARE POSTING WORK ON THE CONTRACT BOARD. THEY PAY WELL. THEY REMEMBER CORWIN.',
     },
   },
-  // After THE LONG GAME: Locke keeps the array listening (this was a minute's wait).
-  long_call: {
-    contact: 'locke', checkIn: 120,
-    why: 'HALVARN GOT AWAY. DR LOCKE KEEPS THE ARRAY LISTENING FOR THE ASHGRAVE, AND WILL CALL WHEN IT HEARS SOMETHING.',
-    close: ["If the array hears him, you'll be the first I call. Until then, live, Razz. And get a better ship. Just in case."],
-    goals: [earn(2000), jobs(1)],
-    busy: ["Locke again. I hear you've been busy. Good, because so has the array."],
-    call: ['Good timing. I was about to call you.'],
-    check: ["Locke here. The array's picked something up. Do you want to hear it now, or is it a bad time?"],
-    goReply: ['Alright.'], waitReply: ["It'll keep a while. Call when you can."],
+  // Chapter 5 to 6: a chance to repair and earn some credits before returning home.
+  ghost_signal: {
+    contact: 'razz', checkIn: 120,
+    why: '[CH6 ghost_signal] There is time to repair and earn credits before heading home.',
+    close: ['[CH6 ghost_signal] The Chapter 5 contact closes the call.'],
+    goals: [GOAL_REPAIR, earn(1000)],
+    busy: ['[CH6 ghost_signal] Razz is ready to head home.'],
+    call: ['[CH6 ghost_signal] Razz sets a course for Kestrel Haven.'],
+    check: ['[CH6 ghost_signal] Razz considers whether it is time to head home.'],
+    goReply: ['[CH6 ghost_signal] Razz decides to set off.'],
+    waitReply: ['[CH6 ghost_signal] Razz decides to wait a while longer.'],
     offer: {
-      who: 'HELIX', deliver: 'THE LAB AT RESEARCH STATION HELIX NEEDS SUPPLIES FOR THE ARRAY. GRANT MONEY: OVER THE RATE.',
-      bounty: 'RAIDERS ARE NESTING NEAR THE LANES. THE LAB AT HELIX PAYS OVER THE BOUNTY TO KEEP THEM CLEAR.',
-      bar: 'THE LAB AT HELIX IS POSTING WORK ON THE CONTRACT BOARD. IT PAYS OVER THE RATE.',
-    },
-  },
-  // Chapter 6, before the reckoning: the Maw takes days to reach unseen, and the Ashgrave is refitting.
-  reckoning: {
-    contact: 'locke', checkIn: 480,
-    why: "THE ASHGRAVE IS REFITTING IN THE MAW, AND GETTING THERE UNSEEN TAKES DAYS TO ARRANGE. DR LOCKE WILL CALL WHEN THE WAY IS OPEN. THE RECKONING RECOMMENDS A DESTROYER OR BETTER WITH MK III UPGRADES.",
-    close: [
-      "Getting into the Maw unseen takes days to arrange, and he isn't finished refitting. Neither should you be.",
-      "The Maw is no place for a light hull, Razz. Arm, repair, and I'll call when the way is open.",
-    ],
-    goals: [GOAL_DESTROYER, kit(4), GOAL_REPAIR],
-    busy: ["Razz, it's Locke. I hear you've been arming. Good: the way into the Maw is open. And someone wants a word."],
-    call: ["Razz, it's Locke. The way into the Maw is open. And someone is on the channel for you."],
-    check: ['Locke here. The way into the Maw is open. Do you want to go now, or do you need longer?'],
-    goReply: ['Then I am patching him through.'], waitReply: ["It'll stay open a while. Call when you're ready."],
-    offer: {
-      who: 'DEEPHOLD', deliver: 'THE FUEL DOCKS AT DEEPHOLD WANT THIS MOVED BEFORE THE COMBINE COMES BACK FOR IT. GOOD PAY.',
-      bounty: 'COMBINE PICKETS ARE WATCHING THE LANES TOWARD THE MAW. CLEAR THEM, AND THE FENCES PAY OVER THE BOUNTY.',
-      bar: 'THERE IS WORK ON THE CONTRACT BOARD FROM PEOPLE WHO WANT THE COMBINE GONE FROM THE MAW. IT PAYS WELL.',
+      who: 'KESTREL HAVEN',
+      deliver: '[CH6 ghost_signal] Kestrel Haven offers a delivery contract.',
+      bounty: '[CH6 ghost_signal] Kestrel Haven offers a bounty contract.',
+      bar: '[CH6 ghost_signal] Kestrel Haven has work on the contract board.',
     },
   },
 };
@@ -1307,12 +1270,9 @@ export function storyPay(b: Beat): number {
   return STORY_PAY * b.chapter;
 }
 
-/**
- * THE LONG GAME's way on: the beat it picks up at (after an interlude: INTERLUDES.long_call), and how soon Locke
- * checks in after loading a save that ended there before interludes existed.
- */
-export const RECKONING = 'long_call';
-export const LONG_GAME_LOADED = 20;
+export const RETIRED_BEATS = ['long_call', 'long_trail', 'long_found', 'reckoning', 'end_reckoning', 'end_loose'];
+const OLD_ENDINGS = ['end_legacy', 'end_captain', 'end_ashes', 'end_escape', 'end_pawn', 'end_reckoning', 'end_loose'];
+const MIGRATED_CHECK_IN = 20;
 /** In a session: seconds after a pilot of the party launches before a decisive beat that waits asks again (the lift-off). */
 export const RELAUNCH_ASK = 4;
 /** A session's campaign id (Story.campaign): lower-case letters and digits. */
@@ -2027,7 +1987,7 @@ export class Story {
   update(dt: number): void {
     if (!this.active || this.mirror) return;
     this.flash = Math.max(0, this.flash - dt);
-    // Between chapters (and after THE LONG GAME): the story waits for Razz.
+    // Between chapters: the story waits for Razz.
     if (this.il) { this.updateInterlude(dt); return; }
     if (this.complete) return;
     // (A decisive beat is under way only once Razz has said READY.)
@@ -2065,8 +2025,7 @@ export class Story {
 
   /**
    * Begin an interlude before beat `next` (if it has one, and its condition holds): `by` (the last beat's
-   * contact) says why there is time, unless `quiet`. THE LONG GAME has one too: the story stays ended until
-   * Razz goes on, and then the reckoning arc begins. False: no interlude here.
+   * contact) says why there is time, unless `quiet`. False: no interlude here.
    */
   private pause(next: string, by: string, quiet = false): boolean {
     const d = INTERLUDES[next];
@@ -2097,16 +2056,11 @@ export class Story {
     return true;
   }
 
-  /** The interlude is over: the beat it waited before begins (after THE LONG GAME: chapter 6). */
+  /** The interlude is over: the beat it waited before begins. */
   private leave(): void {
     this.il = null;
     this.ilPhase = 'wait';
     this.ilAct = null;
-    if (this.complete) {
-      this.complete = false;
-      this.ending = '';
-      this.flags.add('long_game');
-    }
     this.enter(this.id);
   }
 
@@ -2189,11 +2143,6 @@ export class Story {
     else if (il.t >= il.next) this.ring(d.check, 'check');
   }
 
-  /** Skip THE LONG GAME's interlude (the tests and the debug console). */
-  pickUpLongGame(): void {
-    if (!this.mirror && this.complete && this.ending === 'end_escape' && this.il) this.leave();
-  }
-
   /** Settle the current beat as if its mission had gone this way (the route tests and the debug console). */
   settle(o: Outcome): void {
     if (!this.current || this.mirror) return;
@@ -2238,8 +2187,6 @@ export class Story {
       this.mode = 'lines';
       this.timer = -1;
       this.pendingSpawn = null;
-      // THE LONG GAME is an ending, but not the last word: an interlude, and then chapter 6.
-      if (b.id === 'end_escape') this.pause(RECKONING, b.contact);
       return;
     }
     // A chapter's break: the story waits (an interlude sits only between beats, never inside one).
@@ -2366,17 +2313,23 @@ export class Story {
     this.flash = 0;
     // (A session's campaign goes on under its id; a save without one leaves the id this story has.)
     if (typeof save?.campaign === 'string' && CAMPAIGN_ID.test(save.campaign)) this.campaign = save.campaign;
-    if (save && BEAT[save.id]) {
+    const migrate = save && (RETIRED_BEATS.includes(save.id) ||
+      (save.complete && (OLD_ENDINGS.includes(save.id) || OLD_ENDINGS.includes(save.ending))));
+    if (save && (BEAT[save.id] || migrate)) {
       for (const f of save.flags ?? []) this.flags.add(f);
       for (const k of save.paid ?? []) this.paid.add(k);
       const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(99, Math.floor(v))) : 0;
       this.lean = { mara: count(save.lean?.[0]), jax: count(save.lean?.[1]) };
       this.log.push(...(save.log ?? []));
+      if (migrate) {
+        this.resumeLiving();
+        return;
+      }
       // In an interlude: it goes on where it was (its goals and progress), the channel quiet.
       const il = save.interlude;
-      if (il && INTERLUDES[save.id] && (!save.complete || save.ending === 'end_escape')) {
-        this.complete = !!save.complete;
-        this.ending = this.complete ? save.ending : '';
+      if (il && INTERLUDES[save.id] && !save.complete) {
+        this.complete = false;
+        this.ending = '';
         if (this.pause(save.id, CONTACTS[il.by] ? il.by : INTERLUDES[save.id].contact, true) && this.il) {
           const n = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : d);
           Object.assign(this.il, { t: n(il.t), next: n(il.next, INTERLUDES[save.id].checkIn), earned: n(il.earned), jobs: Math.floor(n(il.jobs)), hush: !!il.hush });
@@ -2385,18 +2338,17 @@ export class Story {
         }
       }
       if (save.complete) {
+        const ending = BEAT[save.ending]?.ending ? save.ending : BEAT[save.id]?.ending ? save.id : '';
+        if (!ending) {
+          this.resumeLiving();
+          return;
+        }
         this.complete = true;
-        this.ending = BEAT[save.ending]?.ending ? save.ending : 'end_legacy';
-        this.id = this.ending;
+        this.ending = ending;
+        this.id = ending;
         this.line = -1;
         this.timer = -1;
         this.pendingSpawn = null;
-        // (A save that ended in THE LONG GAME, from before interludes: Locke checks in a short while after it loads.)
-        const q = this.ending === 'end_escape' && this.pause(RECKONING, 'locke', true) ? this.il as InterludeSave | null : null;
-        if (q) {
-          q.t = Math.max(0, q.next - LONG_GAME_LOADED);
-          this.lastFunds = -1;
-        }
         return;
       }
       this.complete = false;
@@ -2407,16 +2359,19 @@ export class Story {
       return;
     }
     if (legacyComplete) {
-      this.complete = true;
-      this.ending = 'end_legacy';
-      this.id = this.ending;
-      this.line = -1;
-      this.timer = -1;
-      this.pendingSpawn = null;
+      this.resumeLiving();
       return;
     }
     this.complete = false;
     this.ending = '';
     this.enter(LEGACY[Math.max(0, Math.min(LEGACY.length - 1, Math.floor(legacyBeat) || 0))]);
+  }
+
+  /** The new chapter is offered shortly after loading retired story progress. */
+  private resumeLiving(): void {
+    this.complete = false;
+    this.ending = '';
+    this.pause('ghost_signal', 'razz', true);
+    if (this.il) this.il.next = MIGRATED_CHECK_IN;
   }
 }

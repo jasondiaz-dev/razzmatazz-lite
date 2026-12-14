@@ -757,11 +757,11 @@ console.log('Saves:');
   check(!saveWorld('1', ada.w) && !saveWorld('auto', ada.w) && JSON.stringify(readSave('1')?.story) === mineBefore, "a guest's copy of the host's story can never be saved over it");
   check(!!ada.keep && !('story' in (ada.keep as any)) && !('story' in (ada.keep.pilot as any)), "what a guest's machine keeps of the session is its pilot, never the story");
   // A session saved mid-beat, loaded: the story picks up from the beat's start, for everyone.
-  hw.story.resume(save0('long_trail', ['deacon_trust', 'reyes_honest', 'long_game'], ['THE LONG GAME.']));
+  hw.story.resume(save0('event_horizon', ['deacon_trust', 'reyes_honest', 'ghost_signal:ok'], ["FOUND CORWIN'S CHART."]));
   r.run(0.5);
   const save = JSON.parse(JSON.stringify(hw.sessionState())) as SessionSave;
   const r2 = rig('STORYB', save);
-  check(r2.hw.story.id === 'long_trail' && noHull(r2.hw.story.flags) === noHull(hw.story.flags) && r2.hw.story.log.join('|') === hw.story.log.join('|') && r2.hw.story.talking,
+  check(r2.hw.story.id === 'event_horizon' && noHull(r2.hw.story.flags) === noHull(hw.story.flags) && r2.hw.story.log.join('|') === hw.story.log.join('|') && r2.hw.story.talking,
     'a session save loaded: the host has the story where it was (the beat replays its call)');
   const eve = r2.join('EVE');
   r2.run(1.5);

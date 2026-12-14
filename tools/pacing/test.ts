@@ -1,7 +1,7 @@
 /**
  * Story interludes (docs/pacing.md): the main story pauses between chapters so Razz can trade, take jobs and
  * upgrade.
- *   - each chapter break (and before the Ashgrave arc, after THE LONG GAME, before the reckoning) starts an
+ *   - each chapter break (and before the Ashgrave arc) starts an
  *     interlude, and the next call waits; none sits inside a timed beat; none after ONE LAST CALL;
  *   - CONTINUE THE STORY resumes at once; meeting the goals brings the call; the long check-in asks, and NOT YET
  *     keeps waiting;
@@ -20,7 +20,7 @@ import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
 import { World } from '../../src/game/world';
 import type { SaveData } from '../../src/game/save';
-import { BEAT, BEATS, CONTACTS, INTERLUDES, INTERLUDE_MIN, INTERLUDE_PAY, RECKONING, START, Story, type Outcome, type StoryHost } from '../../src/game/story';
+import { BEAT, BEATS, CONTACTS, INTERLUDES, INTERLUDE_MIN, INTERLUDE_PAY, START, Story, type Outcome, type StoryHost } from '../../src/game/story';
 import { interludeLine, journalEntries } from '../../src/game/quests';
 import { CLASSES } from '../../src/game/races';
 
@@ -75,7 +75,7 @@ const BREAKS: [string, string[], string, Outcome, string][] = [
   ['hive_mara', ['hive:proof', 'recorder'], 'offer', 'ok', ''],
   ['mara_run', [], 'trench_run', 'ok', ''],
   ['shard_taken', ['hunted:fail'], 'trench_run', 'ok', ''],
-  ['long_found', ['long_game'], 'reckoning', 'ok', ''],
+  ['end_escape', [], 'ghost_signal', 'ok', ''],
 ];
 for (const [from, flags, to, o, pick] of BREAKS) {
   reset();
@@ -96,8 +96,8 @@ for (const [from, flags, to, o, pick] of BREAKS) {
   finish(st);
   check(st.current?.id === 'trench_run' && !st.interlude, 'after ONE LAST CALL: straight on to the Seam (the cache opens within the hour)');
   // Inside chapters: no interlude.
-  for (const [from, o] of [['call', 'ok'], ['deacon_price', 'ok'], ['tail', 'fail'], ['reyes', 'ok'], ['broker', 'ok'], ['archivist', 'ok'], ['graxis_run', 'fail'], ['cache_lost', 'ok'], ['hunted', 'ok'], ['trench_run', 'ok'], ['rally', 'ok'], ['long_call', 'ok'], ['long_trail', 'ok']] as [string, Outcome][]) {
-    const q = at(from, ['long_game']);
+  for (const [from, o] of [['call', 'ok'], ['deacon_price', 'ok'], ['tail', 'fail'], ['reyes', 'ok'], ['broker', 'ok'], ['archivist', 'ok'], ['graxis_run', 'fail'], ['cache_lost', 'ok'], ['hunted', 'ok'], ['trench_run', 'ok'], ['rally', 'ok'], ['ghost_signal', 'ok'], ['event_horizon', 'ok']] as [string, Outcome][]) {
+    const q = at(from);
     finish(q, o);
     if (q.interlude) check(false, `no interlude after ${from} (mid-chapter)`);
   }
@@ -166,7 +166,7 @@ console.log('Meeting the goals brings the call:');
   // Never at once: goals met when the interlude begins still wait a little.
   reset();
   kit.cls = 5; kit.upgrades = 4; kit.repaired = true;
-  const q = at('long_found', ['long_game']);
+  const q = at('mara_run');
   finish(q);
   hear(q);
   check(q.goalsMet && !q.talking, 'already in a destroyer with upgrades: goals met, but no call at once');
@@ -201,17 +201,17 @@ console.log('The long check-in asks; NOT YET keeps waiting:');
   check(st.current?.id === 'trench_run', 'READY: on to the Seam');
 }
 
-console.log('THE LONG GAME waits the same way:');
+console.log('The Chapter 6 interlude waits the same way:');
 {
   reset();
   const st = at('end_escape', ['hunted:fail', 'trench_run:fail']);
   talk(st);
-  check(st.complete && st.endingTitle === 'THE LONG GAME' && st.interlude === INTERLUDES[RECKONING], 'THE LONG GAME is an ending, and an interlude');
-  check(st.label.startsWith('THE INHERITANCE'), '  the save slot still says the story ended');
+  check(!st.complete && st.interlude === INTERLUDES.ghost_signal, 'the Chapter 5 close starts an interlude');
+  check(st.label === 'CH 6 THE LIVING', '  the save slot shows Chapter 6');
   hear(st);
   st.continueStory();
   hear(st);
-  check(!st.complete && st.current?.id === RECKONING && st.flags.has('long_game'), 'CONTINUE: chapter 6 begins');
+  check(!st.complete && st.current?.id === 'ghost_signal', 'CONTINUE: chapter 6 begins');
 }
 
 console.log('Saves:');
@@ -241,12 +241,12 @@ console.log('Saves:');
   check(old.current?.id === 'manifest_lead' && !old.interlude, 'an old mid-beat save carries on with its beat');
   finish(old);
   check(old.interlude === INTERLUDES.reyes, '  and meets the interlude at the next break');
-  // An old save ended in THE LONG GAME: the interlude, with Locke checking in soon after loading.
+  // An old ending loads into the Chapter 6 interlude with an early check-in.
   const ended = new Story(host);
   ended.resume({ id: 'end_escape', flags: ['hunted:fail'], timer: -1, log: [], complete: true, ending: 'end_escape' });
-  check(ended.complete && ended.interlude === INTERLUDES[RECKONING], 'an old save ended in THE LONG GAME: the interlude');
+  check(!ended.complete && ended.interlude === INTERLUDES.ghost_signal, 'an old ending loads into the Chapter 6 interlude');
   run(ended, 21);
-  check(ended.talking && ended.speaker === 'locke', '  and Locke checks in about twenty seconds after loading');
+  check(ended.talking && ended.speaker === 'razz', '  and Razz checks in about twenty seconds after loading');
 }
 
 console.log('Every beat and ending reachable through the interludes:');
@@ -264,6 +264,11 @@ console.log('Every beat and ending reachable through the interludes:');
   const session = new Story(host);
   session.start('crew_call');
   queue.push({ id: session.id, flags: [...session.flags] });
+  // Locke is the fallback for saves from before Jax was introduced.
+  const migrated = new Story(host);
+  migrated.resume({ id: 'long_trail', flags: ['mara_cuts:ok'], timer: -1, log: [], complete: false, ending: '' });
+  migrated.skipInterlude();
+  queue.push({ id: migrated.id, flags: [...migrated.flags] });
   const outcomes = (id: string): Outcome[] => {
     const b = BEAT[id];
     if (b.trigger === 'talk') return ['ok'];
@@ -274,7 +279,9 @@ console.log('Every beat and ending reachable through the interludes:');
   };
   while (queue.length) {
     const s = queue.pop()!;
-    const k = `${s.id}|${[...s.flags].sort().join(',')}`;
+    // After Chapter 5, only the witness route depends on flags.
+    const flags = BEAT[s.id].chapter < 6 ? s.flags : s.flags.filter((f) => s.id === 'ghost_signal' && (f === 'mara_cuts:ok' || f === 'met_jax'));
+    const k = `${s.id}|${[...flags].sort().join(',')}`;
     if (seen.has(k)) continue;
     seen.add(k);
     reached.add(s.id);
@@ -292,7 +299,6 @@ console.log('Every beat and ending reachable through the interludes:');
         hear(st);
         st.continueStory();
         hear(st);
-        if (st.interlude || st.complete && st.ending !== '') { /* (a long game's interlude ends in chapter 6) */ }
       }
       if (st.complete) { endings.add(st.ending); continue; }
       if (st.current) queue.push({ id: st.id, flags: [...st.flags] });
@@ -300,8 +306,8 @@ console.log('Every beat and ending reachable through the interludes:');
   }
   for (const b of BEATS) if (!reached.has(b.id) && !b.ending) check(false, `beat ${b.id} never reached`);
   const endIds = BEATS.filter((b) => b.ending).map((b) => b.id);
-  const missing = endIds.filter((e) => !endings.has(e) && e !== 'end_escape');
-  check(!missing.length, `every ending reached (${endings.size + (endings.has('end_escape') ? 0 : 1)} of ${endIds.length}; THE LONG GAME goes on to chapter 6)${missing.length ? `: missing ${missing}` : ''}`);
+  const missing = endIds.filter((e) => !endings.has(e));
+  check(!missing.length, `every ending reached (${endings.size} of ${endIds.length})${missing.length ? `: missing ${missing}` : ''}`);
   check(pauses > 0 && bad === 0, `${pauses} interludes met on the way, none with a clock running or a fight on (${seen.size} states)`);
 }
 
@@ -422,7 +428,7 @@ function launch(w: World): void {
   check(w.story.interlude === null && interludeLine(w) === '', 'no story (a co-op session): no interlude, no HUD line');
   // The HUD line names each contact.
   for (const [id, d] of Object.entries(INTERLUDES)) if (!CONTACTS[d.contact] || !BEAT[id]) check(false, `${id}: unknown contact or beat`);
-  check(Object.keys(INTERLUDES).length === 8, `${Object.keys(INTERLUDES).length} interludes, each before a beat with a known contact`);
+  check(Object.keys(INTERLUDES).length === 7, `${Object.keys(INTERLUDES).length} interludes, each before a beat with a known contact`);
   check(INTERLUDES.archivist.goals.some((x) => x.kind === 'hull' && x.n === 4) && CLASSES[4].key === 'frigate', 'a frigate asked for before chapter 4');
   check(INTERLUDES.trench_run.goals.some((x) => x.kind === 'hull' && x.n === 5) && CLASSES[5].key === 'destroyer', 'a destroyer before the Ashgrave arc');
   check(START === 'call', '(the story starts where it did)');

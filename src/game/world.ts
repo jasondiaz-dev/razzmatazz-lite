@@ -77,7 +77,7 @@ export const storyMark = (s: { tag: string }): boolean => !!s.tag && s.tag !== P
 export const PARTY_HULL = 0.4;
 /** Mara's run (story.ts mara_run): where her LANTERN waits, and where she is bound. */
 export const MARA_FROM = 'KESTREL HAVEN', MARA_TO = 'SHIPYARD DELTA';
-/** The reckoning's Ashgrave: her hull and shields as shares of the finale's (patchAshgrave). */
+/** The patched Ashgrave: her hull and shields as shares of the Chapter 5 fight's (patchAshgrave). */
 export const ASH_PATCHED = 0.7;
 /** A bug (bugs.ts): hostile to every hull, at peace with its own kind, nobody's to talk to or take. */
 export { ROLE_FAUNA };
@@ -6435,7 +6435,7 @@ export class World implements StoryHost {
       f.shieldMax = f.shield = Math.round(f.shieldMax * 1.8);
     } else {
       // (Not while the party is still in the Seam: the Ashgrave comes out once the Spindle has thrown them clear.)
-      // (Nor down on a planet; and in the reckoning, only in the sector where Halvarn hides.)
+      // (Nor down on a planet; and in Last Stand, only in the Maw.)
       if (this.trench.active || this.surface) return false;
       const b = this.story.current;
       if (b?.sector !== undefined && this.sectorIndex !== b.sector) return false;
@@ -6771,7 +6771,7 @@ export class World implements StoryHost {
         return sd.hive ? { x: sd.hive.x, y: sd.hive.y, label: 'THE HIVE' } : null;
       }
       if (here === b.sector) {
-        // (The reckoning: on the Ashgrave once she is out; a station's beat: the station.)
+        // (Last Stand: on the boss once it is out; a station's beat: the station.)
         const foe = b.spawn ? this.ships.find((q) => q.alive && q.tag === spawnTag(b.spawn!)) : undefined;
         if (foe) return { x: foe.x, y: foe.y, label: foe.label };
         const st = this.stations.find((q) => q.def.name === b.target);
@@ -7929,7 +7929,7 @@ export class World implements StoryHost {
   }
 
   /**
-   * The Ashgrave in the reckoning, after THE LONG GAME: patched up with half her crew (Locke says so), her hull
+   * The patched Ashgrave in Last Stand: her hull
    * and shields at ASH_PATCHED of the finale's; no Bellows this time, so her shields are up (balance sim, rk-*).
    */
   patchAshgrave(s: Ship): void {

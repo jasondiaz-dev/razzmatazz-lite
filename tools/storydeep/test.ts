@@ -374,5 +374,114 @@ check('deacon_side', () => {
   }
 });
 
+const ch5Closes = ['end_legacy', 'end_captain', 'end_ashes', 'end_escape', 'end_pawn'];
+
+check('ch5_not_complete', () => {
+  const w = new World(models, stacks);
+  for (const id of ch5Closes) {
+    resumeBeat(w, id);
+    chooseReply(w, () => true);
+    equal(w.story.complete, false, id);
+    equal(w.story.id, 'ghost_signal', id);
+    equal(w.story.interlude?.contact, 'razz', id);
+    deepEqual(w.story.interlude?.goals.map(({ kind, n }) => [kind, n]), [['repair', 1], ['earn', 1000]], id);
+    w.story.skipInterlude();
+    equal(w.story.current?.target, 'KESTREL HAVEN', id);
+  }
+});
+
+check('ch6_complete', () => {
+  const w = new World(models, stacks);
+  for (const id of ['end_open', 'end_dark', 'end_sold', 'end_quiet']) {
+    resumeBeat(w, id);
+    chooseReply(w, () => true);
+    equal(w.story.complete, true, id);
+    equal(w.story.ending, id);
+    equal(w.story.endingTitle, BEAT[id].ending);
+    equal(w.story.epilogue.includes(`[CH6 ${id}]`), true);
+    w.story.resume(w.story.snapshot());
+    equal(w.story.complete, true);
+    equal(w.story.id, id);
+  }
+});
+
+check('migrate_mid', () => {
+  const w = new World(models, stacks);
+  resumeBeat(w, 'reyes');
+  equal(w.story.interlude, null);
+  equal(w.story.talking, true);
+});
+
+function oldSave(id: string, complete = false) {
+  return { id, flags: ['deacon_trust'], timer: -1, log: ['PROOF FOUND.'], complete, ending: complete ? id : '' };
+}
+
+function checkMigration(w: World): void {
+  equal(w.story.complete, false);
+  equal(w.story.id, 'ghost_signal');
+  equal(w.story.speaker, 'razz');
+  equal(w.story.talking, false);
+  const il = w.story.snapshot().interlude!;
+  equal(il.next - il.t, 20);
+  equal(w.story.flags.has('deacon_trust'), true);
+  deepEqual(w.story.log, ['PROOF FOUND.']);
+}
+
+check('migrate_retired', () => {
+  const w = new World(models, stacks);
+  for (const id of ['long_call', 'long_trail', 'long_found', 'reckoning', 'end_reckoning', 'end_loose']) {
+    w.story.resume(oldSave(id, id.startsWith('end_')));
+    checkMigration(w);
+  }
+});
+
+check('migrate_old_ending', () => {
+  const w = new World(models, stacks);
+  for (const id of ch5Closes) {
+    w.story.resume(oldSave(id, true));
+    checkMigration(w);
+  }
+});
+
+check('migrate_session', () => {
+  const w = new World(models, stacks, { multiplayer: true, story: true });
+  w.loadSession({ ...w.sessionState(), story: oldSave('long_trail') });
+  checkMigration(w);
+  const network = new MemoryNet();
+  let now = 5000;
+  const h = new HostSession(w, network.host('MIGRATE'), { now: () => now, epoch: () => 0, hulls: [{ race: R_HELIOS, cls: C_FIGHTER }] });
+  const g = new GuestSession(new World(models, stacks, { mirror: true }), network.join(), { name: 'New pilot', hull: 0, now: () => now });
+  const tick = () => {
+    network.pump(now += 1000 / 60);
+    h.before();
+    h.after(1 / 60);
+    g.before();
+  };
+  for (let i = 0; i < 60; i++) tick();
+  h.launch();
+  for (let i = 0; i < 60; i++) tick();
+  equal(g.state, 'playing');
+  equal(g.world.story.id, 'ghost_signal');
+  equal(g.world.story.interlude?.contact, 'razz');
+  equal(g.world.story.complete, false);
+  deepEqual(g.world.story.log, w.story.log);
+});
+
+check('choice_split', () => {
+  for (const picks of [[0, 1, 0], [1, 1, 1], [2]]) {
+    const party = picks.length > 1;
+    const w = new World(models, stacks, { multiplayer: party, story: true });
+    const voters = [w.host];
+    if (party) voters.push(w.addPilot({ name: 'Ana' }), w.addPilot({ name: 'Bo' }));
+    resumeBeat(w, 'the_choice');
+    while (w.story.talking && !w.story.choosing) advanceLine(w);
+    deepEqual(w.story.choices.map((c) => c.text), ['RELEASE IT', 'SHUT THE GATES', 'SELL IT']);
+    for (let i = 0; i < picks.length; i++) w.storyPick(voters[i], picks[i]);
+    equal(w.story.test('choice:split'), party && picks.some((pick) => pick !== picks[0]));
+    while (w.story.replying) advanceLine(w);
+    equal(w.story.id, ['end_open', 'end_dark', 'end_sold'][picks[0]]);
+  }
+});
+
 console.log(failures ? `${failures} FAILED` : 'OK');
 if (failures) process.exitCode = 1;

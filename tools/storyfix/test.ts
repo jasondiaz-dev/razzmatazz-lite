@@ -9,7 +9,7 @@
  *   - allies by flag; the Bellows' boarding window and the boarding hint;
  *   - ending texts by who holds the shard, the core and whether the cache opened; the proof's copies;
  *   - recorder finds saved at once; the escort's and the hive's true records; Deacon's line reads the hull;
- *   - the reckoning arc after THE LONG GAME, from a fresh ending and from an old ended save;
+ *   - the Chapter 6 arc, from a Chapter 5 close and from an old ended save;
  *   - payouts. (Every ending's reachability is walked by npm run test:story: tools/story/routes.ts.)
  *
  *   npx rolldown tools/storyfix/test.ts --file .gallery/storyfix.mjs --platform node && node .gallery/storyfix.mjs
@@ -22,7 +22,7 @@ import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
 import { World, type Pilot, type Ship } from '../../src/game/world';
 import type { SaveData } from '../../src/game/save';
-import { BEAT, BEATS, RECKONING, STORY_PAY, Story, storyPay, type StoryHost } from '../../src/game/story';
+import { BEAT, BEATS, STORY_PAY, Story, storyPay, type StoryHost } from '../../src/game/story';
 import { SURFACES, SURFACE_BASE } from '../../src/world/surface';
 import { C_FIGHTER, C_FRIGATE } from '../../src/game/races';
 import { DIFFICULTIES } from '../../src/game/difficulty';
@@ -42,13 +42,13 @@ type Hidden = { kill(s: Ship, by: Ship | null): void; bellowsT: number };
 const H = (w: World): Hidden => w as unknown as Hidden;
 
 /** Run the world, keeping Razz's hull full (fights must not end by accident), and the sector quiet. */
-// (Steps over the interludes between chapters, but not THE LONG GAME's: that one is tested below. tools/pacing/test.ts tests the rest.)
+// (Steps over the interludes between chapters, but not Chapter 6's: that one is tested below. tools/pacing/test.ts tests the rest.)
 function tick(w: World, sec = 0.1, keep = true): void {
   for (let i = 0; i < Math.max(1, Math.round(sec * 60)); i++) {
     if (keep && w.local.ship.alive) w.local.ship.hull = w.local.ship.hullMax;
     w.update(1 / 60);
   }
-  if (!w.story.complete) w.story.skipInterlude();
+  if (w.story.id !== 'ghost_signal') w.story.skipInterlude();
 }
 function quiet(w: World): void {
   const h = w as any;
@@ -108,11 +108,11 @@ function shotDown(w: World): void {
 // ---- 1, 2: decisive beats: warned, waited for, retried, given up --------------------------------------
 console.log('Decisive fights: warned, READY, a death is a retry, the fight comes back:');
 const decisive = BEATS.filter((b) => b.decisive).map((b) => b.id);
-check(['hunted', 'double_cross', 'trench_run', 'ashgrave', 'reckoning'].every((id) => decisive.includes(id)), `the decisive beats: ${decisive.join(', ')}`);
+check(['hunted', 'double_cross', 'trench_run', 'ashgrave', 'last_stand'].every((id) => decisive.includes(id)), `the decisive beats: ${decisive.join(', ')}`);
 for (const b of BEATS.filter((q) => q.decisive)) {
-  check(!!b.fail && !!b.decisive!.concede && /RECOMMENDED: /.test(b.decisive!.rec), `${b.id}: a recommendation, and a concession that takes its fail way (${b.fail})`);
-  const said = linesOf(b.id, b.id === 'ashgrave' || b.id === 'reckoning' ? ['hunted:fail', 'trench_run:ok'] : []);
-  check(said.some((l) => /Lose|lose|ward is up|only way to him/.test(l)), `${b.id}: the contact says plainly what is at stake`);
+  check(!!b.fail && !!b.decisive!.concede && (b.id === 'last_stand' ? b.decisive!.rec.startsWith('[CH6 last_stand]') : /RECOMMENDED: /.test(b.decisive!.rec)), `${b.id}: a recommendation, and a concession that takes its fail way (${b.fail})`);
+  const said = linesOf(b.id, b.id === 'ashgrave' ? ['hunted:fail', 'trench_run:ok'] : []);
+  check(said.some((l) => (b.id === 'last_stand' ? /take Corwin/ : /Lose|lose|ward is up|only way to him/).test(l)), `${b.id}: the contact says plainly what is at stake`);
 }
 for (const [id, flags, kind] of [
   ['hunted', ['reyes_honest'], 'enforcer'],
@@ -179,7 +179,7 @@ for (const [id, flags, kind] of [
 }
 {
   // Giving up is a choice, and takes the ways a death used to.
-  for (const [id, flags, to] of [['hunted', [], 'shard_taken'], ['double_cross', ['sold_out'], 'end_pawn'], ['trench_run', ['hunted:fail'], 'end_escape'], ['ashgrave', ['trench_run:ok'], 'end_escape'], ['reckoning', ['long_game'], 'end_loose']] as [string, string[], string][]) {
+  for (const [id, flags, to] of [['hunted', [], 'shard_taken'], ['double_cross', ['sold_out'], 'end_pawn'], ['trench_run', ['hunted:fail'], 'end_escape'], ['ashgrave', ['trench_run:ok'], 'end_escape'], ['last_stand', [], 'end_quiet']] as [string, string[], string][]) {
     const w = at(id, flags);
     talk(w, '', BEAT[id].decisive!.concede);
     check(w.story.id === to || w.story.ending === to, `${id}: ${BEAT[id].decisive!.concede} goes to ${to} (${w.story.id}) and the record says so`);
@@ -284,19 +284,12 @@ for (const [flags, want] of [
 }
 
 // ---- 5: endings that match the route -----------------------------------------------------------------
-console.log('Endings by custody:');
-const ep = (id: string, flags: string[], re: RegExp, what: string): void => { const t = epilogue(id, flags); check(re.test(t), `${id} ${what}: ${t}`); };
-ep('end_escape', ['hunted:fail', 'trench_run:fail'], /OPENED CORWIN'S CACHE/, '(Halvarn had the shard, let into the cache)');
-ep('end_escape', ['trench_run:fail'], /COULD NOT OPEN THE CACHE.*STILL RAZZ'S/, '(Razz kept the shard)');
-ep('end_escape', ['sold_out', 'ashgrave:fail'], /CACHE IS STILL SHUT, BUT HE HOLDS THE KEY/, '(let go at the cache, he has the shard)');
-ep('end_escape', ['ashgrave:fail', 'cache_lost:fail'], /EMPTY-HANDED.*STILL HOLDS THE CACHE CORE/, '(let go, Razz has the shard, the Combine the core)');
-ep('end_escape', [], /THE CAMPAIGN IS OVER/, 'reads as the end of the campaign');
-check(!linesOf('end_escape', []).some((l) => /NEXT TIME|isn't ours, for now/i.test(l)) && !BEAT.end_escape.choices!.some((c) => c.text === 'NEXT TIME.'), 'THE LONG GAME no longer hints at a pursuit that is not there');
-ep('end_legacy', ['hunted:fail', 'cache_lost:fail'], /CAME OUT OF HER WRECK. SO DID THE CACHE CORE/, '(shard and core recovered from the wreck)');
-ep('end_legacy', [], /NEVER LEFT RAZZ'S HANDS/, '(Razz kept the shard)');
-ep('end_captain', ['sold_out'], /CABIN SAFE/, '(the shard taken back with her)');
-ep('end_pawn', ['hive:proof', 'proof:copies'], /KEPT COPIES/, '(Locke kept copies)');
-ep('end_pawn', ['hive:proof'], /THE ONLY PROOF/, '(no copies)');
+console.log('Chapter 6 endings:');
+for (const id of ['end_open', 'end_dark', 'end_sold', 'end_quiet']) {
+  const text = epilogue(id, ['hive:proof']);
+  check(text.includes(`[CH6 ${id}]`) && BEAT[id].proof?.some((line) => typeof line === 'string' && text.includes(line)) === true,
+    `${id}: the epilogue includes the recorder's proof`);
+}
 check(linesOf('end_legacy', ['mara:alone']).some((l) => /on my own/.test(l)) && !linesOf('end_legacy', ['mara:alone']).some((l) => /pod foam/.test(l)), 'Mara left behind is not in a pod');
 check(linesOf('tail', [], 'warship').some((l) => /warship/i.test(l)) && linesOf('tail', [], 'shuttle').some((l) => /shuttle/i.test(l)), "Deacon's line reads the hull Razz flies now");
 check(/settled|paid/i.test(linesOf('end_legacy', ['tallow:settled']).join(' ')), "Tallow's favour is settled in the ending");
@@ -333,63 +326,67 @@ check(/settled|paid/i.test(linesOf('end_legacy', ['tallow:settled']).join(' ')),
   check(pos?.label === "CORWIN'S LINE" && w.trench.barsTotal === plain.trench.barsTotal + 8, `with the recorder, the nav marks Corwin's line (${pos?.label}) and the Seam gives 8 bars more`);
 }
 
-// ---- 6: after THE LONG GAME ---------------------------------------------------------------------
-console.log('After THE LONG GAME:');
+// ---- 6: The Living -----------------------------------------------------------------------------
+console.log('Chapter 6:');
 {
-  const w = at('ashgrave', ['trench_run:ok', 'hunted:fail', 'reyes_honest']);
-  talk(w, '', 'LET HIM GO.');
-  for (let i = 0; i < 50 && w.story.talking; i++) { w.story.chars = 999; if (w.story.choosing) w.chooseReply(0); else w.story.advance(); }
-  tick(w);
-  check(w.story.complete && w.story.endingTitle === 'THE LONG GAME', 'THE LONG GAME is an ending');
-  tick(w, 30);
-  check(w.story.complete && w.story.interlude !== null, 'for a while: an interlude (docs/pacing.md)');
-  tick(w, 95);
-  check(w.story.talking, 'then Dr. Locke checks in');
-  talk(w, 'READY.');
-  check(!w.story.complete && w.story.id === RECKONING && w.story.label.startsWith('CH 6'), 'READY: chapter 6');
-  // An old save that ended in THE LONG GAME (like the user's) picks it up too, a short while after loading.
+  const w = at('end_escape', ['trench_run:ok', 'hunted:fail', 'reyes_honest']);
+  talk(w);
+  check(!w.story.complete && w.story.id === 'ghost_signal' && !!w.story.interlude, 'the Chapter 5 close starts an interlude');
+  w.storyContinue(w.host);
+  while (w.story.interlude && w.story.talking) {
+    w.story.chars = 999;
+    w.story.advance();
+  }
+  check(w.story.current?.id === 'ghost_signal' && w.story.label === 'CH 6 THE LIVING', 'CONTINUE opens Chapter 6');
+
   const old = new World(models, stacks);
-  old.loadState({ ...base, story: { id: 'end_escape', flags: ['hunted:fail', 'end_escape:ok'], timer: -1, log: ['HALVARN ESCAPED ABOARD THE ASHGRAVE.'], complete: true, ending: 'end_escape' } });
-  tick(old, 10);
-  check(old.story.complete, 'an old ended save loads as ended');
-  tick(old, 12);
-  check(old.story.talking && old.story.interlude !== null, 'and twenty seconds later Locke checks in');
-  talk(old, 'READY.');
-  check(!old.story.complete && old.story.id === RECKONING, 'READY: the trail is picked up');
-  const legacy = new World(models, stacks);
-  legacy.loadState({ ...base, story: { id: 'end_legacy', flags: [], timer: -1, log: [], complete: true, ending: 'end_legacy' } });
-  tick(legacy, 90);
-  check(legacy.story.complete && legacy.story.ending === 'end_legacy', 'the other endings stay endings');
-  // The arc: Deephold in the Cinder Veil, then the Ashgrave in the Maw.
+  old.loadState({ ...base, story: { id: 'end_escape', flags: ['hunted:fail', 'end_escape:ok'], timer: -1, log: [], complete: true, ending: 'end_escape' } });
   quiet(old);
-  talk(old, "LET'S");
-  check(old.story.id === 'long_trail' && old.objectivePos()?.label.startsWith('GATE TO'), 'the trail: Deephold, by the gates');
+  tick(old, 10);
+  check(!old.story.complete && !!old.story.interlude && !old.story.talking, 'an old ending loads into a quiet interlude');
+  tick(old, 12);
+  check(old.story.talking && old.story.speaker === 'razz', 'twenty seconds later Razz checks in');
+  talk(old, 'READY.');
+  talk(old, 'FIND CORWIN');
+  const approach = (name: string): void => {
+    const st = old.stations.find((q) => q.def.name === name)!;
+    old.host.ship.x = st.x + st.dockRange + 60;
+    old.host.ship.y = st.y;
+    old.host.ship.vx = old.host.ship.vy = 0;
+    tick(old, 0.3);
+  };
+  approach('KESTREL HAVEN');
+  check(old.story.id === 'ghost_tell' && old.story.speaker === 'mara', 'Kestrel Haven: Razz tells Mara about Corwin');
   talk(old);
+  check(old.story.id === 'event_horizon' && old.objectivePos()?.label.startsWith('GATE TO') === true, 'the chart leads to Event Horizon Watch by the gates');
+  talk(old);
+  old.loadSector(4, false);
+  quiet(old);
+  check(old.objectivePos()?.label === 'EVENT HORIZON WATCH', 'in the Maw the waypoint is Event Horizon Watch');
+  approach('EVENT HORIZON WATCH');
+  check(old.story.id === 'corwin', 'Event Horizon Watch: Corwin answers');
+  talk(old);
+  check(old.story.id === 'confession', 'Deacon speaks after Corwin');
+  talk(old);
+  check(old.story.id === 'last_stand' && !!old.story.decisive, 'Brightline arrives for the decisive fight');
   old.loadSector(3, false);
   quiet(old);
-  check(old.objectivePos()?.label === 'DEEPHOLD', 'in the Cinder Veil the waypoint is Deephold');
-  const dh = old.stations.find((q) => q.def.name === 'DEEPHOLD')!;
-  old.host.ship.x = dh.x + dh.dockRange + 60; old.host.ship.y = dh.y; old.host.ship.vx = old.host.ship.vy = 0;
-  tick(old, 0.3);
-  check(old.story.id === 'long_found', 'the fence talks');
-  talk(old);
-  check(old.story.id === 'reckoning' && old.story.decisive !== null, 'the reckoning: decisive');
   talk(old, '', 'READY.');
   tick(old, 1);
-  check(!tagged(old, 'boss').length, 'READY in the Cinder Veil: the Ashgrave is not here');
+  check(!tagged(old, 'boss').length, 'READY outside the Maw: the boss waits');
   old.loadSector(4, false);
   quiet(old);
   away(old);
   tick(old, 1);
   const ash = tagged(old, 'boss')[0];
-  check(!!ash && ash.shield > 0 && old.objectivePos()?.label === ash.label, 'in the Maw: the Ashgrave, shields up this time, and the waypoint on her');
+  check(!!ash && ash.shield > 0 && old.objectivePos()?.label === ash.label, 'in the Maw: the boss arrives and the waypoint marks it');
   H(old).kill(ash, old.host.ship);
   tick(old);
+  check(old.story.id === 'the_choice', 'defeating the boss leads to the final choice');
+  talk(old, 'RELEASE IT');
   talk(old);
-  for (let i = 0; i < 50 && old.story.talking; i++) { old.story.chars = 999; if (old.story.choosing) old.chooseReply(0); else old.story.advance(); }
-  tick(old);
-  check(old.story.complete && old.story.endingTitle === 'A RECKONING AT THE MAW' && /THE SHARD IS BACK/.test(old.story.epilogue), `settled: ${old.story.epilogue}`);
+  check(old.story.complete && old.story.ending === 'end_open', 'releasing the plans completes the story');
 }
 
 if (failures) { console.error(`${failures} check(s) failed.`); process.exit(1); }
-console.log('OK: the endgame is fair, warned and winnable, and THE LONG GAME has a way on.');
+console.log('OK: the decisive fights and the Chapter 6 route pass.');
