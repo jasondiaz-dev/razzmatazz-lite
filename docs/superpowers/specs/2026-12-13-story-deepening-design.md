@@ -468,8 +468,12 @@ covers `story-hauler` only. A new gate, the `hive_descent` interlude, sits betwe
 `hive_wings`: I'LL GO DOWN) and `hive_descent`, and carries `story-brood`. Fiction: Locke pulls the Kaelos survey's sky
 readings before Razz rides the cloud down. Its goals: earn 1500, a job, repair, the hive's rating bar. Choosing NOT NOW
 skips it (and the hive) as before; the recorder route (already went down) never meets it. The grind is now two smaller
-stretches with chapter 4's opening (archivist, Graxis, the cache, the wreck) between them. Bars are recalibrated;
-`offer`'s bar may now show its own grind.
+stretches with chapter 4's opening (archivist, Graxis, the cache, the wreck) between them. Bars are recalibrated.
+*Ruling (2026-12-14):* split alone left chapter 4's gate almost free on Normal and moved the whole ~21 jobs to the
+hive's gate, one wall again. So the chapter 4 gate is a **stepping stone**: its bar is the best rating a player can
+field for 70% of the purchase cost of the hive gate's bar (never below its own fight's bar; `STEP_TO` in
+tools/gate/calibrate.ts, `npm run gates -- --restep` re-applies it without fighting). On Normal that is ~10.5 jobs
+before chapter 4 and ~10.3 before the hive (docs/pacing.md, which now walks the route down to the hive).
 
 **Side stories.** Optional short episodes (one to three beats) that play inside a gate's interlude while the main
 story waits, built from the same beat machinery (lines, replies, crew votes, `talk` / `dock` / `pirates` triggers).
@@ -491,8 +495,8 @@ The episodes (dialogue in the build brief; *my calls:* order, thresholds, 3,000 
 | Gate | Episode | Contact | Unlock (jobs) | Shape | Payoff |
 |---|---|---|---|---|---|
 | archivist | STRAND'S BOUNTY | Jax | 1 | fight a Brightline paymaster's escort near the Slagworks (Ember Reach), then Jax splits the pay and flirts | `jax_warning` |
-| archivist | CORWIN'S LOCKER | Mara | 3 | dock at Outpost Korrex; Corwin's locker: jacket, the bent-fin holo, the cheap stuff; a near-moment interrupted | `mara_run` |
-| hive_descent | THE NIGHT AT KORREX | Ida Pell (new: Korrex's old night-shift dock hand) | 1 | drive off Brightline watchers at Tradingpost Alpha; Pell says Deacon paid the night shift to forget; optional call to Deacon, who dodges | `hive_mara`, `confession` |
+| archivist | CORWIN'S LOCKER | Mara | 5 | dock at Outpost Korrex; Corwin's locker: jacket, the bent-fin holo, the cheap stuff; a near-moment interrupted | `mara_run` |
+| hive_descent | THE NIGHT AT KORREX | Ida Pell (new: Korrex's old night-shift dock hand) | 3 | drive off Brightline watchers at Tradingpost Alpha; Pell says Deacon paid the night shift to forget; optional call to Deacon, who dodges | `hive_mara`, `confession` |
 
 Pell's account is true and misleading, the way the evidence against Deacon is meant to be: he paid the shift to forget
 a man walking out the back, not a man dying.

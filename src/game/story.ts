@@ -530,7 +530,7 @@ export const BEATS: Beat[] = [
     ],
     choices: [
       { if: 'recorder', text: "I ALREADY WENT DOWN. LISTEN.", reply: ["Patching it through to my array now."], go: 'hive_found' },
-      { if: '!recorder', text: "I'LL GO DOWN.", reply: ["Thank you. LUMEN SHARD, in the Azure Spur. Ride the cloud down, and mind the sky."], go: 'hive_descent', log: "WENT DOWN TO LUMEN SHARD AFTER CORWIN'S FIRST PING." },
+      { if: '!recorder', text: "I'LL GO DOWN.", reply: ["Thank you. LUMEN SHARD, in the Azure Spur. But not blind: let me pull the Kaelos survey's sky readings first."], go: 'hive_descent', log: "WENT DOWN TO LUMEN SHARD AFTER CORWIN'S FIRST PING." },
       { if: '!recorder', text: "WHAT'S DOWN THERE?", reply: ['Let me show you what the Kaelos survey saw.'], go: 'hive_wings' },
       { if: '!recorder', text: 'NOT NOW.', reply: ['Then it waits. It has waited this long already.'], set: ['hive:skipped'], go: 'offer', log: "LEFT CORWIN'S FIRST PING FOR ANOTHER DAY." },
     ],
@@ -546,7 +546,7 @@ export const BEATS: Beat[] = [
       "Corwin landed there anyway. He was like that.",
     ],
     choices: [
-      { text: "I'LL GO DOWN.", reply: ["Of course you will. You're his kin. LUMEN SHARD, Azure Spur. Ride the cloud down."], go: 'hive_descent', log: "WENT DOWN TO LUMEN SHARD AFTER CORWIN'S FIRST PING." },
+      { text: "I'LL GO DOWN.", reply: ["Of course you will. You're his kin. LUMEN SHARD, Azure Spur. Let me pull the survey's sky readings first."], go: 'hive_descent', log: "WENT DOWN TO LUMEN SHARD AFTER CORWIN'S FIRST PING." },
       { text: 'NOT NOW.', reply: ["I don't blame you. The Shard isn't going anywhere. Neither, I think, is what's under it."], set: ['hive:skipped'], go: 'offer', log: "LEFT CORWIN'S FIRST PING FOR ANOTHER DAY." },
     ],
     next: 'offer',
@@ -1467,6 +1467,23 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       who: 'HELIX', deliver: 'THE LAB AT RESEARCH STATION HELIX NEEDS SUPPLIES. THE RESEARCH GRANT PAYS OVER THE RATE.',
       bounty: 'RAIDERS HAVE BEEN SHADOWING SURVEY SHIPS. THE LAB AT HELIX PAYS OVER THE BOUNTY TO SEE THEM GONE.',
       bar: 'THE LAB AT HELIX IS POSTING WORK ON THE CONTRACT BOARD. GRANT MONEY: IT PAYS OVER THE RATE.',
+    },
+  },
+  // Chapter 4, before the hive: Locke pulls the Kaelos survey's sky readings before Razz rides the cloud down.
+  hive_descent: {
+    contact: 'locke', checkIn: 300,
+    why: "LOCKE WANTS THE KAELOS SURVEY'S SKY READINGS BEFORE YOU RIDE THE CLOUD DOWN. THE SWARM OVER LUMEN SHARD IS THICK: BRING A HULL THAT CAN TAKE IT.",
+    close: ["A day or two. Use it. Whatever flies over that Shard bites, so bring a ship that bites back."],
+    goals: [earn(1500), jobs(1), GOAL_REPAIR, ratingGoal('hive_descent')],
+    gate: ["Still pulling the survey together, Razz, and you're not ready either. Still needed: {missing}."],
+    busy: ["Razz? I have the sky readings, and I hear your ship has teeth now. Good. It's going to need them."],
+    call: ["Razz? The readings are rough, but they'll do. Let's not keep Corwin waiting."],
+    check: ["Razz, it's Locke. The survey's in. Ready to go down, or do you want a little longer?"],
+    goReply: ['Good. Ride the cloud down, and mind the sky.'], waitReply: ["Of course. The Shard isn't going anywhere."],
+    offer: {
+      who: 'KAELOS', deliver: 'THE KAELOS SURVEY TEAM NEEDS SUPPLIES BEFORE THE SHARD RUN. THEIR GRANT PAYS OVER THE RATE.',
+      bounty: 'RAIDERS HAVE BEEN PICKING OFF SURVEY DRONES. THE KAELOS SURVEY PAYS OVER THE BOUNTY TO SEE THEM GONE.',
+      bar: 'THE KAELOS SURVEY IS POSTING WORK ON THE CONTRACT BOARD. IT PAYS OVER THE RATE.',
     },
   },
   // Chapter 4 to 5: the Combine regroups after Graxis.

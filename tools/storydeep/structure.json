@@ -1497,6 +1497,45 @@
         "bar": ""
       }
     },
+    "hive_descent": {
+      "contact": "locke",
+      "checkIn": 300,
+      "why": "",
+      "close": "<lines>",
+      "goals": [
+        {
+          "kind": "earn",
+          "n": 1500,
+          "text": "EARN 1500 CR"
+        },
+        {
+          "kind": "contract",
+          "n": 1,
+          "text": "FINISH A CONTRACT OR SIDE JOB"
+        },
+        {
+          "kind": "repair",
+          "n": 1,
+          "text": "REPAIR YOUR HULL TO 100%"
+        },
+        {
+          "kind": "rating",
+          "gate": "hive_descent"
+        }
+      ],
+      "gate": "<lines>",
+      "busy": "<lines>",
+      "call": "<lines>",
+      "check": "<lines>",
+      "goReply": "<lines>",
+      "waitReply": "<lines>",
+      "offer": {
+        "who": "KAELOS",
+        "deliver": "",
+        "bounty": "",
+        "bar": ""
+      }
+    },
     "offer": {
       "contact": "halvarn",
       "checkIn": 480,

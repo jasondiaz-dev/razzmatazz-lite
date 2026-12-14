@@ -34,6 +34,7 @@ trade, take jobs and upgrade. Never a gate: CONTINUE THE STORY is always there.
 | reyes | Ch 2 -> 3 (front door) | the Navy's paperwork; heat from the tail dies down (Deacon) | earn 1000, 1 job, repair, jump codes | 360 s |
 | broker | Ch 2 -> 3 (back door) | Tallow never sees anyone the week they were shot at (Deacon) | earn 1200, 1 job, repair | 360 s |
 | archivist | Ch 3 -> 4 | Locke decodes the fragment and the Glasswake readings | earn 2000, 1 job, cloud-skimmer field, ship rating bar | 420 s |
+| hive_descent | Ch 4, after I'LL GO DOWN (hive_call / hive_wings), before the hive | Locke pulls the Kaelos survey's sky readings before Razz rides the cloud down | earn 1500, 1 job, repair, ship rating bar | 300 s |
 | offer | Ch 4 -> 5 | the Combine regroups after Graxis (Locke / Mara) | earn 2500, 1 job, repair, ship rating bar | 480 s |
 | trench_run | Ch 5, before the Ashgrave arc, including after ONE LAST CALL | Locke works out a way past the Spindle's ward (Mara) | 1 job, repair, ship rating bar | 480 s |
 | ghost_signal | Ch 5 -> 6 | Razz prepares to return to Kestrel Haven | repair, earn 1000, 1 job, ship rating bar | 300 s |
@@ -59,7 +60,7 @@ cost. A bar already covered by an earlier gate needs no new purchase. Ladder hul
 stock shuttle trade-in. When a higher bar calls for another hull, the estimate adds the unrecovered
 cost of the outgoing fit, using the yard’s 60% hull value and half-price equipment resale.
 Credits show the increase in the largest funding shortfall so far after the shuttle’s starting purse
-and cumulative story payouts on the Reyes route (skip the hive, refuse Halvarn). Job equivalents use
+and cumulative story payouts on the Reyes route (go down to the hive, refuse Halvarn). Job equivalents use
 mean board pay in the sectors open at the gate, including the interlude boost on the first eligible
 delivery and bounty per board. Each interlude can also have its own goals.
 
@@ -69,10 +70,14 @@ delivery and bounty per board. Each interlude can also have its own goals.
 | deacon_price | NORMAL | 0 | 0 | 0.0 |
 | deacon_price | HARD | 0 | 0 | 0.0 |
 | deacon_price | ACE | 0 | 22520 | 15.4 |
-| archivist | EASY | 0 | 15520 | 10.5 |
-| archivist | NORMAL | 0 | 31520 | 21.3 |
-| archivist | HARD | 0 | 49797 | 33.6 |
-| archivist | ACE | 0 | 43430 | 29.3 |
+| archivist | EASY | 0 | 3520 | 2.4 |
+| archivist | NORMAL | 0 | 15520 | 10.5 |
+| archivist | HARD | 0 | 31797 | 21.5 |
+| archivist | ACE | 0 | 18230 | 12.3 |
+| hive_descent | EASY | 0 | 6800 | 4.6 |
+| hive_descent | NORMAL | 0 | 15230 | 10.3 |
+| hive_descent | HARD | 0 | 22670 | 15.3 |
+| hive_descent | ACE | 0 | 29870 | 20.2 |
 | offer | EASY | 0 | 0 | 0.0 |
 | offer | NORMAL | 0 | 0 | 0.0 |
 | offer | HARD | 0 | 0 | 0.0 |

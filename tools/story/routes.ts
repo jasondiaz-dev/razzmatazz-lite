@@ -217,7 +217,14 @@ for (let i = 0; i < LEGACY.length; i++) {
   const way = (name: string, steps: [string | null, Outcome | null][], ids: string[], end: string, flags: string[]): Story => {
     const st = at({ id: 'hive_call', flags: [] });
     const seen = [st.id];
-    for (const [pick, o] of steps) { play(st, pick, o); seen.push(st.id); }
+    let gate = false;
+    for (const [pick, o] of steps) {
+      play(st, pick, o);
+      // (Going down meets the hive_descent gate first: docs/pacing.md. The descent starts once it is over.)
+      if (st.id === 'hive_descent' && st.interlude) { gate = true; st.skipInterlude(); }
+      seen.push(st.id);
+    }
+    if (ids.includes('hive_descent') && !gate) fail(`hive, ${name}: no gate before the descent`);
     if (seen.join('>') !== ids.join('>')) fail(`hive, ${name}: went ${seen.join(' > ')}, not ${ids.join(' > ')}`);
     if (st.id !== end) fail(`hive, ${name}: ended at ${st.id}, not ${end}`);
     for (const f of flags) if (f.startsWith('!') ? st.flags.has(f.slice(1)) : !st.flags.has(f)) fail(`hive, ${name}: flag ${f}`);

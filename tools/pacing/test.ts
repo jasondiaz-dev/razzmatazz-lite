@@ -464,7 +464,7 @@ function launch(w: World): void {
   check(w.story.interlude === null && interludeLine(w) === '', 'no story (a co-op session): no interlude, no HUD line');
   // The HUD line names each contact.
   for (const [id, d] of Object.entries(INTERLUDES)) if (!CONTACTS[d.contact] || !BEAT[id]) check(false, `${id}: unknown contact or beat`);
-  check(Object.keys(INTERLUDES).length === 7, `${Object.keys(INTERLUDES).length} interludes, each before a beat with a known contact`);
+  check(Object.keys(INTERLUDES).length === 8, `${Object.keys(INTERLUDES).length} interludes, each before a beat with a known contact`);
   check(INTERLUDES.archivist.goals.some((x) => x.kind === 'rating' && x.gate === 'archivist'), 'a rating required before chapter 4');
   check(INTERLUDES.trench_run.goals.some((x) => x.kind === 'rating' && x.gate === 'trench_run'), 'a rating required before the Ashgrave arc');
   check(START === 'call', '(the story starts where it did)');
@@ -583,18 +583,18 @@ console.log('Ship rating on port screens:');
     'rating_shown: the U upgrade preview matches upgrading the fitted gun');
 }
 
-const PACING_GATES: GateId[] = ['deacon_price', 'archivist', 'offer', 'trench_run', 'ghost_signal'];
+const PACING_GATES: GateId[] = ['deacon_price', 'archivist', 'hive_descent', 'offer', 'trench_run', 'ghost_signal'];
 const PACING_HEADING = '## Chapter gate pacing';
 const STARTING_PURSE = starterCredits(C_SHUTTLE);
 
-/** Walk the Reyes route, skipping the hive and refusing Halvarn. Record actual beat rewards at each gate. */
+/** Walk the Reyes route, going down to the hive and refusing Halvarn. Record actual beat rewards at each gate. */
 function gatePacing(): { payouts: number; meanPay: number }[] {
   const w = new World(models, stacks);
   let payouts = 0;
   const st = new Story({ ...host, funds: () => Infinity, storyReward: (c) => { payouts += c; } });
   st.start(START);
   const pacing: { payouts: number; meanPay: number }[] = [];
-  const replies: Record<string, string> = { reyes: 'I WANT JUSTICE', hive_call: 'NOT NOW.', offer: 'YOU KILLED HIM.' };
+  const replies: Record<string, string> = { reyes: 'I WANT JUSTICE', hive_call: "I'LL GO DOWN.", offer: 'YOU KILLED HIM.' };
   for (let i = 0; i < BEATS.length && !st.complete && pacing.length < PACING_GATES.length; i++) {
     if (st.interlude) {
       if (st.id === PACING_GATES[pacing.length]) {
@@ -668,7 +668,7 @@ function pacingReport(): string {
     rows.some((row) => row.gate === gate && row.name === name)));
   const finite = pacing.every(({ meanPay }) => Number.isFinite(meanPay) && meanPay > 0)
     && rows.every(({ credits, jobs }) => Number.isFinite(credits) && Number.isFinite(jobs));
-  check(complete && finite, 'pacing_report: all five gates and four difficulties have finite credits and jobs');
+  check(complete && finite, 'pacing_report: all six gates and four difficulties have finite credits and jobs');
   check(rows.every(({ bar, priorBar, credits }) => bar > priorBar || credits === 0),
     'pacing_report: bars at or below a previous bar require no new credits');
   if (!complete || !finite) return '';
@@ -681,7 +681,7 @@ function pacingReport(): string {
     'stock shuttle trade-in. When a higher bar calls for another hull, the estimate adds the unrecovered',
     'cost of the outgoing fit, using the yard’s 60% hull value and half-price equipment resale.',
     'Credits show the increase in the largest funding shortfall so far after the shuttle’s starting purse',
-    'and cumulative story payouts on the Reyes route (skip the hive, refuse Halvarn). Job equivalents use',
+    'and cumulative story payouts on the Reyes route (go down to the hive, refuse Halvarn). Job equivalents use',
     'mean board pay in the sectors open at the gate, including the interlude boost on the first eligible',
     'delivery and bounty per board. Each interlude can also have its own goals.',
     '',
