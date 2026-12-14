@@ -1942,7 +1942,7 @@ export class Story {
   /** Who is on the channel (or would be): the beat's contact; in an interlude, the side contact, who says why, or who calls. */
   get speaker(): string {
     const own = this.line >= 0 ? this.scriptWho[this.line] : '';
-    if (own && CONTACTS[own]) return own;
+    if (own && Object.prototype.hasOwnProperty.call(CONTACTS, own)) return own;
     if (this.il) {
       if (this.sideBeat) return this.sideBeat.contact;
       if (this.ilPhase === 'offer' && this.offerEp) return EPISODE[this.offerEp]?.contact ?? '';
@@ -2203,7 +2203,7 @@ export class Story {
       if (typeof l === 'string') { text.push(this.substitute(l)); who.push(''); rec.push(false); }
       else if (!l.if || this.test(l.if)) {
         text.push(this.substitute(l.say));
-        who.push(l.who && CONTACTS[l.who] ? l.who : '');
+        who.push(l.who && Object.prototype.hasOwnProperty.call(CONTACTS, l.who) ? l.who : '');
         rec.push(!!l.rec);
       }
     }
