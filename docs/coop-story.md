@@ -12,8 +12,8 @@ everyone** (credits, and standing per pilot). This is phase 6 of docs/multiplaye
 
 - A hosted session's World is made with `{ multiplayer: true, story: true }` (main.ts `hostGame`): `World.coopStory`
   is true, the Story runs on the host as in single player, and `World.coop` (game/coopStory.ts `CoopStory`) counts the
-  party's say. Every jump route stays open in a session, story or not (`unlocked`), as before. A world made with
-  `{ multiplayer: true }` alone (the tests' sandboxes) still has no story.
+  party's say. The party shares the campaign's keys, and jump routes follow the same campaign rules as in solo play
+  (`unlocked`). A world made with `{ multiplayer: true }` alone (the tests' sandboxes) has every route open.
 - The host tells the guests two things (net/session.ts `diffStory`, sent when their JSON changes; both on joining in
   `sendSector`):
   - `['st', StoryRecord]`: beat id, flags, journal record, complete/ending, interlude (its `t` zeroed so it does not

@@ -44,6 +44,24 @@ in `story.ts`), these always exist:
 
 Use them for flavour: a contact reacts to Razz's race or ship once or twice a chapter, not every line.
 
+## The five keys (chapter gates)
+
+While a story campaign runs, five keys gate the world. In co-op story, the whole crew shares them and jump routes follow
+those keys. A beat hands each key over when it finishes (any outcome). Free
+play, arenas and finished campaigns ignore them, and a save past a key's stage counts as holding it. Lines may mention a
+key by name; never have a contact hand over or take back a key in a way the beat does not.
+
+| Key | Handed over by | What it opens |
+|---|---|---|
+| JUMP CODES | `manifest_lead` (Deacon's lead) or `broker` (Tallow) | The gate to EMBER REACH |
+| NAVY CLEARANCE | `reyes` (Reyes' terms) or `broker` (Tallow's back door) | GLASSWAKE ARCHIVE's dock, the military outpost's full stock, the gate to AZURE SPUR |
+| CLOUD-SKIMMER FIELD | `glasswake` | Diving to GRAXIS and LUMEN SHARD (and +15% shield for the party's ships) |
+| BOARDING CLAMP | `wreck` (the Hollow Queen, any outcome) | Boarding the story's capital ships (the Ashgrave, SOVEREIGN DAWN) |
+| CORWIN'S CHART | `ghost_signal` | The gate to THE MAW |
+
+Refusals the player sees: `LOCKED - NEEDS <KEY NAME>` at the jump gate, `GLASSWAKE ARCHIVE: NAVY CLEARANCE REQUIRED`,
+`CLOUD-SKIMMER FIELD NEEDED TO DIVE`. The journal lists the keys held.
+
 ## The story in one breath
 
 Nobody alive built the jump gates; the "pre-collapse" people did (name them; one short, strange name). The gates run

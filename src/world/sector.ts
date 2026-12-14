@@ -12,6 +12,7 @@
  * gameplay (nebulae jam missile locks).
  */
 import { Noise2D, mulberry32, smoothstep } from '../core/noise';
+import type { KeyId } from '../game/keys';
 
 /**
  * How far every sector's layout is spread out from the one it was first laid out at (docs/spread.md):
@@ -117,6 +118,8 @@ export interface SectorDef {
   threat: number;
   /** Story beat index at which the gate to this sector opens (0 = always). */
   unlockBeat: number;
+  /** The story key that opens the route while a campaign runs (replaces unlockBeat's stage test). */
+  key?: KeyId;
   sun: SunDef;
   /** Skybox: seed and four nebula hue ramps (dark -> bright). */
   sky: { seed: number; hues: number[][] };
@@ -173,7 +176,7 @@ export const SECTORS: SectorDef[] = [
     pirates: [0, 2, 3, 4, 6, 7],
   },
   {
-    id: 1, name: 'EMBER REACH', blurb: 'OSSAR FORGES AND MORVAK SALVAGE YARDS.', threat: 1, unlockBeat: 3, seed: 7101,
+    id: 1, name: 'EMBER REACH', blurb: 'OSSAR FORGES AND MORVAK SALVAGE YARDS.', threat: 1, unlockBeat: 3, key: 'codes', seed: 7101,
     sun: { travel: [-0.62, -0.25, -0.55], disc: 0xffd6a0, corona: 0xff6a2a, light: 0.8 },
     sky: { seed: 5101, hues: [[0x2a1010, 0x6a2214, 0xc0582a], [0x24140c, 0x5a3016, 0xa8642a], [0x1c0c10, 0x4a1a22, 0x8a3a3a], [0x201410, 0x4a2a18, 0x8a5428]] },
     planets: [
@@ -193,7 +196,7 @@ export const SECTORS: SectorDef[] = [
     pirates: [3, 6],
   },
   {
-    id: 2, name: 'AZURE SPUR', blurb: 'KAELOS, NADIR AND DREYNE OCEAN WORLDS.', threat: 2, unlockBeat: 6, seed: 7201,
+    id: 2, name: 'AZURE SPUR', blurb: 'KAELOS, NADIR AND DREYNE OCEAN WORLDS.', threat: 2, unlockBeat: 6, key: 'clearance', seed: 7201,
     sun: { travel: [0.35, 0.6, -0.72], disc: 0xf0f8ff, corona: 0x8ab8ff, light: 1.2 },
     sky: { seed: 5201, hues: [[0x08183a, 0x163a7a, 0x3a72c8], [0x0a2030, 0x14506a, 0x2a90b0], [0x101438, 0x26306e, 0x5060b0], [0x0c1a2a, 0x1e4060, 0x4a80a8]] },
     planets: [
@@ -232,7 +235,7 @@ export const SECTORS: SectorDef[] = [
     pirates: [4, 6, 2],
   },
   {
-    id: 4, name: 'THE MAW', blurb: 'A BLACK HOLE. VEX GARRISON. NO LAW AT ALL.', threat: 4, unlockBeat: 11, seed: 7401,
+    id: 4, name: 'THE MAW', blurb: 'A BLACK HOLE. VEX GARRISON. NO LAW AT ALL.', threat: 4, unlockBeat: 11, key: 'chart', seed: 7401,
     sun: { travel: [-0.1, 0.55, -0.82], disc: 0x101018, corona: 0xfff0d0, light: 0.5, blackHole: true },
     sky: { seed: 5401, hues: [[0x08080e, 0x181820, 0x30303c], [0x0c0a10, 0x201a24, 0x403440], [0x0a0c10, 0x1a2028, 0x343c48], [0x100c0c, 0x281e1c, 0x483634]] },
     planets: [

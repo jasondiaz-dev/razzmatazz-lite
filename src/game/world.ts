@@ -45,6 +45,7 @@ import { FINISH_NAMES, FIN_CHROME, FIN_GOLD, FIN_STOCK } from '../render/metal';
 import { berthAxes, berthClearance, berthGlide, dockColumns, dockPartBounds, type BerthPose, type DockBounds } from './berth';
 import { dockPointsOf, emitParts, makeParts, poseParts, type DockPointDef, type StationPart } from './stationParts';
 import { GOODS, G_CONTRABAND, G_FUEL, G_MINERALS, G_TECH, G_WEAPONS, Market, ST_DEN, ST_MILITARY, ST_MINING, ST_REFINERY, ST_RESEARCH, ST_SENSOR, ST_SHIPYARD, ST_TRADING, generateMissions, type Mission } from './economy';
+import { SKIMMER_SHIELD, type KeyId } from './keys';
 import { ALLIES, INTERLUDE_PAY, Story, newCampaign, spawnTag, type Spawn, type StoryChannel, type StoryHost, type StoryRecord } from './story';
 import { CoopStory } from './coopStory';
 import { Tutorial, type Lesson } from './tutorial';
@@ -395,17 +396,30 @@ export class Ship {
     const stats = upgradeStats(this.cls, next), stock = CLASSES[this.cls];
     this.upgrades = next;
     this.def = next.some(Boolean) ? { ...stock, shield: stats.shield, accel: stats.accel, turn: stats.turn, turnResp: stats.turnResp } : stock;
-    this.shield = clamp(this.shield + (stats.shield - this.shieldMax), 0, stats.shield);
-    this.shieldMax = stats.shield;
+    const shieldTop = stats.shield * this.shieldK;
+    this.shield = clamp(this.shield + (shieldTop - this.shieldMax), 0, shieldTop);
+    this.shieldMax = shieldTop;
     this.fittedShieldRegen = stats.shieldRegen;
     this.boost = clamp(this.boost + (stats.boostMax - this.boostMax), 0, stats.boostMax);
     this.boostMax = stats.boostMax;
     this.boostPulse = stats.boostPulse;
   }
 
+  /** A multiplier on the fitted shield (the story's cloud-skimmer field); 1 for every other ship. */
+  shieldK = 1;
+
+  /** Set `shieldK`, keeping what the shield holds in step with its new capacity. */
+  setShieldK(k: number): void {
+    if (k === this.shieldK) return;
+    const top = this.shieldMax / this.shieldK * k;
+    this.shield = clamp(this.shield + (top - this.shieldMax), 0, top);
+    this.shieldMax = top;
+    this.shieldK = k;
+  }
+
   get shieldRegen(): number {
     // Elites and mission ships can have their own shield capacity.
-    return this.upgrades[0] ? this.fittedShieldRegen : shieldRegenOf(this.shieldMax);
+    return this.upgrades[0] ? this.fittedShieldRegen : shieldRegenOf(this.shieldMax / this.shieldK);
   }
 
   get speed(): number {
@@ -935,9 +949,10 @@ export const TRENCH_GUN_ID = 2000000001;
  * A pilot: id, name, colour, their ship's id, the id of the friend's warship they crew (0: none) and
  * their place among her gunners; then their boarding as it stands: the phase (BoardSeq), the ship
  * (World.shipRef; 0: none), the flank they are latched to and where along her keel; and the battery
- * they work aboard the warship they crew. Their own hull's upgrade levels follow, and the hive landing's phase (Pilot.hiveSeq).
+ * they work aboard the warship they crew. Their own hull's upgrade levels follow, then the hive landing's phase
+ * (Pilot.hiveSeq) and the host's maximum shield capacity.
  */
-export type PilotWire = [number, string, number, number, number, number, number, number, number, number, number, Upgrades, number?];
+export type PilotWire = [number, string, number, number, number, number, number, number, number, number, number, Upgrades, number?, number?];
 /** What is a pilot's own and changes now and then (their purse, hold, standing, guns). */
 export interface OwnWire { credits: number; kills: number; fuel: number; warpCool: number; cargo: number[]; cargoCost: number[]; standing: number[]; armory: Fit[]; fits: (Fit | null)[]; paint: number; gear: Gear }
 /**
@@ -989,7 +1004,7 @@ export class World implements StoryHost {
   local!: Pilot;
   /**
    * Several players in one session (phase 2 sets it): no story unless it is the host's campaign
-   * (`coopStory`, docs/coop-story.md), every gate route open, and nothing stops space for one pilot's
+   * (`coopStory`, docs/coop-story.md), and nothing stops space for one pilot's
    * pause, journal, map or boarding (see `stopped`).
    */
   readonly multiplayer: boolean;
@@ -1708,8 +1723,27 @@ export class World implements StoryHost {
   /** Whether the jump route to a sector is open (story progress, as in the original; every route where there is no story). */
   unlocked(i: number): boolean {
     // (The flight sim holds the story, but its routes are the real game's.)
-    // (A session's routes are all open, its story or not.)
-    return i === 0 || this.multiplayer || (!this.story.active && !this.tutorial) || this.story.complete || this.story.stage >= SECTORS[i].unlockBeat;
+    if (i === 0 || (!this.campaignRuns() && !this.tutorial) || this.story.complete) return true;
+    // (A route with a key opens with the key; the rest open by the story's stage.)
+    const key = SECTORS[i].key;
+    return key ? this.story.hasKey(key) : this.story.stage >= SECTORS[i].unlockBeat;
+  }
+
+  /** Whether a story campaign is running here (not free play, an arena, the flight sim or a finished story). */
+  campaignRuns(): boolean {
+    return this.story.active && !this.story.complete && (!this.multiplayer || this.coopStory || this.story.mirror) && !this.tutorial;
+  }
+
+  /** Whether a story key opens its door: always, unless a campaign is running (then, once its beat has handed it over). */
+  keyHeld(id: KeyId): boolean {
+    return !this.campaignRuns() || this.story.hasKey(id);
+  }
+
+  /** The party's ships carry the cloud-skimmer field's shield bonus while the campaign runs and the key is held. */
+  private syncSkimmer(): void {
+    const k = this.campaignRuns() && this.story.hasKey('skimmer') ? SKIMMER_SHIELD : 1;
+    const party = k === 1 ? null : this.storyParty();
+    for (const q of this.pilots) q.ship.setShieldK(party?.includes(q) ? k : 1);
   }
 
   /**
@@ -1952,6 +1986,9 @@ export class World implements StoryHost {
     const dest = pilot.descendPrompt;
     if (dest < 0 || this.descent.phase !== 0 || this.jump.phase !== 0) return;
     if (pilot !== this.host) { this.tell(pilot, `${this.host.name} TAKES THE PARTY DOWN`, C.cyan); return; }
+    // (The dive through GRAXIS's cloud tops onto the Spindle, and down into LUMEN SHARD's storms, need the skimmer field.)
+    const sd = surfaceDefOf(dest);
+    if ((sd?.trench || sd?.planet === 'LUMEN SHARD') && !this.keyHeld('skimmer')) { this.tell(pilot, 'CLOUD-SKIMMER FIELD NEEDED TO DIVE', C.red); return; }
     this.startDescent(dest);
   }
 
@@ -3814,8 +3851,9 @@ export class World implements StoryHost {
     // Shields and boost recharge while docked; hull repairs are a paid service (repair()).
     p.shield = p.shieldMax;
     p.boost = p.boostMax;
-    if (st.missionClock < 0 || this.time - st.missionClock > 90) {
-      const list = this.stations.map((q) => ({ name: q.def.name, x: q.x, y: q.y, type: q.def.type }));
+    if (st.missionClock < 0 || this.time - st.missionClock > 90 || st.missions.some((m) => this.missionTargetBarred(m))) {
+      // Keep station indexes intact: contracts store them as port IDs.
+      const list = this.stations.map((q) => ({ name: q.def.name, x: q.x, y: q.y, type: q.def.type, barred: this.dockBarred(q) }));
       st.missions = generateMissions(st.index, list, 777 + st.index * 13 + Math.floor(this.time) + this.sectorIndex * 1000, this.sectorIndex);
       // Over a planet's cities the bounty board is a patrol: a beat flown over the country between them.
       if (this.surface) {
@@ -3916,8 +3954,14 @@ export class World implements StoryHost {
     if (this.coopStory && this.storyParty().includes(pilot) && this.storyFlying()) this.story.relaunched();
   }
 
+  /** GLASSWAKE ARCHIVE is closed to a pilot without the story's Navy clearance. */
+  dockBarred(st: Station): boolean {
+    return st.def.name === 'GLASSWAKE ARCHIVE' && !this.keyHeld('clearance');
+  }
+
   /** Begin the docking / landing approach to a station or planet port. */
   beginDock(pilot: Pilot, st: Station): void {
+    if (this.dockBarred(st)) { this.tell(pilot, 'GLASSWAKE ARCHIVE: NAVY CLEARANCE REQUIRED', C.red); return; }
     const p = pilot.ship, d = pilot.dockSeq;
     if (d.phase !== 0 || pilot.docked || !p.alive) return;
     // In the flight sim a docking request is its last goal, never a real docking.
@@ -4442,6 +4486,8 @@ export class World implements StoryHost {
 
   /** A hostile warship (frigate and up) with her shields down and her bridge still fighting. */
   boardable(pilot: Pilot, s: Ship): boolean {
+    // (The story's capital ships need the boarding clamp.)
+    if ((s.tag === 'boss' || s.tag === 'flagship') && !this.keyHeld('clamp')) return false;
     if (s.derelict) return s.alive;
     // (A bug has no airlock and no bridge.)
     if (s.fauna) return false;
@@ -5498,9 +5544,14 @@ export class World implements StoryHost {
     return `${name} ${TIER_NAMES[next]} FITTED`;
   }
 
+  private missionTargetBarred(m: Mission): boolean {
+    const target = this.stations[m.target];
+    return !!target && this.dockBarred(target);
+  }
+
   acceptMission(pilot: Pilot, st: Station, i: number): string {
     const m = st.missions[i];
-    if (!m) return '';
+    if (!m || this.missionTargetBarred(m)) return '';
     if (pilot.contracts.length >= 3) return 'CONTRACT LIMIT REACHED (3)';
     if (m.kind === 'deliver') {
       if (pilot.ship.def.cargo - pilot.cargoUsed() < m.qty) return 'NOT ENOUGH HOLD SPACE';
@@ -5585,7 +5636,7 @@ export class World implements StoryHost {
     if (verb === 'undock') { this.undock(pilot); return { text: '', ok: true }; }
     const credits = pilot.credits, active = pilot.missions.length;
     const good = n(0) >= 0 && n(0) < GOODS.length;
-    const sells = (w: number, t: number): boolean => stockAt(st.def.type).some((g) => g.weapon === w && g.tier === t);
+    const sells = (w: number, t: number): boolean => stockAt(st.def.type, this.keyHeld('clearance')).some((g) => g.weapon === w && g.tier === t);
     let text = '';
     switch (verb) {
       case 'buy': if (good) text = this.buy(pilot, n(0), clamp(n(1), 1, 100)); break;
@@ -5603,7 +5654,7 @@ export class World implements StoryHost {
       case 'fitSpare': text = this.fitSpare(pilot, n(0), n(1)); break;
       case 'storeGun': text = this.storeGun(pilot, n(0)); break;
       case 'sellSpare': text = this.sellSpare(pilot, n(0)); break;
-      case 'upgradeGun': text = this.upgradeGun(pilot, n(0), stockAt(st.def.type)); break;
+      case 'upgradeGun': text = this.upgradeGun(pilot, n(0), stockAt(st.def.type, this.keyHeld('clearance'))); break;
       case 'stripGun': text = this.stripGun(pilot, n(0)); break;
       case 'acceptMission': {
         const i = st.missions.findIndex((m) => this.missionId(m) === n(0));
@@ -6230,7 +6281,8 @@ export class World implements StoryHost {
   }
 
   storyRating(): number {
-    return this.storyParty().reduce((sum, pilot) => sum + rating(loadoutOf(pilot.ship, false)), 0);
+    const skimmer = this.campaignRuns() && this.story.hasKey('skimmer');
+    return this.storyParty().reduce((sum, pilot) => sum + rating(loadoutOf(pilot.ship, skimmer)), 0);
   }
 
   storyCrew(): string[] {
@@ -6691,7 +6743,7 @@ export class World implements StoryHost {
     const tag = `${d.offer.who}: `;
     if (st.missions.some((m) => m.title.startsWith(tag))) return;
     for (const kind of ['deliver', 'bounty'] as const) {
-      const m = st.missions.find((q) => q.kind === kind && !q.brief);
+      const m = st.missions.find((q) => q.kind === kind && !q.brief && !this.missionTargetBarred(q));
       if (!m) continue;
       m.reward = Math.round((m.reward * INTERLUDE_PAY) / 10) * 10;
       m.title = tag + m.title;
@@ -6831,6 +6883,7 @@ export class World implements StoryHost {
     // The game reads the beat once a frame (beginFrame); headless runs without a clock read it here.
     if (!this.beatClock) this.tickBeat();
     if (this.mirror) { this.updateMirror(dt); return; }
+    this.syncSkimmer();
     if (this.autosaveSoon >= 0) {
       this.autosaveSoon -= dt;
       if (this.autosaveSoon < 0 && this.host.ship.alive && !this.host.boarding) this.onAutosave?.();
@@ -6947,6 +7000,13 @@ export class World implements StoryHost {
       if (!pilot.docked && !this.jumping(pilot) && pilot.dockSeq.phase === 0) {
         for (const st of this.stations) {
           if (!st.lawful || pilot.standing[st.def.race] <= -50) continue;
+          if (this.dockBarred(st)) {
+            // (Told once per approach.)
+            if (Math.hypot(st.x - p.x, st.y - p.y) < st.dockRange) {
+              if (!pilot.clearanceTold) { pilot.clearanceTold = true; this.tell(pilot, 'GLASSWAKE ARCHIVE: NAVY CLEARANCE REQUIRED', C.red); }
+            } else pilot.clearanceTold = false;
+            continue;
+          }
           // (A planet the pilot takes the party down to is not landed on from orbit: its port is its main city down there.)
           if (st.planet && this.descendsTo(pilot, st.planet)) continue;
           if (Math.hypot(st.x - p.x, st.y - p.y) < st.dockRange && p.speed < 70) pilot.dockPrompt = st;
@@ -8614,7 +8674,7 @@ export class World implements StoryHost {
     return this.pilots.map((q) => [
       q.id, q.name, q.color, q.ship.inst.id, q.crewOf ? q.crewOf.inst.id : 0, q.crewOf ? q.crewOf.crew.indexOf(q) : 0,
       q.boardSeq.ship ? q.boardSeq.phase : 0, q.boardSeq.ship ? this.shipRef(q.boardSeq.ship) : 0, q.boardSeq.side, Math.round(q.boardSeq.along),
-      q.crewOf ? q.battery : B_HELM, [...q.ship.upgrades], q.hiveSeq.phase,
+      q.crewOf ? q.battery : B_HELM, [...q.ship.upgrades], q.hiveSeq.phase, q.ship.shieldMax,
     ]);
   }
 
@@ -8820,6 +8880,11 @@ export class World implements StoryHost {
         ship.pilot = q;
       }
       ship?.setUpgrades(entry[11]);
+      const shieldMax = entry[13];
+      if (ship && typeof shieldMax === 'number' && Number.isFinite(shieldMax)) {
+        ship.shieldMax = shieldMax;
+        ship.shield = Math.min(ship.shield, shieldMax);
+      }
       next.push(q);
     }
     for (const [id, q] of this.mPilots) if (!next.includes(q)) { this.mPilots.delete(id); if (q.ship.pilot === q) q.ship.pilot = null; q.crewOf = null; }

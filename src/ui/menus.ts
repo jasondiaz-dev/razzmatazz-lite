@@ -33,6 +33,7 @@ import { specialOf } from '../game/specials';
 import { voxelModelFinish } from '../game/shipModels';
 import { FINISH_NAMES, FIN_CHROME, FIN_GOLD, FIN_STOCK } from '../render/metal';
 import { CONTACTS, chapterOfStage, clockText, type CoopVotes } from '../game/story';
+import { KEYS } from '../game/keys';
 import { SECTORS } from '../world/sector';
 import { sectorDef } from '../world/surface';
 import { Portrait, PH, PW, RACE_LOOKS, contactPortrait, personLook } from './portraits';
@@ -1241,7 +1242,7 @@ export class DockMenu {
   /** What this port sells that fits the chosen hardpoint. */
   private outfitStock(world: World, st: Station): Fit[] {
     const h = world.local.hardpoints()[this.hpSel];
-    return h ? stockAt(st.def.type).filter((f) => fits(f.weapon, h.size)) : [];
+    return h ? stockAt(st.def.type, world.keyHeld('clearance')).filter((f) => fits(f.weapon, h.size)) : [];
   }
 
   /** OUTFIT: the ship's hardpoints on the left; on the right the guns this port sells that fit the chosen one, and the armory's spares. */
@@ -1277,7 +1278,7 @@ export class DockMenu {
         const f = h.fit;
         if (f.tier < MAX_TIER) {
           const next = { weapon: f.weapon, tier: f.tier + 1 }, cost = world.upgradeCost(f);
-          const here = stockAt(st.def.type).some((g) => g.weapon === next.weapon && g.tier === next.tier);
+          const here = stockAt(st.def.type, world.keyHeld('clearance')).some((g) => g.weapon === next.weapon && g.tier === next.tier);
           if (here) button(fb, keys(`UPGRADE TO ${gunName(next).split(' ').slice(1).join(' ')} - ${cost} CR (U)`), px + 8, yy, 'upgrade', GOLD, cost <= world.local.credits);
           else text(fb, `NO ${gunName(next)} PARTS HERE`, px + 8, yy + 2, DIM);
         } else text(fb, 'MK III: THE BEST THERE IS', px + 8, yy + 2, DIM);
@@ -1287,7 +1288,7 @@ export class DockMenu {
       }
     }
     // The port's stock that fits this hardpoint, then the armory: one list, W/S through both.
-    const stock = this.outfitStock(world, st), all = stockAt(st.def.type).length, spares = world.local.armory;
+    const stock = this.outfitStock(world, st), all = stockAt(st.def.type, world.keyHeld('clearance')).length, spares = world.local.armory;
     const n = stock.length + spares.length;
     const show = Math.max(4, Math.floor((ph - 118) / 9));
     const top = Math.max(0, Math.min(this.sel - Math.floor(show / 2), n - show));
@@ -1530,7 +1531,7 @@ export function drawJumpMenu(fb: FrameBuffer, world: World): void {
       const c = k < def.threat ? hex(THREAT_COLORS[def.threat]) : hex(0x2a3150);
       fillRect(fb, px + pw - 26 + k * 5, ry + 1, 3, 3, c);
     }
-    const sub = open ? def.blurb : `LOCKED - OPENS IN CHAPTER ${chapterOfStage(def.unlockBeat)}`;
+    const sub = open ? def.blurb : def.key && !world.tutorial ? `LOCKED - NEEDS ${KEYS[def.key].name}` : `LOCKED - OPENS IN CHAPTER ${chapterOfStage(def.unlockBeat)}`;
     text(fb, sub, px + 15, ry + 7, open ? DIM : hex(0xa05a5a));
   });
   text(fb, keys('W/S + ENTER OR CLICK'), px + 6, py + ph - 9, DIM);

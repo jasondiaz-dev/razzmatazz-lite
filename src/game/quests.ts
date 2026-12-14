@@ -15,6 +15,7 @@ import { CLASSES, RACES } from './races';
 import { SECTORS, layoutScale } from '../world/sector';
 import { sectorDef, sectorName as nameOfSector, surfaceDefOf } from '../world/surface';
 import { CONTACTS, clockText } from './story';
+import { KEYS, KEY_IDS } from './keys';
 
 /** Hulls found adrift: "WRECK OF THE <name>". */
 export const WRECK_NAMES = [
@@ -387,6 +388,13 @@ export function interludeLine(world: World): string {
   return il ? `STORY: ${CONTACTS[il.contact]?.name ?? 'YOUR CONTACT'} WILL CALL WHEN YOU ARE READY - J` : '';
 }
 
+/** The journal's KEYS line while a campaign runs: what the story has handed over so far. */
+export function keyLines(world: World): string[] {
+  if (!world.campaignRuns()) return [];
+  const held = KEY_IDS.filter((k) => world.story.hasKey(k)).map((k) => KEYS[k].name);
+  return [`KEYS: ${held.length ? held.join(', ') : 'NONE YET'}.`];
+}
+
 /** Everything a pilot has on: the story first (where there is one), then station contracts, then side jobs. */
 export function journalEntries(world: World, pilot: Pilot): JournalEntry[] {
   const out: JournalEntry[] = [];
@@ -430,6 +438,7 @@ export function journalEntries(world: World, pilot: Pilot): JournalEntry[] {
         `${who} WILL CALL WHEN YOU ARE READY. CONTINUE THE STORY NOW, OR GET THESE DONE FIRST (NONE IS REQUIRED):`,
         ...goals.map((g) => `[${g.done ? 'X' : ' '}] ${g.text}${g.progress && !g.done ? ` (${g.progress})` : ''}`),
         `CONTRACT BOARDS IN PORT HAVE WORK FROM ${il.offer.who}, AND PAY OVER THE RATE.`,
+        ...keyLines(world),
         ...record,
       ],
       where: '', mission: null, tracked: false,
@@ -448,7 +457,7 @@ export function journalEntries(world: World, pilot: Pilot): JournalEntry[] {
     ] : [];
     out.push({
       group: 'STORY', title: `CH ${b.chapter} ${b.chapterTitle}: ${b.title}`, status: d ? 'DECISIVE' : story.timer >= 0 ? clockText(story.timer) : '', reward: '',
-      lines: [obj, ...decisive, ...failed, 'THE GOLD MARKER ON THE HUD AND THE MAP ALWAYS POINTS AT THIS.', ...record],
+      lines: [obj, ...decisive, ...failed, 'THE GOLD MARKER ON THE HUD AND THE MAP ALWAYS POINTS AT THIS.', ...keyLines(world), ...record],
       where: pos ? `${bearingText(pos.x - p.x, pos.y - p.y)}: ${pos.label}` : '', mission: null, tracked: false,
     });
   } else {

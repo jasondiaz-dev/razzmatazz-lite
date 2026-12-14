@@ -1,15 +1,19 @@
-import { deepEqual, ok } from 'node:assert/strict';
+import { deepEqual, equal, ok } from 'node:assert/strict';
 import { fight, type Fight, type Finale } from '../balance/fight';
 import { DIFFICULTIES, D_HARD, D_NORMAL } from '../../src/game/difficulty';
 import { GATE_BARS, GATE_RUNGS, gateBar, type GateId } from '../../src/game/gateBars';
 import { ALLY_FLAGS, GATE_FIGHTS, allyCounts, buyableHulls, purchaseLadder, runTrial, storyScenario, type Rung } from './calibrate';
-import { MAX_TIER, UPGRADE_NAMES } from '../../src/game/outfit';
+import { generateMissions } from '../../src/game/economy';
+import { MAX_TIER, UPGRADE_NAMES, stockAt } from '../../src/game/outfit';
 import { C_DESTROYER, C_FIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, CLASSES } from '../../src/game/races';
 import { loadoutOf, rating, type Loadout } from '../../src/game/rating';
 import { scenarioByKey, upgrade, type Scenario, type Staged } from '../../src/game/scenarios';
-import { surfaceDefOf } from '../../src/world/surface';
+import { TRENCH_SURFACE, surfaceDefOf, surfaceIndexOf } from '../../src/world/surface';
 import { K_SPITTER } from '../../src/game/bugs';
-import type { Ship, World } from '../../src/game/world';
+import type { Pilot, Ship, Station, World } from '../../src/game/world';
+import { BEAT, BEATS, INTERLUDES, Story, spawnTag, type Outcome, type StoryHost } from '../../src/game/story';
+import { KEYS, KEY_IDS, type KeyId } from '../../src/game/keys';
+import { SECTORS } from '../../src/world/sector';
 
 let failures = 0;
 function check(name: string, test: () => void): void {
@@ -195,13 +199,13 @@ function spotBars(): void {
       const count = wins(ladder[index], key);
       ok(count / seeds >= 0.60, `${label} ${key}: selected rung won ${count}/${seeds}`);
     }
-    // The highest-rated cheaper rung that fails the gate (win rate under 70% in some fight) must really fail.
-    const bar = ladder[index].score;
-    // (The search only accepts a bar above every failing rung's rating, so the best-rated cheaper rung is a failing one.)
-    const failing = ladder.slice(0, index).sort((x, y) => y.score - x.score)[0];
-    if (failing) {
-      const rate = Math.min(...fights.map((key) => wins(failing, key) / seeds));
-      ok(rate < 0.70, `${label}: the best-rated cheaper rung (${CLASSES[failing.loadout.cls].name} ${failing.step}, rating ${failing.score}) won ${rate * 100}% of its worst fight`);
+    // A cheaper rung may tie the highest failure's rating and have been skipped.
+    const cheaper = ladder.slice(0, index);
+    if (cheaper.length) {
+      const top = Math.max(...cheaper.map((rung) => rung.score));
+      const tied = cheaper.filter((rung) => rung.score === top);
+      ok(tied.some((rung) => fights.some((key) => wins(rung, key) / seeds < 0.70)),
+        `${label}: all ${tied.length} cheaper rungs rated ${top} won at least 70% of every fight`);
     }
   }
 }
@@ -286,6 +290,329 @@ check('bars_spot', () => {
   spotBars();
 });
 check('story_scenarios_match', matchStoryScenarios);
+
+// ---- the five story keys (Task 18) -----------------------------------------------------------------------------
+const KEY_HOST: StoryHost = {
+  spawnStoryShips: () => true, distanceTo: () => Infinity, storyReward: () => {}, storyFailed: () => {}, storyDismiss: () => {},
+  storyClock: () => true, funds: () => 1e9,
+};
+
+function storyAt(id: string, flags: string[] = [], complete = false): Story {
+  const st = new Story(KEY_HOST);
+  st.resume({ id, flags, timer: -1, log: [], complete, ending: complete ? id : '' });
+  return st;
+}
+
+/** Hear a beat out and settle it (a talk beat by its first reply). */
+function finishBeat(st: Story, outcome: Outcome): void {
+  const b = BEAT[st.id];
+  for (let i = 0; i < 200 && st.line >= 0 && !st.choosing; i++) st.advance();
+  if (b.trigger === 'talk') {
+    if (st.choosing) st.choose(0);
+    for (let i = 0; i < 200 && st.line >= 0; i++) st.advance();
+  } else {
+    for (let i = 0; i < 200 && st.line >= 0; i++) st.advance();
+    st.settle(outcome);
+  }
+}
+
+/** A world with a story placed as given; `told` collects what the pilots were told. */
+function inWorld(story: { id: string; flags?: string[]; complete?: boolean } | 'off', run: (w: World, told: string[]) => void): void {
+  fight(scenario(C_FIGHTER, 'keys', 0), 1, {
+    setup: (w) => {
+      const told: string[] = [];
+      const tell = w.tell.bind(w);
+      w.tell = (pilot, text, color, from) => { told.push(text); tell(pilot, text, color, from); };
+      if (story === 'off') w.story.off();
+      else w.story.resume({ id: story.id, flags: story.flags ?? [], timer: -1, log: [], complete: !!story.complete, ending: story.complete ? story.id : '' });
+      run(w, told);
+    },
+  });
+}
+
+check('key_grants', () => {
+  const grants: [string, KeyId[]][] = [];
+  for (const k of KEY_IDS) for (const g of KEYS[k].grants) {
+    const row = grants.find(([id]) => id === g);
+    if (row) row[1].push(k); else grants.push([g, [k]]);
+  }
+  for (const [beat, keys] of grants) {
+    for (const outcome of ['ok', 'fail'] as const) {
+      const b = BEAT[beat];
+      if (outcome === 'fail' && b.trigger === 'talk') continue;
+      if (outcome === 'fail' && !(b.limit || b.failOnDeath || b.trigger === 'escort')) continue;
+      const st = storyAt(beat);
+      for (const k of KEY_IDS) ok(!st.flags.has(`key:${k}`), `${beat}: key:${k} before`);
+      finishBeat(st, outcome);
+      for (const k of KEY_IDS) equal(st.flags.has(`key:${k}`), keys.includes(k), `${beat} ${outcome}: key:${k}`);
+    }
+  }
+  // The clamp comes with the Hollow Queen on every outcome (its beat cannot fail, so it is the 'ok' one).
+  ok(BEAT.wreck.trigger === 'station' && !BEAT.wreck.limit, 'wreck cannot fail');
+  deepEqual(grants.map(([id]) => id).sort(), ['broker', 'ghost_signal', 'glasswake', 'manifest_lead', 'reyes', 'wreck']);
+  // Each key's text names a real thing.
+  for (const k of KEY_IDS) ok(KEYS[k].name === KEYS[k].name.toUpperCase() && KEYS[k].heldFrom >= 6, k);
+});
+
+check('key_every_route', () => {
+  const needs = new Map<string, Set<KeyId>>();
+  for (const beat of BEATS) {
+    const keys = new Set<KeyId>();
+    const sectorKey = beat.sector === undefined ? undefined : SECTORS[beat.sector].key;
+    if (sectorKey) keys.add(sectorKey);
+    if (beat.target === 'GLASSWAKE ARCHIVE') keys.add('clearance');
+    if (beat.target === 'LUMEN SHARD' || beat.trigger === 'trench') keys.add('skimmer');
+    const tag = beat.spawn && spawnTag(beat.spawn);
+    if (beat.trigger === 'boss' && (tag === 'boss' || tag === 'flagship')) keys.add('clamp');
+    if (keys.size) needs.set(beat.id, keys);
+  }
+  const problems = new Set<string>();
+  let routeEdges = 0;
+  interface S { id: string; flags: string[] }
+  // A state is its beat, the keys held and the flags some route or reply tests: other flags only change the words.
+  const routing = new Set<string>();
+  const collect = (cond: string | undefined): void => { for (const t of (cond ?? '').split(/[&|!]/)) if (t.trim()) routing.add(t.trim()); };
+  for (const b of BEATS) {
+    for (const r of [b.next, b.fail, b.captured]) if (Array.isArray(r)) for (const x of r) collect(x.if);
+    for (const c of b.choices ?? []) collect(c.if);
+  }
+  for (const il of Object.values(INTERLUDES)) collect(il.if);
+  const memoKey = (s: S): string => `${s.id}|${s.flags.filter((f) => routing.has(f) || f.startsWith('key:')).sort().join(',')}`;
+  const at = (s: S): Story => storyAt(s.id, s.flags);
+  const talkOut = (st: Story): boolean => {
+    for (let i = 0; i < 200 && st.line >= 0 && !st.choosing; i++) st.advance();
+    return st.choosing;
+  };
+  const seen = new Set<string>();
+  const walk = (s: S): void => {
+    const k = memoKey(s);
+    if (seen.has(k)) return;
+    seen.add(k);
+    for (const key of needs.get(s.id) ?? []) if (!s.flags.includes(`key:${key}`)) problems.add(`${s.id} reached without ${key} via [${s.flags.filter((f) => f.startsWith('key:'))}]`);
+    const b = BEAT[s.id];
+    const probe = at(s);
+    const offered = talkOut(probe) ? probe.choices.length : 0;
+    const outcomes: (Outcome | null)[] = b.trigger === 'talk' ? [null] : ['ok'];
+    if (b.trigger !== 'talk' && (b.limit || b.failOnDeath || b.trigger === 'escort')) outcomes.push('fail');
+    if (b.trigger === 'boss') outcomes.push('captured');
+    for (let c = 0; c < Math.max(1, offered); c++) for (const o of outcomes) {
+      const st = at(s);
+      if (talkOut(st)) st.choose(c);
+      for (let i = 0; i < 200 && st.line >= 0; i++) st.advance();
+      if (o) st.settle(o);
+      routeEdges++;
+      if (!st.complete) walk({ id: st.id, flags: [...st.flags] });
+    }
+  };
+  for (const a of ['', 'cold', 'warm', 'doubt']) for (const t of ['', 'suspicious', 'trusting']) for (const ship of ['ship_fighter', 'ship_shuttle', 'ship_transport']) {
+    const st = new Story(KEY_HOST);
+    st.begin([a, t, ship].filter(Boolean), []);
+    walk({ id: st.id, flags: [...st.flags] });
+  }
+  const session = new Story(KEY_HOST);
+  session.start('crew_call');
+  walk({ id: session.id, flags: [...session.flags] });
+  console.log(`  ${seen.size} states, ${routeEdges} steps`);
+  for (const id of needs.keys()) ok([...seen].some((k) => k.startsWith(`${id}|`)), `${id} was never reached`);
+  ok(!problems.size, [...problems].join('\n'));
+});
+
+check('key_sector_lock', () => {
+  // Ember Reach (codes), Azure Spur (clearance), the Maw (chart): refused without, open with.
+  const cases: [number, KeyId, string][] = [[1, 'codes', 'tail'], [2, 'clearance', 'reyes'], [4, 'chart', 'last_call']];
+  for (const [sector, key, beat] of cases) {
+    inWorld({ id: beat }, (w) => ok(!w.unlocked(sector), `${SECTORS[sector].name} locked without ${key}`));
+    inWorld({ id: beat, flags: [`key:${key}`] }, (w) => ok(w.unlocked(sector), `${SECTORS[sector].name} open with ${key}`));
+  }
+  // Cinder Veil still opens by the stage.
+  inWorld({ id: 'tail' }, (w) => ok(!w.unlocked(3)));
+  inWorld({ id: 'hunted' }, (w) => ok(w.unlocked(3)));
+  // The menu says what is missing (menus.ts builds its row from the sector's key).
+  deepEqual([1, 2, 4].map((i) => KEYS[SECTORS[i].key!].name), ['JUMP CODES', 'NAVY CLEARANCE', "CORWIN'S CHART"]);
+  // The announcement fires when the key arrives.
+  inWorld({ id: 'tail' }, (w) => {
+    const open = (w as unknown as { routesOpen: boolean[] }).routesOpen;
+    ok(!open[1]);
+    w.story.resume({ id: 'tail', flags: ['key:codes'], timer: -1, log: [], complete: false, ending: '' });
+    w.update(0.05);
+    ok(open[1], 'JUMP ROUTE OPEN is announced for EMBER REACH');
+  });
+});
+
+check('key_military_stock', () => {
+  const trading = stockAt(0), outpost = stockAt(1);
+  ok(outpost.length > trading.length);
+  deepEqual(stockAt(1, false), trading);
+  deepEqual(stockAt(1, true), outpost);
+  for (const type of [0, 2, 3, 4, 5, 6, 7]) deepEqual(stockAt(type, false), stockAt(type), `type ${type}`);
+  inWorld({ id: 'tail' }, (w) => ok(!w.keyHeld('clearance')));
+  inWorld({ id: 'tail', flags: ['key:clearance'] }, (w) => ok(w.keyHeld('clearance')));
+});
+
+check('key_glasswake_dock', () => {
+  const approach = (w: World): Station => {
+    const st = w.stations.find((s) => s.def.name === 'GLASSWAKE ARCHIVE')!;
+    ok(st, 'GLASSWAKE ARCHIVE is in this sector');
+    const p = w.host.ship;
+    p.x = st.x; p.y = st.y + 40; p.vx = p.vy = 0;
+    return st;
+  };
+  const prompts = (w: World): void => (w as unknown as { updatePrompts(p: Pilot, dt: number): void }).updatePrompts(w.host, 0.016);
+  inWorld({ id: 'glasswake' }, (w, told) => {
+    const st = approach(w);
+    prompts(w); prompts(w); prompts(w);
+    ok(w.host.dockPrompt !== st, 'no dock prompt without clearance');
+    equal(told.filter((t) => t === 'GLASSWAKE ARCHIVE: NAVY CLEARANCE REQUIRED').length, 1, 'told once per approach');
+    w.host.ship.x = st.x + 9000;
+    prompts(w);
+    w.host.ship.x = st.x; prompts(w);
+    equal(told.filter((t) => t === 'GLASSWAKE ARCHIVE: NAVY CLEARANCE REQUIRED').length, 2, 'told again on the next approach');
+    w.beginDock(w.host, st);
+    ok(w.host.dockSeq.phase === 0 && !w.host.docked, 'docking refused');
+  });
+  inWorld({ id: 'glasswake', flags: ['key:clearance'] }, (w, told) => {
+    const st = approach(w);
+    prompts(w);
+    equal(w.host.dockPrompt, st, 'dock prompt with clearance');
+    ok(!told.some((t) => t.includes('CLEARANCE')), 'not told');
+  });
+});
+
+check('key_no_barred_contracts', () => {
+  const boards = (w: World, barred: boolean): void => {
+    const archive = w.stations.find((st) => st.def.name === 'GLASSWAKE ARCHIVE')!;
+    const list = w.stations.map((st) => ({ name: st.def.name, x: st.x, y: st.y, type: st.def.type }));
+    let deliveries = 0;
+    for (const port of w.stations.slice(0, 3)) {
+      for (let seed = 0; seed < 24; seed++) {
+        port.missionClock = -1;
+        w.time = seed;
+        w.dock(w.host, port, undefined, true);
+        equal(port.missions.length, 3, port.def.name);
+        if (!barred) deepEqual(port.missions, generateMissions(port.index, list, 777 + port.index * 13 + seed, w.sectorIndex));
+        for (const m of port.missions) {
+          if (m.target !== archive.index) continue;
+          ok(!barred, `${port.def.name}, seed ${seed}: ${m.title}`);
+          if (m.kind === 'deliver') deliveries++;
+        }
+      }
+    }
+    if (!barred) ok(deliveries > 0, 'Glasswake can be a delivery target');
+  };
+  inWorld({ id: 'deacon_price' }, (w) => boards(w, true));
+  inWorld({ id: 'deacon_price', flags: ['key:clearance'] }, (w) => boards(w, false));
+  inWorld('off', (w) => boards(w, false));
+});
+
+check('rating_units_match', () => {
+  for (const gate of Object.keys(GATE_FIGHTS) as GateId[]) {
+    const { loadout, score } = purchaseLadder(gate).find((rung) => rung.loadout.cls === C_FIGHTER && rung.step === 'shields 2')!;
+    const sc = storyScenario(GATE_FIGHTS[gate][0]);
+    fight(scenario(loadout.cls, gate, 0), 1, {
+      setup: (w) => {
+        w.story.resume({ id: gate, flags: [...(sc.flags ?? [])], timer: -1, log: [], complete: false, ending: '' });
+        w.host.ship.setUpgrades(loadout.upgrades);
+        w.loadFits(w.host, loadout.guns);
+        equal(w.storyRating(), score, gate);
+      },
+    });
+  }
+});
+
+check('key_descent', () => {
+  // (GRAXIS is a gas giant: its dive is onto the Spindle's hull, in its ring.)
+  const dive = (w: World, planet: string): void => { w.host.descendPrompt = planet === 'GRAXIS' ? TRENCH_SURFACE : surfaceIndexOf(2, planet); ok(w.host.descendPrompt >= 0, planet); w.requestDescend(w.host); };
+  for (const planet of ['GRAXIS', 'LUMEN SHARD']) {
+    inWorld({ id: 'tail' }, (w, told) => {
+      dive(w, planet);
+      equal(w.descent.phase, 0, `${planet} refused`);
+      ok(told.includes('CLOUD-SKIMMER FIELD NEEDED TO DIVE'), 'told');
+    });
+    inWorld({ id: 'tail', flags: ['key:skimmer'] }, (w, told) => {
+      dive(w, planet);
+      equal(w.descent.phase, 1, `${planet} allowed`);
+      ok(!told.includes('CLOUD-SKIMMER FIELD NEEDED TO DIVE'));
+    });
+  }
+});
+
+check('key_clamp_board', () => {
+  const capital = (w: World, tag: string): Ship => {
+    ok(w.spawnStoryShips(tag === 'boss' ? 'boss' : 'flagship'), tag);
+    const s = w.ships.find((q) => q.alive && q.tag === 'boss')!;
+    ok(s, 'a boss ship');
+    s.shield = 0;
+    return s;
+  };
+  inWorld({ id: 'graxis_run' }, (w) => { const s = capital(w, 'boss'); ok(!w.boardable(w.host, s), 'no boarding without the clamp'); });
+  inWorld({ id: 'graxis_run', flags: ['key:clamp'] }, (w) => { const s = capital(w, 'boss'); ok(w.boardable(w.host, s), 'boarding with the clamp'); });
+  // An ordinary raider stays boardable.
+  inWorld({ id: 'graxis_run' }, (w) => {
+    ok(w.spawnStoryShips('boss'));
+    const s = w.ships.find((q) => q.alive && q.tag === 'boss')!;
+    s.tag = 'test'; s.shield = 0;
+    ok(w.boardable(w.host, s), 'a plain hostile warship is boardable');
+  });
+});
+
+check('key_skimmer_shield', () => {
+  const shield = (w: World): number => { w.update(0.02); return w.host.ship.shieldMax; };
+  let base = 0, regen = 0, rated = 0;
+  inWorld({ id: 'tail' }, (w) => {
+    base = shield(w);
+    regen = w.host.ship.shieldRegen;
+    rated = w.storyRating();
+    ok(base > 0);
+    equal(w.host.ship.shieldK, 1);
+  });
+  inWorld({ id: 'tail', flags: ['key:skimmer'] }, (w) => {
+    ok(Math.abs(shield(w) - base * 1.15) < 1e-6, `shield ${w.host.ship.shieldMax} is x1.15 of ${base}`);
+    ok(Math.abs(w.host.ship.shieldRegen - regen) < 1e-6, 'the field leaves shield regen unchanged');
+    ok(w.storyRating() > rated, 'the rating counts the field');
+    // Refitting keeps the bonus and never compounds it.
+    w.host.ship.setUpgrades([1, 0, 0, 0]);
+    const fitted = w.host.ship.shieldMax;
+    w.update(0.02); w.update(0.02);
+    equal(w.host.ship.shieldMax, fitted);
+    w.host.ship.setUpgrades([0, 0, 0, 0]);
+    ok(Math.abs(w.host.ship.shieldMax - base * 1.15) < 1e-6);
+  });
+});
+
+check('key_old_save', () => {
+  // Saves made before keys have no key flags: every place they could reach stays open.
+  for (const [id, complete] of [['archivist', false], ['hive_found', false], ['offer', false], ['end_open', true]] as const) {
+    inWorld({ id, complete }, (w, told) => {
+      ok(w.unlocked(1) && w.unlocked(2), `${id}: Ember and Azure open`);
+      ok(w.keyHeld('clearance'), `${id}: military stock sold`);
+      w.host.descendPrompt = TRENCH_SURFACE;
+      w.requestDescend(w.host);
+      ok(!told.includes('CLOUD-SKIMMER FIELD NEEDED TO DIVE'), `${id}: Graxis divable`);
+      equal(w.descent.phase, 1);
+    });
+  }
+  // (The boarding clamp is held from the offer on, and the chart only by flag or completion.)
+  inWorld({ id: 'offer' }, (w) => ok(w.keyHeld('clamp')));
+  inWorld({ id: 'ashgrave' }, (w) => ok(w.keyHeld('clamp')));
+});
+
+check('free_play_unchanged', () => {
+  const noKeys = (w: World, label: string): void => {
+    for (let i = 0; i < SECTORS.length; i++) ok(w.unlocked(i), `${label}: sector ${i}`);
+    for (const k of KEY_IDS) ok(w.keyHeld(k), `${label}: ${k}`);
+    equal(w.campaignRuns(), false, label);
+    w.update(0.02);
+    equal(w.host.ship.shieldK, 1, `${label}: no x1.15`);
+  };
+  inWorld('off', (w) => noKeys(w, 'no campaign'));
+  inWorld({ id: 'end_open', complete: true }, (w) => noKeys(w, 'finished campaign'));
+  inWorld({ id: 'call' }, (w) => {
+    (w as unknown as { multiplayer: boolean }).multiplayer = true;
+    noKeys(w, 'arena');
+  });
+  // And a running campaign still starts with only the home sector open.
+  inWorld({ id: 'call' }, (w) => { ok(w.campaignRuns()); ok(!w.unlocked(1) && !w.unlocked(2) && !w.unlocked(3) && !w.unlocked(4)); });
+});
 
 console.log(failures ? `${failures} FAILED` : 'OK');
 if (failures) process.exitCode = 1;

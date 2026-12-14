@@ -3,6 +3,8 @@ import { basename } from 'node:path';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { fight } from '../balance/fight';
 import { DIFFICULTIES, D_NORMAL } from '../../src/game/difficulty';
+import { KEYS } from '../../src/game/keys';
+import { BEAT } from '../../src/game/story';
 import type { GateId } from '../../src/game/gateBars';
 import { gunPrice, MAX_TIER, stockAt, upgradePrice, type Fit } from '../../src/game/outfit';
 import { C_SHUTTLE, CLASSES, starterCredits } from '../../src/game/races';
@@ -86,7 +88,7 @@ export function purchaseLadder(gate: GateId): Rung[] {
   for (const [cls, stockLoadout] of stockHulls()) {
     if (!buyable.has(cls)) continue;
     let cost = cls < STARTER_HULLS ? 0 : CLASSES[cls].price - shuttleTradeIn;
-    let loadout = stockLoadout;
+    let loadout = { ...stockLoadout, skimmer: BEAT[gate].stage >= KEYS.skimmer.heldFrom };
     const add = (step: string): void => {
       rungs.push({ cost, earned: Math.max(0, cost - START), score: rating(loadout), step, loadout });
     };
@@ -222,9 +224,9 @@ async function calibrate(): Promise<void> {
     bars[gate] = { fights: GATE_FIGHTS[gate], bars: DIFFICULTIES.map(() => []) };
     indexes[gate] = DIFFICULTIES.map(() => []);
   }
-  const early = purchaseLadder('deacon_price'), later = purchaseLadder('archivist');
+  const ladders = new Map(GATES.map((gate) => [gate, purchaseLadder(gate)]));
   if (quick) {
-    for (const [label, ladder] of [['early', early], ['later', later]] as const) {
+    for (const [label, ladder] of [['early', ladders.get('deacon_price')!], ['later', ladders.get('archivist')!]] as const) {
       for (const cls of new Set(ladder.map((r) => r.loadout.cls))) {
         const steps = ladder.filter((r) => r.loadout.cls === cls).map((r) => `${r.step}=${r.cost}/${r.score}`);
         console.log(`Ladder ${label} ${CLASSES[cls].name} (CR/rating): ${steps.join(', ')}`);
@@ -234,7 +236,7 @@ async function calibrate(): Promise<void> {
   console.log(`${quick ? 'QUICK' : 'FULL'}: ${cells.length} cells, ${count} workers, ${threshold}/${seeds} wins required per fight`);
   if (!quick) {
     const trials = cells.reduce((total, { gate }) => total + GATE_FIGHTS[gate].length *
-      (gate === 'deacon_price' ? early.length : later.length) * seeds, 0);
+      ladders.get(gate)!.length * seeds, 0);
     console.log(`Without early stops, ${trials} trials would take ~${(trials * 1.4 / count / 3600).toFixed(1)}h at 1.4 CPU seconds per trial.`);
   }
   const start = performance.now();
@@ -243,12 +245,16 @@ async function calibrate(): Promise<void> {
   const elapsed = (): number => (performance.now() - start) / 1000;
 
   async function search({ gate, diff, allies }: Cell): Promise<void> {
-    const ladder = gate === 'deacon_price' ? early : later;
+    const ladder = ladders.get(gate)!;
     const label = `${gate}, difficulty ${diff}, allies ${allies}`;
-    let winner = -1, conflicts = 0, maxFail = -Infinity;
+    let winner = -1, skipped = 0, maxFail = -Infinity;
     for (const [index, rung] of ladder.entries()) {
       // (A rung rated no higher than a cheaper one that failed can never be the bar, pass or fail: not fought.)
-      if (rung.score <= maxFail) { conflicts++; continue; }
+      if (rung.score <= maxFail) {
+        skipped++;
+        if (quick) console.log(`  SKIP ${label}: ${CLASSES[rung.loadout.cls].name} ${rung.step}, rating ${rung.score} <= maxFail ${maxFail}`);
+        continue;
+      }
       let passes = true;
       for (const key of GATE_FIGHTS[gate]) {
         let wins = 0, tested = 0;
@@ -265,12 +271,6 @@ async function calibrate(): Promise<void> {
         if (wins < threshold) { passes = false; break; }
       }
       if (!passes) { maxFail = Math.max(maxFail, rung.score); continue; }
-      // Rating is not monotone in cost across hulls: a passing rung rated no higher than a failing one is no bar.
-      if (rung.score <= maxFail) {
-        conflicts++;
-        console.log(`  CONFLICT ${label}: ${CLASSES[rung.loadout.cls].name} ${rung.step} passes at rating ${rung.score}, but a cheaper rung rated ${maxFail} failed`);
-        continue;
-      }
       winner = index;
       break;
     }
@@ -279,7 +279,7 @@ async function calibrate(): Promise<void> {
     (indexes[gate][diff] ??= [])[allies] = rung ? winner : null;
     done++;
     if (!rung) missing++;
-    console.log(`[${done}/${cells.length}] ${label}: ${rung ? `rating ${rung.score}, ${rung.cost} CR` : 'NO QUALIFYING RUNG'}, ${conflicts} rungs skipped (rated at or below a cheaper loser)`);
+    console.log(`[${done}/${cells.length}] ${label}: ${rung ? `rating ${rung.score}, ${rung.cost} CR` : 'NO QUALIFYING RUNG'}, ${skipped} rungs skipped (rated at or below a cheaper loser)`);
   }
 
   const progress = setInterval(() => {

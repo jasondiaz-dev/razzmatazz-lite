@@ -25,6 +25,7 @@
  * next contact calls when Razz chooses, when the goals are met, or (asking) after a long while.
  */
 import { SPREAD } from '../world/sector';
+import { KEYS, KEY_IDS, keyFlag, type KeyId } from './keys';
 import { RACES } from './races';
 
 /** ('hive': go down into a planet's hive on foot and carry out what is sealed in its heart; the world reports 'uncovered'.) */
@@ -1625,6 +1626,16 @@ export class Story {
     return this.complete ? 11 : BEAT[this.id]?.stage ?? 0;
   }
 
+  /**
+   * Whether the party holds a key: its flag is set (a grant beat finished), a grant beat's outcome flag is (a save
+   * from before keys), the story is past `heldFrom`, or the campaign is over. (Whether keys apply at all: World.keyHeld.)
+   */
+  hasKey(id: KeyId): boolean {
+    const k = KEYS[id];
+    return this.complete || this.flags.has(keyFlag(id)) || this.stage >= k.heldFrom ||
+      k.grants.some((g) => ['ok', 'fail', 'captured'].some((o) => this.flags.has(`${g}:${o}`)));
+  }
+
   /** The ending's title, once there is one. */
   get endingTitle(): string {
     return BEAT[this.ending]?.ending ?? '';
@@ -2173,6 +2184,8 @@ export class Story {
     const b = BEAT[this.id];
     if (!b || this.complete) return;
     this.flags.add(`${b.id}:${o}`);
+    // (A beat that hands over a key does it on any outcome.)
+    for (const k of KEY_IDS) if (KEYS[k].grants.includes(b.id)) this.flags.add(keyFlag(k));
     const rec = this.logNext ?? (o === 'fail' ? b.logFail : o === 'captured' ? b.logCaptured ?? b.log : b.log);
     this.logNext = null;
     if (rec) this.log.push(rec);

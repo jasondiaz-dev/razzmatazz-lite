@@ -120,6 +120,8 @@ export class Pilot {
   descendPrompt = -1;
   /** Over a planet with a surface but moving too fast to go down (the HUD says to slow, as gateTooFast does). */
   descendTooFast = false;
+  /** GLASSWAKE ARCHIVE's missing clearance has been called out on this approach. */
+  clearanceTold = false;
   climbPrompt = false;
   /** Seconds the pilot has held into the storm wall (two climb the party out). */
   wallHold = 0;

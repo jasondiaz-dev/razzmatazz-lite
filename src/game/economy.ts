@@ -137,13 +137,15 @@ export interface MissionStation {
   x: number;
   y: number;
   type: number;
+  barred?: boolean;
 }
 
 /** Three offers for a station's mission board. */
 export function generateMissions(giver: number, stations: MissionStation[], seed: number, sector: number): Mission[] {
   const rnd = mulberry32(seed);
   const out: Mission[] = [];
-  const others = stations.map((_, i) => i).filter((i) => i !== giver && stations[i].type !== ST_DEN);
+  const others = stations.map((_, i) => i).filter((i) => i !== giver && stations[i].type !== ST_DEN && !stations[i].barred);
+  if (!others.length) return out;
   const kinds: MissionKind[] = ['deliver', 'bounty', 'escort'];
   const offset = Math.floor(rnd() * 3);
   for (let k = 0; k < 3; k++) {

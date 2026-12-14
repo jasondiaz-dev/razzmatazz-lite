@@ -153,10 +153,13 @@ const STOCK: [number, number][][] = [
   [[W_CANNON, 3], [W_FLAK, 3], [W_PLASMA, 3], [W_MISSILE, 2]],                                          // pirate den (black market)
 ];
 
-/** Every gun-and-Mk a port of this type sells, cheapest first within each gun. */
-export function stockAt(stationType: number): Fit[] {
+/**
+ * Every gun-and-Mk a port of this type sells, cheapest first within each gun. A military outpost (type 1) sells only
+ * a trading post's stock without Navy clearance (`military` false: the story's NAVY CLEARANCE key).
+ */
+export function stockAt(stationType: number, military = true): Fit[] {
   const out: Fit[] = [];
-  for (const [weapon, top] of STOCK[stationType] ?? STOCK[0]) for (let t = 1; t <= top; t++) out.push({ weapon, tier: t });
+  for (const [weapon, top] of STOCK[stationType === 1 && !military ? 0 : stationType] ?? STOCK[0]) for (let t = 1; t <= top; t++) out.push({ weapon, tier: t });
   return out;
 }
 

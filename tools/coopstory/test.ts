@@ -29,6 +29,8 @@ import { MARA_TO, PARTY_HULL, PARTY_TAG, World, storyMark, type Controls, type P
 import { BEAT, storyPay, type CoopVotes, type StorySave } from '../../src/game/story';
 import { CoopStory, READY_WAIT, REVOTE_GAP, VOTE_SECONDS } from '../../src/game/coopStory';
 import { coopStatus } from '../../src/ui/menus';
+import { SKIMMER_SHIELD } from '../../src/game/keys';
+import { stockAt } from '../../src/game/outfit';
 import { journalEntries } from '../../src/game/quests';
 import { readSave, saveWorld, type SessionSave } from '../../src/game/save';
 import type { StoredPilot } from '../../src/game/keep';
@@ -205,6 +207,46 @@ console.log('Single player and the sandbox, as before:');
   check(PROTOCOL === 27, `PROTOCOL is ${PROTOCOL} (27: the story in a session)`);
 }
 
+// The same campaign keys govern the host and the guest's menus.
+{
+  const { hw, host, join, run, pilot } = rig('STORYK');
+  const guest = join('PILOT');
+  run(1.5);
+  host.launch();
+  run(2);
+  const party = [hw.host, pilot(guest)];
+  const base = party.map((p) => p.ship.shieldMax);
+  const checkClearance = (held: boolean): void => {
+    for (const w of [hw, guest.w]) {
+      const archive = w.stations.find((st) => st.def.name === 'GLASSWAKE ARCHIVE')!;
+      const stock = stockAt(1, w.keyHeld('clearance'));
+      check(!!archive && w.dockBarred(archive) === !held && w.unlocked(2) === held &&
+        stock.length === stockAt(held ? 1 : 0).length, `${w.mirror ? 'guest' : 'host'} dock, route and stock follow clearance (${held})`);
+    }
+  };
+  checkClearance(false);
+  hw.story.resume(save0('glasswake', ['key:clearance']));
+  run(1);
+  checkClearance(true);
+  check(party.every((p) => p.ship.shieldK === 1), 'the party has no skimmer before finishing Glasswake');
+  hw.story.resume(save0('archivist', ['key:clearance', 'key:skimmer', 'glasswake:ok']));
+  run(1);
+  check(guest.w.keyHeld('skimmer') && party.every((p, i) =>
+    p.ship.shieldK === SKIMMER_SHIELD && Math.abs(p.ship.shieldMax - base[i] * SKIMMER_SHIELD) < 1e-6),
+    'after Glasswake, the guest sees the key and both party ships have the skimmer field');
+  const mirrorsShields = (): boolean => party.every((p) => guest.w.mirrorShipOf(p.ship.inst.id)?.shieldMax === p.ship.shieldMax);
+  check(mirrorsShields(), 'the connected guest sees both party shield maxima after Glasswake');
+
+  const yard = hw.stations.find((st) => st.def.yard.length)!;
+  hw.dock(hw.host, yard);
+  hw.host.credits = 1e6;
+  const beforeRefit = hw.host.ship.shieldMax;
+  const refit = hw.portDo(hw.host, 'upgradeHull', [0, 1, hw.host.ship.cls]);
+  check(refit.ok && hw.host.ship.shieldMax > beforeRefit, 'the host refits a shield upgrade');
+  run(1);
+  check(mirrorsShields(), 'the connected guest sees both party shield maxima after the refit');
+}
+
 // The guest's machine has a single-player game of its own (chapter 3), saved.
 const mine = solo('reyes', ['deacon_trust', 'warm'], 1);
 mine.story.log.push('REMINDED DEACON OF THE KORREX RUN.');
@@ -218,7 +260,7 @@ const hw = r.hw;
 check(hw.coopStory && hw.story.active && !!hw.coop && hw.story.id === 'crew_call' && hw.story.talking && hw.story.line === 0,
   "a NEW session skips the opening: the story begins at Telk's call, on the channel");
 check(noHull(hw.story.flags) === '' && hw.story.log.length === 0, 'with defaults: no flags from the attorney\'s call, an empty record');
-check([1, 2, 3, 4].every((i) => hw.unlocked(i)), 'every jump route is open, as in every session');
+check([1, 2, 3, 4].every((i) => !hw.unlocked(i)), 'the campaign starts with only the home sector open');
 const ada = r.join('ADA'), ben = r.join('BEN');
 r.run(1.5);
 r.host.launch();
