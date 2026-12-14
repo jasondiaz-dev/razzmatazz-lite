@@ -28,8 +28,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-15',
+    name: 'Auto turrets',
+    added: [
+      'AUTO TURRETS: a shipyard upgrade for transports and anything bigger. They fire by themselves at whatever attacks you.',
+      'Three levels. MK I is cheap and misses a lot; MK III aims well but costs 70% of the hull\'s price.',
+      'They never fire at merchants, patrols or other pilots, and hold fire while one is in the way.',
+      'Only MK III fires on capital ships, and only when nothing smaller is in reach.',
+      'The HUD shows AUTO MK I, II or III. The line greys out while the turrets hold fire.',
+    ],
+    changed: [
+      'Your ship rating counts auto turrets, and the story gates were rebalanced around them.',
+    ],
+  },
+  {
     date: '2026-12-14',
     name: 'The story, retold',
+    build: 'Bsh2MOxY',
     added: [
       'The whole story is rewritten: new scenes and dialogue, from the lawyer\'s call to the very last choice.',
       'Mara Jane and Captain Jax Strand both flirt with Razz. Your replies decide who Razz leans toward.',
