@@ -385,7 +385,8 @@ check('ch5_not_complete', () => {
     equal(w.story.complete, false, id);
     equal(w.story.id, 'ghost_signal', id);
     equal(w.story.interlude?.contact, 'razz', id);
-    deepEqual(w.story.interlude?.goals.map(({ kind, n }) => [kind, n]), [['repair', 1], ['earn', 1000]], id);
+    deepEqual(w.story.interlude?.goals.map((g) => [g.kind, g.kind === 'rating' ? g.gate : g.n]),
+      [['repair', 1], ['earn', 1000], ['contract', 1], ['rating', 'ghost_signal']], id);
     w.story.skipInterlude();
     equal(w.story.current?.target, 'KESTREL HAVEN', id);
   }

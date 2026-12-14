@@ -1,6 +1,6 @@
-import { deepEqual, equal, ok } from 'node:assert/strict';
+import { deepEqual, equal, notEqual, ok } from 'node:assert/strict';
 import { fight, type Fight, type Finale } from '../balance/fight';
-import { DIFFICULTIES, D_HARD, D_NORMAL } from '../../src/game/difficulty';
+import { DIFFICULTIES, D_EASY, D_HARD, D_NORMAL } from '../../src/game/difficulty';
 import { GATE_BARS, GATE_RUNGS, gateBar, type GateId } from '../../src/game/gateBars';
 import { ALLY_FLAGS, GATE_FIGHTS, allyCounts, buyableHulls, purchaseLadder, runTrial, storyScenario, type Rung } from './calibrate';
 import { generateMissions } from '../../src/game/economy';
@@ -10,9 +10,11 @@ import { loadoutOf, rating, type Loadout } from '../../src/game/rating';
 import { scenarioByKey, upgrade, type Scenario, type Staged } from '../../src/game/scenarios';
 import { TRENCH_SURFACE, surfaceDefOf, surfaceIndexOf } from '../../src/world/surface';
 import { K_SPITTER } from '../../src/game/bugs';
-import type { Pilot, Ship, Station, World } from '../../src/game/world';
-import { BEAT, BEATS, INTERLUDES, Story, spawnTag, type Outcome, type StoryHost } from '../../src/game/story';
+import { PARTY_HULL, type Pilot, type Ship, type Station, type World } from '../../src/game/world';
+import { ALLIES, BEAT, BEATS, INTERLUDES, INTERLUDE_MIN, Story, spawnTag, storyAllies, type Outcome, type StoryHost } from '../../src/game/story';
+import { W_LASER } from '../../src/game/weapons';
 import { KEYS, KEY_IDS, type KeyId } from '../../src/game/keys';
+import { CoopStory } from '../../src/game/coopStory';
 import { SECTORS } from '../../src/world/sector';
 
 let failures = 0;
@@ -317,8 +319,8 @@ function finishBeat(st: Story, outcome: Outcome): void {
 }
 
 /** A world with a story placed as given; `told` collects what the pilots were told. */
-function inWorld(story: { id: string; flags?: string[]; complete?: boolean } | 'off', run: (w: World, told: string[]) => void): void {
-  fight(scenario(C_FIGHTER, 'keys', 0), 1, {
+function inWorld(story: { id: string; flags?: string[]; complete?: boolean } | 'off', run: (w: World, told: string[]) => void, cls = C_FIGHTER): void {
+  fight(scenario(cls, 'keys', 0), 1, {
     setup: (w) => {
       const told: string[] = [];
       const tell = w.tell.bind(w);
@@ -367,9 +369,35 @@ check('key_every_route', () => {
     if (keys.size) needs.set(beat.id, keys);
   }
   const problems = new Set<string>();
+  const reached = walkRoutes((id, flags) => {
+    for (const key of needs.get(id) ?? []) {
+      if (!flags.includes('key:' + key)) problems.add(`${id} reached without ${key} via [${flags}]`);
+    }
+  });
+  for (const id of needs.keys()) ok(reached.has(id), `${id} was never reached`);
+  ok(!problems.size, [...problems].join('\n'));
+});
+
+check('gate_every_fight', () => {
+  const fights = new Map<string, GateId>();
+  for (const gate of Object.keys(GATE_FIGHTS) as GateId[]) {
+    for (const key of GATE_FIGHTS[gate]) fights.set(storyScenario(key).beat, gate);
+  }
+  const reached = walkRoutes((id, flags, passed) => {
+    const gate = fights.get(id);
+    if (gate) ok(passed.has(gate), `${id} reached without passing ${gate} via [${flags}]`);
+  });
+  for (const id of fights.keys()) ok(reached.has(id), `${id} was never reached`);
+});
+
+function walkRoutes(visit: (id: string, flags: string[], passed: ReadonlySet<string>) => void): Set<string> {
+  let funds = 0;
+  const host: StoryHost = {
+    ...KEY_HOST, funds: () => funds, storyKit: () => ({ upgrades: 1, repaired: true }), storyRating: () => 1e6,
+  };
   let routeEdges = 0;
-  interface S { id: string; flags: string[] }
-  // A state is its beat, the keys held and the flags some route or reply tests: other flags only change the words.
+  interface S { id: string; flags: string[]; passed: ReadonlySet<string> }
+  // Keep the flags that affect keys, routes, replies or ally counts, and the gates this route passed.
   const routing = new Set<string>();
   const collect = (cond: string | undefined): void => { for (const t of (cond ?? '').split(/[&|!]/)) if (t.trim()) routing.add(t.trim()); };
   for (const b of BEATS) {
@@ -377,18 +405,27 @@ check('key_every_route', () => {
     for (const c of b.choices ?? []) collect(c.if);
   }
   for (const il of Object.values(INTERLUDES)) collect(il.if);
-  const memoKey = (s: S): string => `${s.id}|${s.flags.filter((f) => routing.has(f) || f.startsWith('key:')).sort().join(',')}`;
-  const at = (s: S): Story => storyAt(s.id, s.flags);
+  for (const ally of ALLIES) collect(ally.if);
+  const memoKey = (s: S): string => {
+    const flags = s.flags.filter((f) => routing.has(f) || f.startsWith('key:')).sort();
+    return `${s.id}|${flags.join(',')}|${[...s.passed].sort().join(',')}`;
+  };
+  const at = (s: S): Story => {
+    const st = new Story(host);
+    st.resume({ id: s.id, flags: s.flags, timer: -1, log: [], complete: false, ending: '' });
+    return st;
+  };
   const talkOut = (st: Story): boolean => {
     for (let i = 0; i < 200 && st.line >= 0 && !st.choosing; i++) st.advance();
     return st.choosing;
   };
-  const seen = new Set<string>();
+  const seen = new Set<string>(), reached = new Set<string>();
   const walk = (s: S): void => {
     const k = memoKey(s);
     if (seen.has(k)) return;
     seen.add(k);
-    for (const key of needs.get(s.id) ?? []) if (!s.flags.includes(`key:${key}`)) problems.add(`${s.id} reached without ${key} via [${s.flags.filter((f) => f.startsWith('key:'))}]`);
+    reached.add(s.id);
+    visit(s.id, s.flags, s.passed);
     const b = BEAT[s.id];
     const probe = at(s);
     const offered = talkOut(probe) ? probe.choices.length : 0;
@@ -401,21 +438,33 @@ check('key_every_route', () => {
       for (let i = 0; i < 200 && st.line >= 0; i++) st.advance();
       if (o) st.settle(o);
       routeEdges++;
-      if (!st.complete) walk({ id: st.id, flags: [...st.flags] });
+      let passed = s.passed;
+      if (st.interlude) {
+        const gate = st.id;
+        hearGate(st);
+        ok(!st.continueStory(), `${gate} should wait for its goals`);
+        funds += 2500;
+        st.noteJob();
+        st.update(0);
+        ok(st.goalsMet && st.continueStory(), `${gate} should open when its goals are met`);
+        hearGate(st);
+        equal(st.current?.id, gate);
+        passed = new Set([...passed, gate]);
+      }
+      if (!st.complete) walk({ id: st.id, flags: [...st.flags], passed });
     }
   };
   for (const a of ['', 'cold', 'warm', 'doubt']) for (const t of ['', 'suspicious', 'trusting']) for (const ship of ['ship_fighter', 'ship_shuttle', 'ship_transport']) {
-    const st = new Story(KEY_HOST);
+    const st = new Story(host);
     st.begin([a, t, ship].filter(Boolean), []);
-    walk({ id: st.id, flags: [...st.flags] });
+    walk({ id: st.id, flags: [...st.flags], passed: new Set() });
   }
-  const session = new Story(KEY_HOST);
+  const session = new Story(host);
   session.start('crew_call');
-  walk({ id: session.id, flags: [...session.flags] });
+  walk({ id: session.id, flags: [...session.flags], passed: new Set() });
   console.log(`  ${seen.size} states, ${routeEdges} steps`);
-  for (const id of needs.keys()) ok([...seen].some((k) => k.startsWith(`${id}|`)), `${id} was never reached`);
-  ok(!problems.size, [...problems].join('\n'));
-});
+  return reached;
+}
 
 check('key_sector_lock', () => {
   // Ember Reach (codes), Azure Spur (clearance), the Maw (chart): refused without, open with.
@@ -613,6 +662,246 @@ check('free_play_unchanged', () => {
   // And a running campaign still starts with only the home sector open.
   inWorld({ id: 'call' }, (w) => { ok(w.campaignRuns()); ok(!w.unlocked(1) && !w.unlocked(2) && !w.unlocked(3) && !w.unlocked(4)); });
 });
+
+function enterGate(st: Story, id = 'deacon_price', flags: string[] = [], earned = 600, jobs = 1): void {
+  st.active = true;
+  st.resume({ id, flags, timer: -1, log: [], complete: false, ending: '',
+    interlude: { by: INTERLUDES[id].contact, earned, jobs, t: 0, next: INTERLUDES[id].checkIn, hush: false } });
+}
+
+function hearGate(st: Story): void {
+  for (let i = 0; i < 30 && st.interlude && st.talking && !st.choosing; i++) { st.chars = 999; st.advance(); }
+}
+
+function crewGate(w: World): { coop: CoopStory; guest: Pilot } {
+  // Use the fight fixture's world with a two-pilot party, as on an authoritative session host.
+  const guest = w.addPilot({ cls: w.host.ship.cls });
+  Object.assign(w, { coopStory: true });
+  return { coop: new CoopStory(w), guest };
+}
+
+check('gate_no_bypass', () => inWorld('off', (w) => {
+  const { coop, guest } = crewGate(w);
+  enterGate(w.story);
+  w.host.ship.setUpgrades([1, 0, 0, 0]);
+  guest.ship.setUpgrades([1, 0, 0, 0]);
+  const st = w.story;
+  let score = 0;
+  w.storyRating = () => score;
+  ok(!st.continueStory());
+  ok(!coop.goOn(w.host) && !coop.goOn(guest));
+
+  score = Math.ceil(gateBar('deacon_price', w.difficulty, 0) * w.storyScale);
+  const save = st.snapshot();
+  st.resume({ ...save, interlude: { ...save.interlude!, hush: true } });
+  st.update(st.interlude!.checkIn);
+  hearGate(st);
+  ok(st.choosing && st.choices[0].act === 'ready');
+  score = 0;
+  ok(!coop.vote(w.host, 0) && !coop.vote(guest, 0));
+  for (let i = 0; i < 3; i++) {
+    w.story.update(w.story.interlude!.checkIn);
+    ok(st.text.startsWith('[GATE deacon_price]'));
+    ok(st.text.includes(st.missing()[0]), 'the check-in says what is missing');
+    const mirror = new Story(KEY_HOST);
+    mirror.fromRecord(st.record());
+    mirror.fromChannel(st.channel([]));
+    equal(mirror.text, st.text, 'the guest sees the resolved check-in');
+    hearGate(st);
+    ok(st.interlude && !st.choosing && !st.talking);
+  }
+}));
+
+check('gate_met_calls', () => inWorld('off', (w) => {
+  w.difficulty = D_NORMAL;
+  enterGate(w.story);
+  w.host.ship.setUpgrades([1, 0, 0, 0]);
+  w.storyRating = () => gateBar('deacon_price', w.difficulty, 0);
+  ok(w.story.goalsMet);
+  w.story.update(INTERLUDE_MIN);
+  ok(w.story.talking && w.story.speaker === 'deacon' && /busy/i.test(w.story.text));
+  hearGate(w.story);
+  equal(w.story.current?.id, 'deacon_price');
+}));
+
+check('gate_lines_name_missing', () => {
+  for (const [id, d] of Object.entries(INTERLUDES)) {
+    ok(d.gate.length > 0, id);
+    for (const line of d.gate) ok((typeof line === 'string' ? line : line.say).includes('{missing}'), id);
+  }
+});
+
+check('gate_busy_call_loses_goal', () => inWorld('off', (w) => {
+  const st = w.story;
+  enterGate(st);
+  w.host.ship.setUpgrades([1, 0, 0, 0]);
+  w.storyRating = () => gateBar('deacon_price', w.difficulty, 0);
+  st.update(INTERLUDE_MIN);
+  ok(st.talking && /busy/i.test(st.text));
+  w.storyRating = () => 0;
+  hearGate(st);
+  ok(st.interlude && !st.talking && !st.current);
+  st.update(st.interlude.checkIn - INTERLUDE_MIN);
+  ok(st.text.startsWith('[GATE deacon_price]'));
+}));
+
+check('gate_old_hush_ready', () => inWorld('off', (w) => {
+  const { coop, guest } = crewGate(w);
+  const st = w.story;
+  enterGate(st);
+  w.host.ship.setUpgrades([1, 0, 0, 0]);
+  guest.ship.setUpgrades([1, 0, 0, 0]);
+  const met = Math.ceil(gateBar('deacon_price', w.difficulty, 0) * w.storyScale);
+  w.storyRating = () => met;
+  const save = st.snapshot();
+  st.resume({ ...save, interlude: { ...save.interlude!, hush: true } });
+  const checkIn = st.interlude!.checkIn;
+  const offer = (): void => {
+    st.update(checkIn);
+    hearGate(st);
+    deepEqual(st.choices.map((c) => c.text), ['READY.', 'NOT YET.']);
+  };
+
+  offer();
+  w.storyRating = () => 0;
+  equal(st.choose(0), null);
+  ok(!coop.vote(w.host, 0) && !coop.vote(guest, 0));
+  st.update(0);
+  ok(st.text.startsWith('[GATE deacon_price]') && !st.choosing);
+  hearGate(st);
+
+  w.storyRating = () => met;
+  offer();
+  equal(st.choose(1)?.act, 'wait');
+  hearGate(st);
+  ok(st.interlude && !st.talking);
+  equal(st.current, null);
+
+  offer();
+  equal(st.choose(0)?.act, 'ready');
+  hearGate(st);
+  equal(st.current?.id, 'deacon_price');
+}));
+
+check('gate_ready_reply_loses_goal', () => inWorld('off', (w) => {
+  const st = w.story;
+  enterGate(st);
+  w.host.ship.setUpgrades([1, 0, 0, 0]);
+  w.storyRating = () => gateBar('deacon_price', w.difficulty, 0);
+  const save = st.snapshot();
+  st.resume({ ...save, interlude: { ...save.interlude!, hush: true } });
+  st.update(st.interlude!.checkIn);
+  hearGate(st);
+  equal(st.choose(0)?.act, 'ready');
+  ok(st.replying);
+  w.storyRating = () => 0;
+  hearGate(st);
+  ok(st.interlude && !st.current && !st.talking);
+}));
+
+check('gate_first_upgrade', () => inWorld('off', (w) => {
+  enterGate(w.story);
+  w.host.ship.setUpgrades([0, 0, 0, 0]);
+  equal(w.storyKit().upgrades, 0);
+  w.loadFits(w.host, [{ weapon: W_LASER, tier: 2 }]);
+  equal(w.storyKit().upgrades, 1);
+  ok(w.story.goals.find((g) => g.text.startsWith('FIT'))?.done);
+}));
+
+check('gate_coop_sum', () => {
+  const bar = gateBar('deacon_price', D_NORMAL, 0);
+  const rung = purchaseLadder('deacon_price').find(({ score, loadout }) =>
+    score < bar && 2 * score > bar * (1 + PARTY_HULL) && loadout.upgrades.some((level) => level > 0));
+  ok(rung, 'a loadout below the solo bar but enough for each pilot in a pair');
+  inWorld('off', (w) => {
+    w.difficulty = D_NORMAL;
+    enterGate(w.story);
+    const fit = (p: Pilot): void => {
+      p.ship.setUpgrades(rung.loadout.upgrades);
+      w.loadFits(p, rung.loadout.guns);
+      ok(rating(loadoutOf(p.ship, false)) < bar);
+    };
+    fit(w.host);
+    ok(!w.story.goalsMet);
+    const { guest } = crewGate(w);
+    fit(guest);
+    equal(w.storyRating(), 2 * rung.score);
+    ok(w.storyRating() > bar * w.storyScale && w.story.goalsMet);
+  }, rung.loadout.cls);
+});
+
+/** A QUICK table may omit an entire difficulty. Exercise the mapping with a temporary row in that case. */
+function withGateRow(id: GateId, diff: number, entries: number, test: () => void): void {
+  const rows = GATE_BARS[id].bars, row = rows[diff];
+  if (row.length < entries) {
+    const sample = gateBar('deacon_price', D_NORMAL, 0);
+    rows[diff] = Array.from({ length: entries }, (_, i) => sample + (diff + 1) * (entries - i));
+  }
+  try { test(); } finally { rows[diff] = row; }
+}
+
+function ratingTarget(st: Story): number {
+  const goal = st.goals.find((g) => g.text.startsWith('SHIP RATING '));
+  ok(goal, 'live rating goal');
+  ok(goal.n !== undefined, 'calibrated rating bar');
+  return goal.n;
+}
+
+check('gate_difficulty', () => inWorld('off', (w) => {
+  enterGate(w.story);
+  withGateRow('deacon_price', D_EASY, 1, () => withGateRow('deacon_price', D_HARD, 1, () => {
+    for (const difficulty of [D_EASY, D_HARD]) {
+      w.difficulty = difficulty;
+      equal(ratingTarget(w.story), gateBar('deacon_price', difficulty, 0));
+    }
+  }));
+}));
+
+check('gate_allies', () => inWorld('off', (w) => {
+  const difficulty = GATE_BARS.trench_run.bars.findIndex((row) =>
+    Number.isFinite(row[0]) && Number.isFinite(row[4]) && row[0] !== row[4]);
+  ok(difficulty >= 0, 'a calibrated difficulty distinguishes zero and four allies');
+  w.difficulty = difficulty;
+  const targets = [0, 4].map((k) => {
+    enterGate(w.story, 'trench_run', [...ALLY_FLAGS[k]]);
+    equal(storyAllies(w.story.flags).count, k);
+    const target = ratingTarget(w.story);
+    equal(target, gateBar('trench_run', difficulty, k));
+    return target;
+  });
+  notEqual(targets[0], targets[1]);
+}));
+
+check('gate_nan_bar', () => inWorld('off', (w) => {
+  const rows = GATE_BARS.trench_run.bars;
+  const row = rows[D_NORMAL];
+  rows[D_NORMAL] = [row[0], NaN];
+  try {
+    w.difficulty = D_NORMAL;
+    enterGate(w.story, 'trench_run', [...ALLY_FLAGS[4]]);
+    w.host.ship.hull = w.host.ship.hullMax;
+    w.storyRating = () => 1e6;
+    deepEqual(w.story.missing(), ['SHIP RATING BAR UNAVAILABLE']);
+    ok(!w.story.continueStory());
+  } finally {
+    rows[D_NORMAL] = row;
+  }
+}));
+
+check('gate_save', () => inWorld('off', (w) => {
+  w.difficulty = D_NORMAL;
+  enterGate(w.story);
+  w.host.ship.setUpgrades([1, 0, 0, 0]);
+  w.storyRating = () => 0;
+  const save = JSON.parse(JSON.stringify(w.saveState()));
+  w.loadState(save);
+  ok(w.story.interlude && !w.story.continueStory());
+  w.storyRating = () => gateBar('deacon_price', w.difficulty, 0);
+  ok(w.story.continueStory());
+  hearGate(w.story);
+  equal(w.story.current?.id, 'deacon_price');
+}));
+
 
 console.log(failures ? `${failures} FAILED` : 'OK');
 if (failures) process.exitCode = 1;

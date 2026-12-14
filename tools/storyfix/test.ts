@@ -25,7 +25,8 @@ import type { SaveData } from '../../src/game/save';
 import { BEAT, BEATS, STORY_PAY, Story, storyPay, type StoryHost } from '../../src/game/story';
 import { SURFACES, SURFACE_BASE } from '../../src/world/surface';
 import { C_FIGHTER, C_FRIGATE } from '../../src/game/races';
-import { DIFFICULTIES } from '../../src/game/difficulty';
+import { DIFFICULTIES, D_NORMAL } from '../../src/game/difficulty';
+import { GATE_BARS, gateBar } from '../../src/game/gateBars';
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
@@ -328,10 +329,21 @@ check(/settled|paid/i.test(linesOf('end_legacy', ['tallow:settled']).join(' ')),
 
 // ---- 6: The Living -----------------------------------------------------------------------------
 console.log('Chapter 6:');
+function finishChapterSixGate(w: World): void {
+  const rows = GATE_BARS.ghost_signal.bars;
+  if (!rows[w.difficulty].length) rows[w.difficulty] = [gateBar('deacon_price', D_NORMAL, 0)];
+  w.storyRating = () => gateBar('ghost_signal', w.difficulty, 0);
+  w.host.ship.hull = w.host.ship.hullMax;
+  w.host.credits += 1000;
+  w.story.noteJob();
+  w.story.update(0.1);
+}
 {
   const w = at('end_escape', ['trench_run:ok', 'hunted:fail', 'reyes_honest']);
   talk(w);
   check(!w.story.complete && w.story.id === 'ghost_signal' && !!w.story.interlude, 'the Chapter 5 close starts an interlude');
+  check(!w.storyContinue(w.host), 'the Chapter 6 interlude requires its goals');
+  finishChapterSixGate(w);
   w.storyContinue(w.host);
   while (w.story.interlude && w.story.talking) {
     w.story.chars = 999;
@@ -346,7 +358,9 @@ console.log('Chapter 6:');
   check(!old.story.complete && !!old.story.interlude && !old.story.talking, 'an old ending loads into a quiet interlude');
   tick(old, 12);
   check(old.story.talking && old.story.speaker === 'razz', 'twenty seconds later Razz checks in');
-  talk(old, 'READY.');
+  talk(old);
+  check(!!old.story.interlude && !old.story.choosing, 'the old ending check-in keeps the gate in place');
+  finishChapterSixGate(old);
   talk(old, 'FIND CORWIN');
   const approach = (name: string): void => {
     const st = old.stations.find((q) => q.def.name === name)!;

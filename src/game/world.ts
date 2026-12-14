@@ -46,7 +46,7 @@ import { berthAxes, berthClearance, berthGlide, dockColumns, dockPartBounds, typ
 import { dockPointsOf, emitParts, makeParts, poseParts, type DockPointDef, type StationPart } from './stationParts';
 import { GOODS, G_CONTRABAND, G_FUEL, G_MINERALS, G_TECH, G_WEAPONS, Market, ST_DEN, ST_MILITARY, ST_MINING, ST_REFINERY, ST_RESEARCH, ST_SENSOR, ST_SHIPYARD, ST_TRADING, generateMissions, type Mission } from './economy';
 import { SKIMMER_SHIELD, type KeyId } from './keys';
-import { ALLIES, INTERLUDE_PAY, Story, newCampaign, spawnTag, type Spawn, type StoryChannel, type StoryHost, type StoryRecord } from './story';
+import { INTERLUDE_PAY, Story, newCampaign, spawnTag, storyAllies, type Spawn, type StoryChannel, type StoryHost, type StoryRecord } from './story';
 import { CoopStory } from './coopStory';
 import { Tutorial, type Lesson } from './tutorial';
 import { MANEUVER_COST, MANEUVER_DUR, MANEUVER_NAME, type ManeuverKind } from './maneuvers';
@@ -6587,8 +6587,7 @@ export class World implements StoryHost {
     const p = this.host.ship;
     const race: Record<string, number> = { reyes: R_HELIOS, reyes_one: R_HELIOS, mara: R_OSSAR, deacon: R_MORVAK, tallow: R_MORVAK };
     let n = 0;
-    for (const a of ALLIES) {
-      if (!this.story.test(a.if)) continue;
+    for (const a of storyAllies(this.story.flags).allies) {
       for (const kind of a.ships) {
         const ang = this.rnd() * TAU, d = 500 + n * 90;
         const s = this.placeShip(this.makeShip(race[a.id] ?? R_HELIOS, kind === 'frigate' ? C_FRIGATE : C_FIGHTER, ROLE_PATROL), p.x + Math.sin(ang) * d, p.y + Math.cos(ang) * d, p.heading);
@@ -6712,17 +6711,17 @@ export class World implements StoryHost {
     return this.host.credits;
   }
 
-  /** What an interlude's goals read (story.ts Goal): the hull flown, its system upgrade levels, the hull whole. */
-  storyKit(): { cls: number; upgrades: number; repaired: boolean } {
-    // (In a session, the party's: every pilot's hull, upgrades and repairs count, so the weakest of them is read.)
-    let cls = Infinity, upgrades = Infinity, repaired = true;
+  /** Fitted upgrade levels and full repairs, measured for the least equipped pilot in the story party. */
+  storyKit(): { upgrades: number; repaired: boolean } {
+    let upgrades = Infinity, repaired = true;
     for (const q of this.storyParty()) {
       const p = q.ship;
-      cls = Math.min(cls, p.cls);
-      upgrades = Math.min(upgrades, p.upgrades.reduce((a, b) => a + b, 0));
+      const systems = p.upgrades.reduce((a, b) => a + b, 0);
+      const guns = q.hardpoints().reduce((n, h) => n + Math.max(0, (h.fit?.tier ?? 1) - 1), 0);
+      upgrades = Math.min(upgrades, systems + guns);
       repaired &&= p.hull >= p.hullMax;
     }
-    return { cls, upgrades, repaired };
+    return { upgrades, repaired };
   }
 
   /** What an interlude counts as earned: the party's credits together (in single player, Razz's). */

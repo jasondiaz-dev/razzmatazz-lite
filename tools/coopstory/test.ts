@@ -382,6 +382,12 @@ let ilSave: SessionSave | null = null;
   B.ship.hull = B.ship.hullMax;
   check(!kitHurt && hw.storyKit().repaired, 'hull at 100% reads every pilot\'s hull (BEN\'s half hull keeps it from being met)');
   r.keepHulls = true;
+  check(!hw.storyContinue(hw.host) && !ben.w.storyContinue(ben.w.local), 'the gate refuses both host and guest CONTINUE');
+  A.credits += 200;
+  hw.story.noteJob();
+  for (const p of hw.storyParty()) p.ship.setUpgrades([3, 3, 3, 3]);
+  r.run(0.5);
+  check(hw.story.goalsMet && ben.w.story.goalsMet, 'the host shares the cleared gate with guests');
   // CONTINUE THE STORY: BEN alone is not enough; with ADA it is a majority.
   check(ben.w.storyContinue(ben.w.local), "BEN asks to CONTINUE THE STORY from the journal");
   r.run(0.6);
@@ -854,7 +860,7 @@ console.log("The party's count, on a stand-in world (net-2, net-3, net-5, vote-2
   const host = P(1), g1 = P(2), g2 = P(3), g3 = P(4);
   let party = [host, g1, g2], funds = 5000, said = -1, busy = false, rang = 0;
   const st = {
-    choosing: false, readyCheck: false, serial: 10, id: 'il0', interlude: null as unknown, coop: null as CoopVotes | null, choices: [] as Opt[],
+    choosing: false, readyCheck: false, goalsMet: true, serial: 10, id: 'il0', interlude: null as unknown, coop: null as CoopVotes | null, choices: [] as Opt[],
     resetFunds(): void { /* */ }, continueStory(): boolean { if (busy) return false; rang++; return true; },
   };
   const fw = { story: st, host, storyParty: () => party, funds: () => funds, chooseReply: (i: number) => { said = i; st.choosing = false; } } as unknown as World;

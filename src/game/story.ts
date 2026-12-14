@@ -27,6 +27,8 @@
 import { SPREAD } from '../world/sector';
 import { KEYS, KEY_IDS, keyFlag, type KeyId } from './keys';
 import { RACES } from './races';
+import { D_NORMAL } from './difficulty';
+import { GATE_BARS, type GateId } from './gateBars';
 
 /** ('hive': go down into a planet's hive on foot and carry out what is sealed in its heart; the world reports 'uncovered'.) */
 /** ('trench': fly the Seam on the Spindle and hit the Bellows while it is open (game/trench.ts); the world reports 'vent' or 'woke'.) */
@@ -171,6 +173,20 @@ export const ALLIES: Ally[] = [
   { id: 'tallow', name: "TALLOW'S DEN FIGHTER", if: 'tallow_paid', ships: ['fighter', 'fighter'] },
   { id: 'jax', name: "JAX STRAND'S CORSAIR", if: 'jax:trust', ships: ['fighter'] },
 ];
+/** The allies and number of ships a route brings to a capital fight. */
+export function storyAllies(flags: ReadonlySet<string>): { allies: Ally[]; count: number } {
+  const allies = ALLIES.filter((a) => matches(a.if, (k) => flags.has(k)));
+  return { allies, count: allies.reduce((n, a) => n + a.ships.length, 0) };
+}
+
+/** Match a choice, line, or ally's condition. */
+function matches(cond: Cond, has: (flag: string) => boolean): boolean {
+  return cond.split('|').some((alt) => alt.split('&').every((t) => {
+    const k = t.trim();
+    return k.startsWith('!') ? !has(k.slice(1)) : has(k);
+  }));
+}
+
 /** Both conditions (each may have alternatives): the alternatives multiplied out, as Cond has no brackets. */
 function all(a: Cond, b: Cond): Cond {
   return a.split('|').flatMap((x) => b.split('|').map((y) => `${x}&${y}`)).join('|');
@@ -1051,17 +1067,17 @@ export const START = 'call';
 // ---- Interludes: the story pauses between chapters (docs/pacing.md) -------------------------------
 
 /**
- * Something to do while the story waits. 'earn': credits earned since the pause began; 'contract': contracts
- * and side jobs finished since then; 'hull': fly a hull of this class or bigger (races.ts CLASSES: 4 frigate,
- * 5 destroyer); 'upgrade': system upgrade levels fitted to the ship flown now; 'repair': the hull at 100%.
- * None is required: they are what the next chapter will ask of Razz.
+ * What the story requires before the next chapter. Earnings and jobs count from the start of the pause.
  */
-export interface Goal { kind: 'earn' | 'contract' | 'hull' | 'upgrade' | 'repair'; n: number; text: string }
+export type Goal =
+  | { kind: 'earn' | 'contract' | 'upgrade' | 'repair'; n: number; text: string }
+  | { kind: 'rating'; gate: GateId }
+  | { kind: 'key'; key: KeyId; n: number; text: string };
 
 /**
  * A pause before a beat (keyed by the beat it waits before). The last beat's contact says why there is time
- * (`close`); the next beat's contact calls when Razz is ready: when Razz chooses to go on (`call`), once the
- * goals are met (`busy`), or after a long while, asking (`check`: READY / NOT YET). Never a gate.
+ * (`close`); the next beat's contact calls when the requirements are met (`call` or `busy`).
+ * A check-in while requirements remain uses `gate`.
  */
 export interface InterludeDef {
   /** Taken only when this holds (on the flags as the last beat ended). */
@@ -1077,6 +1093,7 @@ export interface InterludeDef {
   checkIn: number;
   busy: Line[];
   call: Line[];
+  gate: Line[];
   check: Line[];
   goReply: Line[];
   waitReply: Line[];
@@ -1085,11 +1102,11 @@ export interface InterludeDef {
 }
 
 const GOAL_REPAIR: Goal = { kind: 'repair', n: 1, text: 'REPAIR YOUR HULL TO 100%' };
-const GOAL_FRIGATE: Goal = { kind: 'hull', n: 4, text: 'FLY A FRIGATE OR BIGGER (SHIPYARD)' };
-const GOAL_DESTROYER: Goal = { kind: 'hull', n: 5, text: 'FLY A DESTROYER OR BIGGER (SHIPYARD)' };
+const ratingGoal = (gate: GateId): Goal => ({ kind: 'rating', gate });
+const keyGoal = (key: KeyId): Goal => ({ kind: 'key', key, n: 1, text: `HOLD ${KEYS[key].name}` });
 const earn = (n: number): Goal => ({ kind: 'earn', n, text: `EARN ${n} CR` });
 const jobs = (n: number): Goal => ({ kind: 'contract', n, text: n === 1 ? 'FINISH A CONTRACT OR SIDE JOB' : `FINISH ${n} CONTRACTS OR SIDE JOBS` });
-const kit = (n: number): Goal => ({ kind: 'upgrade', n, text: n === 1 ? 'FIT A SYSTEM UPGRADE (UPGRADES)' : `FIT ${n} LEVELS OF SYSTEM UPGRADES (UPGRADES)` });
+const kit = (n: number): Goal => ({ kind: 'upgrade', n, text: n === 1 ? 'FIT A GUN OR SYSTEM UPGRADE' : `FIT ${n} LEVELS OF GUN OR SYSTEM UPGRADES` });
 
 export const INTERLUDES: Record<string, InterludeDef> = {
   // Chapter 1 to 2: Deacon watches before he talks.
@@ -1100,7 +1117,8 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       "Deacon's people saw you dock. He won't talk to anyone fresh off an estate call until he's sure nobody followed you.",
       "Give him a few days. Work like the courier you are, earn a little, keep your head down. He'll call you.",
     ],
-    goals: [earn(600), jobs(1)],
+    goals: [earn(600), jobs(1), kit(1), ratingGoal('deacon_price')],
+    gate: ['[GATE deacon_price] deacon: still needed - {missing}'],
     busy: ["Heard you've been busy. Hauling, paying your way, nobody on your tail. Alright. We can talk."],
     call: ["You're keen, I'll give you that. Nobody followed you that I can see. Alright."],
     check: ["It's Deacon. I've watched you long enough. Want to talk now, or keep working a while?"],
@@ -1119,7 +1137,8 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       "You made Korrex. Your request is on Reyes's desk now, and the Navy moves at the speed of paperwork. Days, kid.",
       'Let the heat from that tail die down. Fly some honest work: Reyes reads records.',
     ],
-    goals: [earn(1000), jobs(1), GOAL_REPAIR],
+    goals: [earn(1000), jobs(1), GOAL_REPAIR, keyGoal('codes')],
+    gate: ['[GATE reyes] reyes: still needed - {missing}'],
     busy: ['This is Commander Reyes. Your record crossed my desk. Clean contracts, debts paid. Unusual, for one of Vann\'s. Come in.'],
     call: ["This is Commander Reyes. My office tells me you've been asking after me. Very well."],
     check: ['Commander Reyes. Your request has cleared. Shall we talk now, or do you have business elsewhere?'],
@@ -1139,6 +1158,7 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       "Let the heat die down and earn some coin, kid. Her prices aren't cheap. She'll send for you.",
     ],
     goals: [earn(1200), jobs(1), GOAL_REPAIR],
+    gate: ['[GATE broker] tallow: still needed - {missing}'],
     busy: ["My little birds say you've been busy, dear, and paying your way. Come in, come in."],
     call: ['Impatient, dear? Good. Impatience pays my rent.'],
     check: ["Mother Tallow, dear. The heat's off you. Shall we do business, or are you still counting your coin?"],
@@ -1159,7 +1179,8 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       { if: 'glasswake:ok', say: '[CH3 glasswake] Locke needs time to compare the archive readings with the fragment.' },
       'Whatever is in it, people have died for it. Get yourself a ship that can take a hit before it is read.',
     ],
-    goals: [earn(2000), jobs(1), GOAL_FRIGATE],
+    goals: [earn(2000), jobs(1), keyGoal('skimmer'), ratingGoal('archivist')],
+    gate: ['[GATE archivist] locke: still needed - {missing}'],
     busy: ["Razz? I hear you've been busy, and that you're flying something with teeth now. Good. You may want it."],
     call: ["Razz? I'm not done with the fragment, but I'm done enough."],
     check: ["The fragment is decoded, mostly. Do you want to hear it now?"],
@@ -1178,7 +1199,8 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       'The Combine lost face at Graxis. They will regroup before they come at you again, and they will come.',
       'Use the time. A better hull, better shields. When they call, I want you able to say no.',
     ],
-    goals: [earn(2500), jobs(1), kit(1), GOAL_REPAIR],
+    goals: [earn(2500), jobs(1), GOAL_REPAIR, ratingGoal('offer')],
+    gate: ['[GATE offer] halvarn: still needed - {missing}'],
     busy: ['This channel is not one you gave out, Razz. Indulge me a moment.'],
     call: ['Ah. You have been expecting me, I think.'],
     check: ['A patient man would wait longer, Razz. I am not one. Shall we talk?'],
@@ -1191,19 +1213,35 @@ export const INTERLUDES: Record<string, InterludeDef> = {
   },
   // Chapter 5, before the Ashgrave arc: Locke works out how to reach Halvarn behind the Spindle's ward.
   trench_run: {
-    // (Not after ONE LAST CALL: the cache opens within the hour, and Razz is already late.)
-    if: '!sold_out',
     contact: 'locke', checkIn: 480,
     why: "HALVARN HAS GONE TO GROUND AT GRAXIS BEHIND SOMETHING LOCKE CALLS A WARD. LOCKE NEEDS DAYS TO WORK OUT A WAY IN. THEN IT IS THE ASHGRAVE: A DESTROYER AND UPGRADES ARE RECOMMENDED.",
     close: [
-      "Halvarn's gone to ground at Graxis, behind something Locke calls a ward. Locke needs a few days to work out how we get at him.",
-      "His cutters will take as long. Use the time, Razz: a destroyer, upgrades, a sound hull. When Locke calls, it'll be the Ashgrave.",
+      { if: '!sold_out', say: "Halvarn's gone to ground at Graxis, behind something Locke calls a ward. Locke needs a few days to work out how we get at him." },
+      { if: '!sold_out', say: "His cutters will take as long. Use the time, Razz: a destroyer, upgrades, a sound hull. When Locke calls, it'll be the Ashgrave." },
+      { if: 'sold_out', say: '[INTERLUDE trench_run sold-out] locke tells Razz to prepare for the Ashgrave' },
     ],
-    goals: [GOAL_DESTROYER, kit(2), GOAL_REPAIR],
-    busy: ["Razz, it's Locke. Mara says you've been at the shipyards. Good. I've found the way in, and I'd rather you went in armed."],
-    call: ["Razz, it's Locke. You're ready early. Good. I've found the way in."],
-    check: ['Locke here. I know how to reach him. Do you want to go now, or do you need longer?'],
-    goReply: ["Then here's how."], waitReply: ["I'll keep watching Graxis. His cutters are slow."],
+    goals: [jobs(1), GOAL_REPAIR, ratingGoal('trench_run')],
+    gate: ['[GATE trench_run] locke: still needed - {missing}'],
+    busy: [
+      { if: '!sold_out', say: "Razz, it's Locke. Mara says you've been at the shipyards. Good. I've found the way in, and I'd rather you went in armed." },
+      { if: 'sold_out', say: '[INTERLUDE trench_run sold-out] locke confirms the ship is ready for the Seam' },
+    ],
+    call: [
+      { if: '!sold_out', say: "Razz, it's Locke. You're ready early. Good. I've found the way in." },
+      { if: 'sold_out', say: '[INTERLUDE trench_run sold-out] locke answers the call and gives the way in' },
+    ],
+    check: [
+      { if: '!sold_out', say: 'Locke here. I know how to reach him. Do you want to go now, or do you need longer?' },
+      { if: 'sold_out', say: '[INTERLUDE trench_run sold-out] locke asks whether Razz is ready for the Seam' },
+    ],
+    goReply: [
+      { if: '!sold_out', say: "Then here's how." },
+      { if: 'sold_out', say: '[INTERLUDE trench_run sold-out] locke gives the way in' },
+    ],
+    waitReply: [
+      { if: '!sold_out', say: "I'll keep watching Graxis. His cutters are slow." },
+      { if: 'sold_out', say: '[INTERLUDE trench_run sold-out] locke acknowledges the delay' },
+    ],
     offer: {
       who: 'SHIPYARD DELTA', deliver: 'THE OSSAR AT SHIPYARD DELTA OWED CORWIN. THEY PAY OVER THE RATE FOR THIS RUN.',
       bounty: 'COMBINE OUTRIDERS ARE PROBING THE LANES ROUND GRAXIS. THE OSSAR PAY OVER THE BOUNTY TO SEE THEM GONE.',
@@ -1215,7 +1253,8 @@ export const INTERLUDES: Record<string, InterludeDef> = {
     contact: 'razz', checkIn: 120,
     why: '[CH6 ghost_signal] There is time to repair and earn credits before heading home.',
     close: ['[CH6 ghost_signal] The Chapter 5 contact closes the call.'],
-    goals: [GOAL_REPAIR, earn(1000)],
+    goals: [GOAL_REPAIR, earn(1000), jobs(1), ratingGoal('ghost_signal')],
+    gate: ['[GATE ghost_signal] razz: still needed - {missing}'],
     busy: ['[CH6 ghost_signal] Razz is ready to head home.'],
     call: ['[CH6 ghost_signal] Razz sets a course for Kestrel Haven.'],
     check: ['[CH6 ghost_signal] Razz considers whether it is time to head home.'],
@@ -1321,8 +1360,10 @@ export interface StoryHost {
   funds?(): number;
   /** What an interlude counts as earned: in a session, the whole party's credits (any rise in them); else `funds`. */
   partyFunds?(): number;
-  /** What an interlude's goals read: the class of hull flown, system upgrade levels fitted, the hull at 100%. */
-  storyKit?(): { cls: number; upgrades: number; repaired: boolean };
+  /** Fitted upgrade levels and whether the hull is at 100%. */
+  storyKit?(): { upgrades: number; repaired: boolean };
+  readonly difficulty?: number;
+  readonly storyScale?: number;
   /** The party's summed ship rating (rating.ts), read by the chapter gates. */
   storyRating?(): number;
 }
@@ -1454,7 +1495,7 @@ export class Story {
   /** An interlude: the story waits before beat `id` (INTERLUDES), with what Razz has done meanwhile. */
   private il: InterludeSave | null = null;
   /** What an interlude has on the channel: why there is time ('close'), the contact's call, or the check-in. */
-  private ilPhase: 'wait' | 'close' | 'call' | 'check' = 'wait';
+  private ilPhase: StoryChannel['ilPhase'] | 'gate' = 'wait';
   /** What the check-in's answer does, once its reply has been heard. */
   private ilAct: 'ready' | 'wait' | null = null;
   /** Credits on hand last frame (-1: not read yet): what an interlude counts as earned. */
@@ -1520,17 +1561,34 @@ export class Story {
   }
 
   /** An interlude's goals, live: what each asks, whether it is done, and how far along ('420/600', or ''). */
-  get goals(): { text: string; done: boolean; progress: string }[] {
+  get goals(): (StoryChannel['goals'][number] & { n?: number })[] {
     if (this.mirror) return this.interlude ? this.wiredGoals : [];
     const d = this.interlude, il = this.il;
     if (!d || !il) return [];
     const k = this.host.storyKit?.();
     const of = (have: number, n: number) => ({ done: have >= n, progress: `${Math.min(Math.floor(have), n)}/${n}` });
     return d.goals.map((g) => {
+      if (g.kind === 'rating') {
+        const difficulty = this.host.difficulty ?? D_NORMAL;
+        const allies = g.gate === 'trench_run' || g.gate === 'ghost_signal' ? storyAllies(this.flags).count : 0;
+        const row = GATE_BARS[g.gate].bars[difficulty];
+        const n = row?.[Math.max(0, Math.min(row.length - 1, Math.floor(allies)))];
+        if (!Number.isFinite(n)) {
+          return { text: 'SHIP RATING BAR UNAVAILABLE', done: false, progress: '' };
+        }
+        const target = n * (this.host.storyScale ?? 1);
+        const have = this.host.storyRating?.() ?? 0;
+        return { n, text: `SHIP RATING ${have} / ${Math.ceil(target)}`, done: have >= target, progress: '' };
+      }
       const r = g.kind === 'earn' ? of(il.earned, g.n) : g.kind === 'contract' ? of(il.jobs, g.n) : g.kind === 'upgrade' ? of(k?.upgrades ?? 0, g.n)
-        : g.kind === 'hull' ? { done: (k?.cls ?? 0) >= g.n, progress: '' } : { done: !!k?.repaired, progress: '' };
+        : { done: g.kind === 'key' ? this.hasKey(g.key) : !!k?.repaired, progress: '' };
       return { text: g.text, ...r };
     });
+  }
+
+  /** What still keeps this chapter from opening. */
+  missing(): string[] {
+    return this.goals.filter((g) => !g.done).map((g) => g.progress ? `${g.text} (${g.progress})` : g.text);
   }
 
   /** Every goal of the interlude is met. */
@@ -1551,12 +1609,13 @@ export class Story {
 
   /**
    * Razz chooses to go on (the journal's CONTINUE THE STORY): the contact calls now, and the next beat follows.
-   * False if there is no interlude, or a call is already on the channel.
+   * False if the chapter is gated, there is no interlude, or a call is already on the channel.
    */
   continueStory(): boolean {
     const d = this.interlude;
-    if (this.mirror) { if (!d) return false; this.relay?.('go'); return true; }
-    if (!d || (this.line >= 0 && this.ilPhase !== 'close')) return false;
+    if (!d || !this.goalsMet) return false;
+    if (this.mirror) { this.relay?.('go'); return true; }
+    if (this.line >= 0 && this.ilPhase !== 'close') return false;
     this.ring(d.call, 'call');
     return true;
   }
@@ -1662,11 +1721,7 @@ export class Story {
 
   /** Whether a condition holds on the story's flags, romance lean, or the host's pilot and crew. */
   test(cond?: Cond): boolean {
-    if (!cond) return true;
-    return cond.split('|').some((alt) => alt.split('&').every((t) => {
-      const k = t.trim();
-      return k.startsWith('!') ? !this.hasFlag(k.slice(1)) : this.hasFlag(k);
-    }));
+    return !cond || matches(cond, (k) => this.hasFlag(k));
   }
 
   private hasFlag(k: string): boolean {
@@ -1713,8 +1768,9 @@ export class Story {
   }
 
   private substitute(text: string, reply = false): string {
-    return text.replace(/\{(razz|fullname|FULLNAME|crew)\}/g, (_, token: string) => {
+    return text.replace(/\{(razz|fullname|FULLNAME|crew|missing)\}/g, (_, token: string) => {
       if (token === 'razz') return 'Razz';
+      if (token === 'missing') return this.missing().join(', ');
       if (token === 'crew') {
         const names = (this.host.storyCrew?.() ?? []).map((name) =>
           Array.from(name.replace(/[{}\u0000-\u001f\u007f]/g, '').trim()).slice(0, 16).join('')).filter(Boolean);
@@ -2086,7 +2142,7 @@ export class Story {
   }
 
   /** The interlude's contact comes on the channel: a call that goes on to the next beat, or the check-in. */
-  private ring(ls: Line[], phase: 'call' | 'check'): void {
+  private ring(ls: Line[], phase: 'call' | 'check' | 'gate'): void {
     this.script = this.resolveLines(ls);
     if (!this.script.length) this.script = ['...'];
     this.ilPhase = phase;
@@ -2113,27 +2169,27 @@ export class Story {
     if (this.mode === 'reply') {
       const a = this.ilAct;
       this.ilAct = null;
-      if (a === 'ready') { this.leave(); return; }
+      if (a === 'ready' && this.goalsMet) { this.leave(); return; }
       this.hangUp();
       this.ilPhase = 'wait';
       this.il.hush = true;
       this.il.next = this.il.t + d.checkIn;
       return;
     }
-    if (this.ilPhase === 'check') {
+    if (this.ilPhase === 'check' && this.goalsMet) {
       this.offered = [{ text: 'READY.', reply: d.goReply, act: 'ready' }, { text: 'NOT YET.', reply: d.waitReply, act: 'wait' }];
       this.mode = 'choice';
       this.choiceSel = 0;
       return;
     }
-    if (this.ilPhase === 'call') { this.leave(); return; }
+    if (this.ilPhase === 'call' && this.goalsMet) { this.leave(); return; }
     this.hangUp();
     this.ilPhase = 'wait';
   }
 
   private chooseInterlude(i: number): Choice | null {
     const c = this.offered[i];
-    if (this.mode !== 'choice' || !c) return null;
+    if (this.mode !== 'choice' || !c || (c.act === 'ready' && !this.goalsMet)) return null;
     this.ilAct = c.act === 'ready' ? 'ready' : 'wait';
     this.mode = 'reply';
     this.said = c.text;
@@ -2159,9 +2215,19 @@ export class Story {
       this.lastFunds = f;
     }
     il.t += dt;
+    if (this.ilPhase === 'check' && this.choosing && !this.goalsMet) {
+      this.ring(d.gate, 'gate');
+      il.next = il.t + d.checkIn;
+    }
     if (this.line >= 0 || this.host.storyFlying?.() === false) return;
     if (!il.hush && il.t >= INTERLUDE_MIN && this.goalsMet) this.ring(d.busy, 'call');
-    else if (il.t >= il.next) this.ring(d.check, 'check');
+    else if (il.t >= il.next) {
+      if (this.goalsMet) this.ring(d.check, 'check');
+      else {
+        this.ring(d.gate, 'gate');
+        il.next = il.t + d.checkIn;
+      }
+    }
   }
 
   /** Settle the current beat as if its mission had gone this way (the route tests and the debug console). */
@@ -2226,9 +2292,9 @@ export class Story {
   channel(tags: [number, string][]): StoryChannel {
     return {
       line: this.line, script: this.line >= 0 ? this.script.slice() : [], mode: this.mode, said: this.said, offered: this.offered.map((c) => c.text),
-      serial: this.serial, ready: this.ready, asking: this.asking, live: this.live, ilPhase: this.ilPhase,
+      serial: this.serial, ready: this.ready, asking: this.asking, live: this.live, ilPhase: this.ilPhase === 'gate' ? 'check' : this.ilPhase,
       timer: this.timer < 0 ? -1 : Math.ceil(this.timer), kills: this.kills, flash: [this.flashSeq, this.flashOk ? 1 : 0, this.flashText],
-      goals: this.goals, vote: this.coop, tags,
+      goals: this.goals.map(({ text, done, progress }) => ({ text, done, progress })), vote: this.coop, tags,
     };
   }
 

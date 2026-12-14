@@ -2,11 +2,10 @@
  * Story interludes (docs/pacing.md): the main story pauses between chapters so Razz can trade, take jobs and
  * upgrade.
  *   - each chapter break (and before the Ashgrave arc) starts an
- *     interlude, and the next call waits; none sits inside a timed beat; none after ONE LAST CALL;
- *   - CONTINUE THE STORY resumes at once; meeting the goals brings the call; the long check-in asks, and NOT YET
- *     keeps waiting;
+ *     interlude, and the next call waits; including after ONE LAST CALL; none sits inside a timed beat;
+ *   - CONTINUE THE STORY requires every goal; meeting them brings the call; the long check-in explains the gate;
  *   - the journal's entry and the HUD's line; goals checked off from real play in a World (credits, a contract
- *     put up for the story, a hull bought, an upgrade, a repair); the contract board's nudge;
+ *     put up for the story, an upgrade, a repair, ship rating); the contract board's nudge;
  *   - the interlude saved and loaded; an old mid-beat save meets the interlude at the next break;
  *   - every beat and ending still reachable, walking the graph through the interludes; no story in co-op.
  *
@@ -22,7 +21,8 @@ import { World } from '../../src/game/world';
 import type { SaveData } from '../../src/game/save';
 import { BEAT, BEATS, CONTACTS, INTERLUDES, INTERLUDE_MIN, INTERLUDE_PAY, START, Story, type Outcome, type StoryHost } from '../../src/game/story';
 import { interludeLine, journalEntries } from '../../src/game/quests';
-import { CLASSES } from '../../src/game/races';
+import { D_NORMAL } from '../../src/game/difficulty';
+import { GATE_BARS, gateBar, type GateId } from '../../src/game/gateBars';
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
@@ -32,14 +32,30 @@ let failures = 0;
 const check = (ok: boolean, msg: string): void => { if (!ok) { failures++; console.error(`FAIL: ${msg}`); } else console.log(`  ok  ${msg}`); };
 
 // ---- a story on its own, with a host whose numbers the test sets ---------------------------------
-const kit = { cls: 0, upgrades: 0, repaired: false };
+const kit = { upgrades: 0, repaired: false };
+let shipRating = 0;
 let funds = 1000;
 let flying = true;
 const host: StoryHost = {
   spawnStoryShips: () => true, distanceTo: () => Infinity, storyReward: (c) => { funds += c; }, storyFailed: () => {}, storyDismiss: () => {},
-  storyClock: () => true, storyFlying: () => flying, funds: () => funds, storyKit: () => ({ ...kit }),
+  storyClock: () => true, storyFlying: () => flying, funds: () => funds, storyKit: () => ({ ...kit }), storyRating: () => shipRating,
 };
-function reset(): void { kit.cls = 0; kit.upgrades = 0; kit.repaired = false; funds = 1000; flying = true; }
+function reset(): void { kit.upgrades = 0; kit.repaired = false; shipRating = 0; funds = 1000; flying = true; }
+
+// The QUICK calibration omits some gates. Supply a test-only row there so the pacing suite can play through them.
+for (const gate of Object.keys(GATE_BARS) as GateId[]) {
+  const rows = GATE_BARS[gate].bars;
+  if (!rows[D_NORMAL].length) rows[D_NORMAL] = [gateBar('deacon_price', D_NORMAL, 0)];
+}
+
+function finishGoals(st: Story): void {
+  funds += 2500;
+  kit.upgrades = 1;
+  kit.repaired = true;
+  shipRating = 1e6;
+  st.noteJob();
+  st.update(0.25);
+}
 function at(id: string, flags: string[] = []): Story {
   const st = new Story(host);
   st.resume({ id, flags, timer: -1, log: [], complete: false, ending: '' });
@@ -90,11 +106,17 @@ for (const [from, flags, to, o, pick] of BREAKS) {
   check(!st.talking && st.current === null && st.timer < 0 && !st.fighting, '  and the next call waits (no objective, no clock, nobody sent in)');
 }
 {
-  // After ONE LAST CALL the cache opens within the hour: no pause there.
+  // The sold-out route also has to prepare for the Ashgrave.
   reset();
   const st = at('last_call', ['sold_out', 'double_cross:ok']);
   finish(st);
-  check(st.current?.id === 'trench_run' && !st.interlude, 'after ONE LAST CALL: straight on to the Seam (the cache opens within the hour)');
+  check(st.interlude === INTERLUDES.trench_run && st.current === null, 'after ONE LAST CALL: the gate holds before the Seam');
+  hear(st);
+  check(!st.continueStory(), '  the sold-out route must meet the goals');
+  finishGoals(st);
+  check(st.continueStory(), '  the sold-out route can call once ready');
+  hear(st);
+  check(st.current?.id === 'trench_run' && !st.interlude, '  then the Seam begins');
   // Inside chapters: no interlude.
   for (const [from, o] of [['call', 'ok'], ['deacon_price', 'ok'], ['tail', 'fail'], ['reyes', 'ok'], ['broker', 'ok'], ['archivist', 'ok'], ['graxis_run', 'fail'], ['cache_lost', 'ok'], ['hunted', 'ok'], ['trench_run', 'ok'], ['rally', 'ok'], ['ghost_signal', 'ok'], ['event_horizon', 'ok']] as [string, Outcome][]) {
     const q = at(from);
@@ -121,7 +143,7 @@ for (const [from, flags, to, o, pick] of BREAKS) {
   check(true, 'timed beats run their clocks with no interlude inside them');
 }
 
-console.log('CONTINUE THE STORY resumes at once:');
+console.log('CONTINUE THE STORY requires every goal:');
 {
   reset();
   const st = at('reyes');
@@ -129,8 +151,9 @@ console.log('CONTINUE THE STORY resumes at once:');
   check(st.current?.id === 'glasswake', 'Reyes released the file: Glasswake Archive is next');
   finish(st);
   check(st.interlude === INTERLUDES.archivist, 'after Glasswake: an interlude before the archivist');
-  // Never a hard gate: at once, even while the closing lines are still on the channel.
-  check(st.continueStory(), 'CONTINUE works at once');
+  check(!st.continueStory(), 'CONTINUE waits for missing goals');
+  finishGoals(st);
+  check(st.continueStory(), 'CONTINUE works once the goals are met');
   check(st.talking && st.speaker === 'locke', '  Dr. Locke calls');
   hear(st);
   check(st.current?.id === 'archivist' && !st.interlude, '  and the archivist beat begins');
@@ -144,7 +167,7 @@ console.log('Meeting the goals brings the call:');
   const st = at('deacon_meet');
   finish(st);
   hear(st);
-  check(st.goals.length === 2 && st.goals.every((g) => !g.done), `goals: ${st.goals.map((g) => g.text).join('; ')}`);
+  check(st.goals.length === 4 && st.goals.every((g) => !g.done), `goals: ${st.goals.map((g) => g.text).join('; ')}`);
   funds += 400;
   run(st, 1);
   check(st.goals[0].progress === '400/600' && !st.goals[0].done, 'credits earned count (400/600)');
@@ -154,7 +177,10 @@ console.log('Meeting the goals brings the call:');
   run(st, 1);
   check(st.goals[0].done, 'spending does not undo what was earned (650/600)');
   st.noteJob();
-  check(st.goals[1].done && st.goalsMet, 'a finished job checks off the last goal');
+  check(st.goals[1].done && !st.goalsMet, 'a finished job checks off the contract goal');
+  kit.upgrades = 1;
+  shipRating = gateBar('deacon_price', D_NORMAL, 0);
+  check(st.goalsMet, 'the upgrade and rating complete the gate');
   flying = false;
   run(st, INTERLUDE_MIN + 5);
   check(!st.talking, 'no call while Razz is docked');
@@ -163,18 +189,18 @@ console.log('Meeting the goals brings the call:');
   check(st.talking && st.speaker === 'deacon' && /busy/i.test(st.text), `in flight Deacon calls: "${st.text}"`);
   hear(st);
   check(st.current?.id === 'deacon_price' && st.talking, "  and Deacon's beat begins");
-  // Never at once: goals met when the interlude begins still wait a little.
+  // A newly completed gate still waits for the usual minimum before calling.
   reset();
-  kit.cls = 5; kit.upgrades = 4; kit.repaired = true;
   const q = at('mara_run');
   finish(q);
   hear(q);
-  check(q.goalsMet && !q.talking, 'already in a destroyer with upgrades: goals met, but no call at once');
+  finishGoals(q);
+  check(q.goalsMet && !q.talking, 'all goals met, but no call at once');
   run(q, INTERLUDE_MIN + 1);
   check(q.talking && q.speaker === 'locke', '  Dr. Locke calls a little later');
 }
 
-console.log('The long check-in asks; NOT YET keeps waiting:');
+console.log('The long check-in explains what is required:');
 {
   reset();
   const st = at('mara_run');
@@ -186,19 +212,11 @@ console.log('The long check-in asks; NOT YET keeps waiting:');
   run(st, 6);
   check(st.talking && st.speaker === 'locke', 'then Dr. Locke checks in');
   hear(st);
-  check(st.choosing && st.choices.map((c) => c.text).join('/') === 'READY./NOT YET.', 'READY or NOT YET');
-  st.choose(1);
+  check(!st.choosing && !st.talking && st.interlude === d, 'the gate closes the channel without a READY choice');
+  finishGoals(st);
+  check(st.talking, 'meeting the goals brings the call after a check-in');
   hear(st);
-  check(!st.talking && st.interlude === d && st.current === null, 'NOT YET: the story keeps waiting');
-  kit.cls = 5; kit.upgrades = 2; kit.repaired = true;
-  run(st, 60);
-  check(!st.talking, '  (and after NOT YET the goals do not bring a call: only the check-ins)');
-  run(st, d.checkIn);
-  check(st.talking, 'it asks again later');
-  hear(st);
-  st.choose(0);
-  hear(st);
-  check(st.current?.id === 'trench_run', 'READY: on to the Seam');
+  check(st.current?.id === 'trench_run', 'after the call: on to the Seam');
 }
 
 console.log('The Chapter 6 interlude waits the same way:');
@@ -209,6 +227,7 @@ console.log('The Chapter 6 interlude waits the same way:');
   check(!st.complete && st.interlude === INTERLUDES.ghost_signal, 'the Chapter 5 close starts an interlude');
   check(st.label === 'CH 6 THE LIVING', '  the save slot shows Chapter 6');
   hear(st);
+  finishGoals(st);
   st.continueStory();
   hear(st);
   check(!st.complete && st.current?.id === 'ghost_signal', 'CONTINUE: chapter 6 begins');
@@ -297,7 +316,8 @@ console.log('Every beat and ending reachable through the interludes:');
         pauses++;
         if (st.timer >= 0 || st.fighting) bad++;
         hear(st);
-        st.continueStory();
+        finishGoals(st);
+        if (!st.continueStory()) bad++;
         hear(st);
       }
       if (st.complete) { endings.add(st.ending); continue; }
@@ -352,9 +372,9 @@ function launch(w: World): void {
   check(interludeLine(w) === 'STORY: DEACON WILL CALL WHEN YOU ARE READY - J', `  the HUD: ${interludeLine(w)}`);
   wTalk(w);
   const e = journalEntries(w, w.local)[0];
-  check(e.group === 'STORY' && e.title === 'INTERLUDE: DEACON WILL CALL' && e.status === '0/2', `  the journal: ${e.title} ${e.status}`);
+  check(e.group === 'STORY' && e.title === 'INTERLUDE: DEACON WILL CALL' && e.status === 'REQUIRED 0/4', `  the journal: ${e.title} ${e.status}`);
   check(e.lines.some((l) => l.startsWith('[ ] EARN 600 CR')) && e.lines.some((l) => l.startsWith('[ ] FINISH A CONTRACT')), `  goals listed: ${e.lines.filter((l) => l.startsWith('[')).join(' | ')}`);
-  check(/WHO WILL|WILL CALL WHEN YOU ARE READY/.test(e.lines.join(' ')) && /DEACON WANTS TO BE SURE/.test(e.lines[0]), '  who will call and why there is time');
+  check(e.lines.some((l) => /DEACON WANTS TO BE SURE/.test(l)) && w.story.missing()[0].startsWith('EARN 600 CR'), '  the first unmet goal and why there is time');
   // Something to do: the board leans toward the story.
   const alpha = w.stations.find((q) => q.def.name === 'TRADINGPOST ALPHA')!;
   w.dock(w.host, alpha);
@@ -376,8 +396,9 @@ function launch(w: World): void {
   const g = w.story.goals;
   check(g[1].done && (g[0].done === m.reward >= 600), `  goals from real play: ${g.map((x) => `${x.text} ${x.done ? 'X' : x.progress}`).join('; ')}`);
   w.local.credits += 600;
+  w.host.ship.setUpgrades([3, 3, 3, 3]);
   tick(w, 0.2);
-  check(w.story.goalsMet && journalEntries(w, w.local)[0].status === '2/2', '  more credits: every goal checked');
+  check(w.story.goalsMet && journalEntries(w, w.local)[0].status === 'REQUIRED 4/4', '  more credits and a refit: every goal checked');
   check(!w.story.talking, '  no call while docked');
   // A save in the interlude keeps it.
   const saved = JSON.parse(JSON.stringify(w.saveState())) as SaveData;
@@ -391,32 +412,26 @@ function launch(w: World): void {
   check(w.story.current?.id === 'tail' || w.story.current?.id === 'deacon_price', `  and the story goes on (${w.story.current?.id})`);
 }
 {
-  // Before chapter 4: a frigate, bought; an upgrade fitted; a hull repaired (the chapter 4 to 5 interlude).
+  // Before chapter 4: a live rating; before chapter 5: a hull repaired.
   const w = worldAt('reyes');
   wTalk(w);
   wTalk(w);
   goTo(w, 'GLASSWAKE ARCHIVE');
   check(w.story.interlude === INTERLUDES.archivist, 'Glasswake: the interlude before the archivist');
-  const hullGoal = (): boolean => w.story.goals.find((x) => x.text.startsWith('FLY A FRIGATE'))!.done;
-  check(!hullGoal(), `  not yet in a frigate (flying a ${w.local.ship.def.name})`);
-  const yard = w.stations.find((q) => q.def.yard.includes(w.local.ship.race) || q.def.yard.length)!;
-  w.dock(w.host, yard);
-  w.local.credits += 20000;
-  const race = yard.def.yard[0];
-  const r = w.buyShip(w.host, race, 4);
-  check(r.startsWith('PURCHASED') && hullGoal(), `  ${r}: the hull goal checks off`);
+  const ratingGoal = () => w.story.goals.find((x) => x.text.startsWith('SHIP RATING'))!;
+  const bar = gateBar('archivist', w.difficulty, 0);
+  check(ratingGoal().text === `SHIP RATING ${w.storyRating()} / ${bar}`, '  the rating reads the current ship and calibrated bar');
+  w.host.ship.setUpgrades([3, 3, 3, 3]);
+  check(ratingGoal().done === (w.storyRating() >= bar), '  the rating goal follows a refit');
   const v = worldAt('hive_lost', ['hive:fail']);
   wTalk(v);
   check(v.story.interlude === INTERLUDES.offer, 'Locke: the interlude before Halvarn calls');
-  const up = (): boolean => v.story.goals.find((x) => x.text.startsWith('FIT A SYSTEM'))!.done;
   const rep = (): boolean => v.story.goals.find((x) => x.text.startsWith('REPAIR'))!.done;
   v.host.ship.hull = v.host.ship.hullMax * 0.5;
-  check(!up() && !rep(), '  no upgrade yet, the hull damaged');
+  check(!rep(), '  the hull is damaged');
   const vy = v.stations.find((q) => q.def.yard.length)!;
   v.dock(v.host, vy);
   v.local.credits += 20000;
-  const u = (v as unknown as { upgradeHull(p: unknown, line: number, next: number): string }).upgradeHull(v.host, 0, 1);
-  check(up(), `  ${u}: the upgrade goal checks off`);
   const rr = v.repair(v.host);
   check(rep(), `  ${rr}: repaired`);
   check(v.stations.some((q) => q.missions.some((m) => m.title.startsWith("MARA'S FRIENDS: "))) && Math.abs(INTERLUDE_PAY - 1.5) < 1e-9, "  the board has work from Mara's friends");
@@ -429,10 +444,10 @@ function launch(w: World): void {
   // The HUD line names each contact.
   for (const [id, d] of Object.entries(INTERLUDES)) if (!CONTACTS[d.contact] || !BEAT[id]) check(false, `${id}: unknown contact or beat`);
   check(Object.keys(INTERLUDES).length === 7, `${Object.keys(INTERLUDES).length} interludes, each before a beat with a known contact`);
-  check(INTERLUDES.archivist.goals.some((x) => x.kind === 'hull' && x.n === 4) && CLASSES[4].key === 'frigate', 'a frigate asked for before chapter 4');
-  check(INTERLUDES.trench_run.goals.some((x) => x.kind === 'hull' && x.n === 5) && CLASSES[5].key === 'destroyer', 'a destroyer before the Ashgrave arc');
+  check(INTERLUDES.archivist.goals.some((x) => x.kind === 'rating' && x.gate === 'archivist'), 'a rating required before chapter 4');
+  check(INTERLUDES.trench_run.goals.some((x) => x.kind === 'rating' && x.gate === 'trench_run'), 'a rating required before the Ashgrave arc');
   check(START === 'call', '(the story starts where it did)');
 }
 
 if (failures) { console.error(`${failures} check(s) failed.`); process.exit(1); }
-console.log('OK: the story pauses between chapters, asks, and never forces.');
+console.log('OK: the story waits at chapter gates until the requirements are met.');

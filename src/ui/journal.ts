@@ -128,16 +128,23 @@ export class Journal {
 
     // Buttons.
     const by = py + ph - 13;
+    const cl = keys('CLOSE (J)');
     if (e.mission) {
       const bw = button(fb, keys(e.tracked ? 'UNTRACK (T)' : 'TRACK (T)'), px + 6, by, 'jr:track', CYAN);
       button(fb, this.confirm ? 'SURE? PRESS AGAIN' : keys('GIVE UP (X)'), px + 10 + bw, by, 'jr:drop', this.confirm ? ALERT : DIM);
     } else if (e.group === 'STORY' && world.story.interlude) {
-      const bw = button(fb, keys(touchPrompts() ? 'CONTINUE THE STORY' : 'CONTINUE THE STORY (ENTER)'), px + 6, by, 'jr:story', GOLD);
-      // In a session the party votes to go on: how many have asked (a majority, or half with the host).
-      const c = world.story.coop;
-      if (c && c.party > 1) text(fb, `${c.cont.length}/${c.party} ASKED`, px + 10 + bw, by + 2, c.cont.includes(world.local.id) ? GOLD : DIM);
+      const missing = world.story.missing()[0];
+      if (missing) {
+        const room = Math.floor((pw - 22 - textWidth(cl)) / 4);
+        const label = missing.length > room ? `${missing.slice(0, room - 2)}..` : missing;
+        text(fb, label, px + 8, by + 2, ALERT);
+      } else {
+        const bw = button(fb, keys(touchPrompts() ? 'CONTINUE THE STORY' : 'CONTINUE THE STORY (ENTER)'), px + 6, by, 'jr:story', GOLD);
+        // In a session the party votes to go on (a majority, or half with the host).
+        const c = world.story.coop;
+        if (c && c.party > 1) text(fb, `${c.cont.length}/${c.party} ASKED`, px + 10 + bw, by + 2, c.cont.includes(world.local.id) ? GOLD : DIM);
+      }
     } else text(fb, keys('W/S OR CLICK TO SELECT'), px + 8, by + 2, DIM);
-    const cl = keys('CLOSE (J)');
     button(fb, cl, px + pw - 12 - textWidth(cl), by, 'jr:close', GOLD);
     if (this.msgT > 0 && this.msg) text(fb, this.msg.slice(0, Math.floor((pw - 16) / 4)), px + 8, by - 9, GOLD);
   }

@@ -428,15 +428,14 @@ export function journalEntries(world: World, pilot: Pilot): JournalEntry[] {
       lines: ['NO STORY IN THIS SESSION. EVERY JUMP ROUTE IS OPEN. TRADE, HUNT, SALVAGE.'], where: '', mission: null, tracked: false,
     });
   } else if (story.interlude) {
-    // Between chapters: who will call, why there is time, and what would help (none of it required).
+    // Between chapters: who will call, why there is time, and what the gate requires.
     const il = story.interlude, who = CONTACTS[il.contact]?.name ?? 'YOUR CONTACT';
     const goals = story.goals;
     out.push({
-      group: 'STORY', title: `INTERLUDE: ${who} WILL CALL`, status: `${goals.filter((g) => g.done).length}/${goals.length}`, reward: '',
+      group: 'STORY', title: `INTERLUDE: ${who} WILL CALL`, status: `REQUIRED ${goals.filter((g) => g.done).length}/${goals.length}`, reward: '',
       lines: [
+        ...goals.map((g) => `[${g.done ? 'X' : ' '}] ${g.text}${g.progress ? ` (${g.progress})` : ''}`),
         il.why,
-        `${who} WILL CALL WHEN YOU ARE READY. CONTINUE THE STORY NOW, OR GET THESE DONE FIRST (NONE IS REQUIRED):`,
-        ...goals.map((g) => `[${g.done ? 'X' : ' '}] ${g.text}${g.progress && !g.done ? ` (${g.progress})` : ''}`),
         `CONTRACT BOARDS IN PORT HAVE WORK FROM ${il.offer.who}, AND PAY OVER THE RATE.`,
         ...keyLines(world),
         ...record,

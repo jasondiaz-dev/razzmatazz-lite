@@ -52,6 +52,7 @@ export class CoopStory {
   vote(p: Pilot, i: number): boolean {
     const st = this.w.story;
     if (!st.choosing || !Number.isInteger(i) || i < 0 || i >= st.choices.length || !this.party().includes(p)) return false;
+    if (st.interlude && st.choices[i].act === 'ready' && !st.goalsMet) return false;
     this.sync();
     const was = this.votes.get(p.id);
     if (was === i) return true;
@@ -69,7 +70,7 @@ export class CoopStory {
   /** A pilot asks to CONTINUE THE STORY in an interlude. True if the ask was taken (the call comes once a majority has asked). */
   goOn(p: Pilot): boolean {
     const st = this.w.story;
-    if (!st.interlude || !this.party().includes(p)) return false;
+    if (!st.interlude || !st.goalsMet || !this.party().includes(p)) return false;
     this.syncCont();
     this.cont.add(p.id);
     this.settleCont();
@@ -118,6 +119,7 @@ export class CoopStory {
   private settleCont(): void {
     const st = this.w.story;
     if (!st.interlude || !this.cont.size) return;
+    if (!st.goalsMet) { this.cont.clear(); return; }
     const n = this.party().length, k = this.cont.size;
     if ((k * 2 > n || (k * 2 === n && this.cont.has(this.w.host.id))) && st.continueStory()) this.cont.clear();
   }

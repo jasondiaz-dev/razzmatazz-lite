@@ -28,6 +28,7 @@ compares the structure before and after your edit with all text blanked.
 - 3 to 7 lines per beat before the replies; 1 to 3 lines per reply. Short, spoken sentences.
 - Tokens, resolved by the game: `{razz}` (Razz), `{fullname}` (Rasputin or Rasputina, by the player's look),
   `{FULLNAME}` (upper case, for reply texts), `{crew}` (the co-op crew's names, e.g. "Ana and Bo").
+  Include `{missing}` in every gate check-in line. It lists the unmet goals and their progress, separated by commas.
 - Never give Razz a pronoun (no he/she/him/her for Razz). Razz can be either; the name is the only fixed thing.
 
 ## Conditions you can use

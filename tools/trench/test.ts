@@ -92,8 +92,7 @@ console.log('Every road to the Ashgrave runs down the Seam:');
     if (BEAT[from].trigger === 'talk') { for (let i = 0; i < 50 && s.talking; i++) { if (s.choosing) s.choose(0); else s.advance(); } }
     else s.settle(how as Outcome);
     check(s.id === 'trench_run', `${from} (${how}) goes to the Seam`);
-    // (Before the Ashgrave arc the story pauses, except after ONE LAST CALL: docs/pacing.md.)
-    check(!!s.interlude === (from !== 'last_call'), `  ${from === 'last_call' ? 'straight on' : 'after an interlude'}`);
+    check(!!s.interlude, '  after an interlude');
     s.skipInterlude();
     s.onEvent('vent');
     check(s.id === 'rally', `  and the Bellows hit goes on to the Ashgrave (Locke's rally first)`);
