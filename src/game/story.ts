@@ -522,6 +522,7 @@ export const BEATS: Beat[] = [
     objective: "Hear Dr. Locke out about Corwin's first ping.", trigger: 'talk',
     lines: [
       { if: 'wreck:ok', say: "You're at the Queen! Orm says your BOARDING CLAMP is fitted. He asked me to say it was free. Twice." },
+      { if: 'cache_lost:ok', say: "I've had your core put back in its cradle at Graxis. The vault is whole again, and shut." },
       'Now, before the Combine moves again: I went back through my array. Corwin pinged it twice before he died.',
       "The first came three days before Graxis, from LUMEN SHARD in the Azure Spur. From the ground.",
       "Nobody lives on the Shard. Something nests there now, and Corwin left something of his under it.",
@@ -630,7 +631,7 @@ export const BEATS: Beat[] = [
     ],
     choices: [
       { text: 'I WAS CLOSE.', reply: ['Close counts for nothing with bugs. Or with the Combine. Patch your ship.'], set: ['hive:fail'] },
-      { text: "IT'S STILL DOWN THERE.", reply: ["And it will keep. Corwin's things are patient. The Combine's people aren't."], set: ['hive:fail'] },
+      { text: "IT'S STILL DOWN THERE.", reply: ["And it will keep. Corwin built it to wait. The Combine's people won't."], set: ['hive:fail'] },
     ],
     next: 'offer',
   },
@@ -820,7 +821,7 @@ export const BEATS: Beat[] = [
     objective: 'Fly the Seam on the Spindle at Graxis and hit the Bellows while it is open.', trigger: 'trench', target: 'THE SPINDLE',
     failOnDeath: true, failText: 'THE CACHE WOKE',
     lines: [
-      "The cache in the cloud tops was only its door. The record is a ship's: the Spindle, in Graxis's ring.",
+      "The cache in the cloud tops was only a door. Behind it is a ship's drive record: the Spindle, in Graxis's ring.",
       { if: 'hunted:fail|sold_out', say: "Halvarn has docked the Ashgrave in it with your shard, and the Spindle's ward is up round him." },
       { if: '!hunted:fail&!sold_out', say: "Halvarn has docked the Ashgrave in it, cutting in without the shard. Its ward is up round him." },
       'Iskel-built, the only gate-free hull that ever worked. Brightline would bury it, then sell seats off dying worlds.',
@@ -900,7 +901,7 @@ export const BEATS: Beat[] = [
     decisive: {
       rec: 'RECOMMENDED: A DESTROYER OR BETTER, SHIELDS MK I, AND ALLIES',
       ask: ['The Ashgrave waits at the cache while my crew patch what your shot did to her generators.', 'Come when you are ready, with whoever flies beside you.'],
-      again: ['Still breathing? The Ashgrave holds at the cache. I have time. You have nerve, apparently.', 'Come back when you are ready.'],
+      again: ['Back so soon? The Ashgrave holds at the cache. I have time. You have nerve, apparently.', 'Come back when you are ready.'],
       waiting: 'THE ASHGRAVE WAITS AT THE CACHE',
       readyReply: ['Then come and die like your uncle.'],
       waitReply: ['Patch, pray, call your friends. I will be here.'],
@@ -979,7 +980,8 @@ export const BEATS: Beat[] = [
     objective: 'Hear Dr. Locke out.', trigger: 'talk', next: 'ghost_signal',
     lines: [
       { if: '!trench_run:fail', say: 'Razz? Thank the stars. Your beacon is on my array, and the Ashgrave is not.' },
-      { if: 'trench_run:fail', say: "Razz? You're clear of the Spindle. Good. I watched its ward flare from here." },
+      { if: 'trench_run:fail&!trench_run:conceded', say: "Razz? You're clear of the Spindle. Good. I watched its ward flare from here." },
+      { if: 'trench_run:conceded', say: "Razz? You pulled back in time. Good. I'd rather have you than the Spindle." },
       { if: OPENED, say: 'Halvarn opened the cache inside the Spindle and took the Ashgrave out past its ward. The Combine owns it now.' },
       { if: `trench_run:fail&${NO_SHARD}`, say: "He couldn't open the cache without your shard. He cut what he could from the Spindle and ran." },
       { if: all('!trench_run:fail', HAS_SHARD), say: 'The Ashgrave jumped out with the shard. The cache is still shut, but he holds the key to it.' },
@@ -1217,7 +1219,7 @@ export const BEATS: Beat[] = [
       { if: '!sold_out', say: "Mara's on the other line. She says she'll forgive me by spring. She said it holding a spanner." },
       { if: 'sold_out', say: "Mara isn't on the line. Give her time. I had to." },
       { if: 'tallow_paid|tallow:settled&ashgrave:ok', say: "Tallow's already selling copies 'at cost, dear'. I have never been so proud, or so robbed." },
-      { if: 'tallow:refused', say: "Tallow's selling copies too, and charging you double. She did say she'd remember." },
+      { if: 'tallow:refused', say: "Tallow's selling copies too, and charging you double. She never forgets a slight." },
       { if: 'choice:split', say: "Your crew didn't all vote the same, I noticed. Good. Nobody should agree about a thing like this." },
     ],
     choices: [{ text: 'LET THEM BUILD', reply: [
@@ -1319,7 +1321,7 @@ export const BEATS: Beat[] = [
       { if: 'deacon_trust|deacon_paid', say: "Deke sat with his engine off for an hour. Then: 'I took their money once. I won't take it twice.'" },
       { if: '!sold_out', say: 'Mara said she was not angry. She said it three times.' },
       { if: 'sold_out', say: "Mara didn't call. I didn't expect her to." },
-      { if: 'jax:trust', say: "Strand said he'd have kept firing if I'd let him. I said I know. Unreliable, but honest." },
+      { if: 'jax:trust', say: "Strand said he'd have fought for him if I'd let him. I said I know. Unreliable, but honest." },
       { if: 'crew', say: '{crew} said nothing all the way home. It was the good kind of silence.' },
     ],
     choices: [{ text: 'GO HOME', reply: [
@@ -2706,7 +2708,7 @@ export class Story {
    * if one was playing. Its ships come again, with what was left on its clock. A save from before the story branched has
    * only its place on the original twelve-beat line.
    */
-  resume(save: StorySave | null, legacyBeat = 0, legacyComplete = false): void {
+  resume(save: StorySave | null, legacyBeat = 0, legacyComplete = false, session = false): void {
     this.il = null;
     this.ilPhase = 'wait';
     this.lastFunds = -1;
@@ -2723,7 +2725,7 @@ export class Story {
       for (const f of save.flags ?? []) this.flags.add(f);
       if (save.keys === undefined) {
         const stage = RETIRED_BEATS.includes(save.id) ? 11 : BEAT[save.id]?.stage ?? 0;
-        this.restoreLegacyKeys(stage, save.complete);
+        this.restoreLegacyKeys(stage, save.complete, session);
       }
       for (const k of save.paid ?? []) this.paid.add(k);
       const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(99, Math.floor(v))) : 0;
@@ -2780,12 +2782,14 @@ export class Story {
   }
 
   /** Keep the access an old campaign had before key grants were recorded. */
-  private restoreLegacyKeys(stage: number, complete: boolean): void {
+  private restoreLegacyKeys(stage: number, complete: boolean, session = false): void {
     for (const key of KEY_IDS) {
       // (Ember Reach opened at stage 3 in master; the others by their heldFrom. The skimmer dive and the clamp only matter in
       // beats from those stages on, and the skimmer's shield bonus must not reach an early save.)
       const from = key === 'codes' ? 3 : key === 'chart' ? 11 : KEYS[key].heldFrom;
-      if (complete || stage >= from) this.flags.add(keyFlag(key));
+      // (Master opened every route in a session at any stage: an old session save keeps the route keys, never the bonuses.)
+      const route = key === 'codes' || key === 'clearance' || key === 'chart';
+      if (complete || stage >= from || (session && route)) this.flags.add(keyFlag(key));
     }
   }
 

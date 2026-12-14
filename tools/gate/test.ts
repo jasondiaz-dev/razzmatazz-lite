@@ -632,6 +632,9 @@ check('key_skimmer_shield', () => {
   inWorld({ id: 'end_open', complete: true, flags: ['key:skimmer'] }, (w) => {
     w.update(0.02);
     equal(w.host.ship.shieldK, 1.15, 'the skimmer stays fitted after the ending');
+    // (A guest's mirror reads the same bonus for its rating lines: it never fits shields itself.)
+    Object.assign(w, { mirror: true });
+    ok(w.storySkimmer(), "a guest's mirror still counts the skimmer after the ending");
   });
 });
 
@@ -664,6 +667,17 @@ check('key_old_save', () => {
   }
   inWorld({ id: 'offer', old: true }, (w) => ok(w.keyHeld('clamp')));
   inWorld({ id: 'ashgrave', old: true }, (w) => ok(w.keyHeld('clamp')));
+  // A session save from before keys: master opened every route in a session, so it keeps the route keys (Cinder Veil has
+  // none and opens by stage, as in a new session), but never the skimmer's or the clamp's bonuses early.
+  for (const [id, expected] of [['reyes', [true, true, true, false, true]], ['hunted', [true, true, true, true, true]]] as const) {
+    inWorld({ id: 'tail' }, (w) => {
+      w.story.resume({ id, flags: [], timer: -1, log: [], complete: false, ending: '' }, 0, false, true);
+      deepEqual(SECTORS.map((_, i) => w.unlocked(i)), [...expected], `${id}: an old session keeps its routes`);
+      if (id === 'reyes') ok(!w.story.flags.has('key:skimmer') && !w.story.flags.has('key:clamp'), 'no early bonuses');
+      w.story.resume({ id, keys: 1, flags: [], timer: -1, log: [], complete: false, ending: '' }, 0, false, true);
+      equal(w.unlocked(4), false, `${id}: a new session save keeps the chart lock`);
+    });
+  }
 });
 
 check('free_play_unchanged', () => {

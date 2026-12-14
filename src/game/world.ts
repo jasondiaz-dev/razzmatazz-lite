@@ -1594,7 +1594,7 @@ export class World implements StoryHost {
     d.routes.forEach((v, i) => { this.routesOpen[i] = v; });
     this.wreckLoot = new Map(d.wreckLoot);
     this.wreckFound = new Set(d.wreckFound);
-    if (this.story.active) this.story.resume(d.story ?? null, d.beat, d.complete);
+    if (this.story.active) this.story.resume(d.story ?? null, d.beat, d.complete, this.multiplayer);
     if (!this.story.active || this.multiplayer) this.routesOpen.fill(true);
     // Loading the sector puts the host's side jobs back into it (their contracts are already on the books).
     this.loadSector(d.sector, false);
@@ -6283,7 +6283,7 @@ export class World implements StoryHost {
   /** Whether the campaign's cloud-skimmer field contributes to ship rating. */
   storySkimmer(): boolean {
     return this.campaignRuns() ? this.story.hasKey('skimmer')
-      : this.story.complete && !this.mirror && this.story.flags.has(keyFlag('skimmer'));
+      : this.story.complete && this.story.flags.has(keyFlag('skimmer'));
   }
 
   storyRating(): number {
