@@ -37,6 +37,7 @@ import { CONTACTS, chapterOfStage, clockText, type CoopVotes } from '../game/sto
 import { KEYS } from '../game/keys';
 import { SECTORS } from '../world/sector';
 import { sectorDef } from '../world/surface';
+import { REC_TAG_W, drawRecTag, recordingFx } from './recordingFx';
 import { Portrait, PH, PW, RACE_LOOKS, contactPortrait, personLook } from './portraits';
 import { dash } from './cockpit/pages';
 import { TRADER_VOICES, pickLine } from './traderLines';
@@ -1504,8 +1505,14 @@ export function drawComms(fb: FrameBuffer, world: World, time: number, dt: numbe
   // Clicking the panel moves the conversation on (the replies sit on top of it).
   region(px, py, pw, ph, choosing ? 'panel' : 'comms');
   // The speaker, live: blinking, lip-synced to the typewriter, with comms static between lines.
-  if (!cockpit) contactPortrait(speaker).draw(fb, px + 4, py + 4, col, dt, time, full, story.chars);
+  if (!cockpit) {
+    contactPortrait(speaker).draw(fb, px + 4, py + 4, col, dt, time, full, story.chars);
+    if (story.recording) recordingFx(fb, px + 4, py + 4, time);
+  }
   text(fb, contact.name, px + tx, py + 4, col);
+  // A recording says so, beside the name (the status mark below gives way if the two do not both fit).
+  const tagX = px + tx + textWidth(contact.name) + 5, recTag = story.recording && tagX + REC_TAG_W <= px + pw - 4;
+  if (recTag) drawRecTag(fb, tagX, py + 3);
   if (saidRow) text(fb, `YOU: ${story.said}`, px + tx, py + 12, GOLD);
   // Typewriter text, wrapped exactly like the full line so words don't jump.
   let left = shown.length;
@@ -1541,7 +1548,7 @@ export function drawComms(fb: FrameBuffer, world: World, time: number, dt: numbe
     const status = c ? coopStatus(story.readyCheck, c) : '';
     const picked = world.storyVoted(world.local);
     if (!picked && hint) text(fb, hint, px + pw - 6 - textWidth(hint), py + ph - 9, DIM);
-    if (status && (picked || tx + textWidth(contact.name) + 8 + textWidth(status) <= pw - 6)) {
+    if (status && (picked || tx + textWidth(contact.name) + 8 + (recTag ? REC_TAG_W + 5 : 0) + textWidth(status) <= pw - 6)) {
       text(fb, status, px + pw - 6 - textWidth(status), picked ? py + ph - 9 : py + 4, GOLD);
     }
   } else if (story.chars >= full.length && Math.floor(time * 2.5) % 2 === 0) text(fb, keys('ENTER >'), px + pw - 32, py + ph - 9, GOLD);

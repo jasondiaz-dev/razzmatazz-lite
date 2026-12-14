@@ -19,6 +19,7 @@ import { hex, mix } from '../../render/color';
 import { BPM } from '../../audio/music';
 import { drawText, drawTextScaled, textWidth } from '../font';
 import { contactPortrait, PH, PW } from '../portraits';
+import { REC_TAG_W, drawRecTag, recordingFx } from '../recordingFx';
 import type { CockpitView } from '../cockpit';
 import { h32, type Style, type Widget } from './kit';
 import { PAGE_CODE, PAGE_ICON, P_COM, P_CRG, P_DMG, P_NAV, P_SHIP, P_TAC, P_TGT, P_WPN, dash, pageOf } from './pages';
@@ -783,7 +784,9 @@ function pageCom(L: Look, v: CockpitView, cx: number, cy: number, cw: number, ch
   let tx = cx;
   if (c.face) {
     const p = contactPortrait(c.face);
-    p.draw(FB, cx + 1, cy + Math.max(1, Math.floor((ch - PH) / 2)), c.color, v.dt ?? 0, T, c.text, c.chars, X0, Y0, X1, Y1);
+    const fy = cy + Math.max(1, Math.floor((ch - PH) / 2));
+    p.draw(FB, cx + 1, fy, c.color, v.dt ?? 0, T, c.text, c.chars, X0, Y0, X1, Y1);
+    if (c.rec) recordingFx(FB, cx + 1, fy, T, X0, Y0, X1, Y1);
     tx = cx + PW + 4;
   } else {
     // (No face for a hail: the voice's static.)
@@ -793,11 +796,22 @@ function pageCom(L: Look, v: CockpitView, cx: number, cy: number, cw: number, ch
   }
   const savedX0 = X0;
   X0 = tx;
-  txt(c.name, tx, cy, c.color);
-  // A voice line under the name while the words come out.
+  // (On a narrow screen a long name gives up its first name's letters: "C. VANN".)
+  let name = c.name;
+  const room = Math.floor((X1 - tx + 1) / 4), sp = name.indexOf(' ');
+  if (name.length > room && sp > 1) name = `${name[0]}.${name.slice(sp)}`;
+  txt(name, tx, cy, c.color);
+  // A recording says so beside the name; on a narrow screen as plain red text where the voice line goes.
+  let tagUnder = false;
+  if (c.rec) {
+    const nameW = name.length * 4 + 3;
+    if (tx + nameW + REC_TAG_W <= X1) drawRecTag(FB, tx + nameW, cy - 1);
+    else { txt('RECORDING', tx, cy + 7, hex(0xffb4aa)); tagUnder = true; }
+  }
+  // A voice line under the name while the words come out (not under a narrow screen's tag).
   const talking = c.chars < c.text.length;
   const wy = cy + 8, ww = cx + cw - tx;
-  for (let i = 0; i < ww; i++) {
+  for (let i = 0; i < ww && !tagUnder; i++) {
     const a = talking ? Math.sin(i * 0.9 + T * 23) * Math.sin(i * 0.23 - T * 5) * 2.5 : 0;
     put(tx + i, wy + Math.round(a), talking ? L.ink : L.faint);
   }

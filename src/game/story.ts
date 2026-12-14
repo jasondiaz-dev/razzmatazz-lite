@@ -40,7 +40,11 @@ export type Spawn = 'tail' | 'enforcers' | 'boss' | 'flagship' | 'hauler' | 'vip
 /** A condition on the story's flags: 'flag', '!flag', terms joined with '&', alternatives with '|'. */
 export type Cond = string;
 /** A line on the channel, said only when its condition holds. */
-export type Line = string | { if: Cond; say: string };
+/**
+ * One spoken line: the words, or the words with a condition and/or a speaker. `who` (a CONTACTS key) puts another
+ * contact on the channel for that line; `rec` marks it a recording (the portrait shows as a fuzzy recording).
+ */
+export type Line = string | { say: string; if?: Cond; who?: string; rec?: boolean };
 /** Where the story goes: a beat id, or the first branch whose condition holds (the last should have none). */
 export type Route = string | { if?: Cond; to: string }[];
 export type Outcome = 'ok' | 'fail' | 'captured';
@@ -242,8 +246,8 @@ export const BEATS: Beat[] = [
     objective: "Answer Mara Jane's transmission.", trigger: 'talk',
     lines: [
       "Mara Jane. I flew with Corwin. {fullname}, is it? Press the brass stud on the case. He left a message.",
-      "'Kid. If you're hearing this, Telk managed one thing right. Don't open it. Not even on a dare.'",
-      "'You never opened anything that wasn't yours. That's why it's you. Sorry it's a box and not me.'",
+      { who: 'corwin', rec: true, say: "Kid. If you're hearing this, Telk managed one thing right. Don't open it. Not even on a dare." },
+      { who: 'corwin', rec: true, say: "You never opened anything that wasn't yours. That's why it's you. Sorry it's a box and not me." },
       { if: 'cold', say: "Years without a word, Telk tells me. There's the voice you missed." },
       { if: 'warm', say: 'Telk said you took it hard. Take a minute. I needed one the first time.' },
       { if: 'doubt', say: "Telk says you questioned the report. First sensible thing I've heard all morning." },
@@ -1705,6 +1709,9 @@ export interface StoryRecord {
 export interface StoryChannel {
   line: number;
   script: string[];
+  /** Each line's own speaker (a CONTACTS key; '' = the beat's contact) and recording flag, parallel to `script`. Optional: an older peer sends none. */
+  who?: string[];
+  rec?: boolean[];
   mode: 'lines' | 'choice' | 'reply';
   said: string;
   /** The replies on offer (their words). */
@@ -1773,6 +1780,9 @@ export class Story {
   line = -1;
   /** What is being said: the beat's own lines, or the contact's answer to a reply. */
   private script: string[] = [];
+  /** Per line of the script: its own speaker ('' = the beat's contact) and whether it is a recording. */
+  private scriptWho: string[] = [];
+  private scriptRec: boolean[] = [];
   private mode: 'lines' | 'choice' | 'reply' = 'lines';
   /** Highlighted reply while choosing, and the reply Razz gave (shown above the answer). */
   choiceSel = 0;
@@ -1931,6 +1941,8 @@ export class Story {
 
   /** Who is on the channel (or would be): the beat's contact; in an interlude, the side contact, who says why, or who calls. */
   get speaker(): string {
+    const own = this.line >= 0 ? this.scriptWho[this.line] : '';
+    if (own && CONTACTS[own]) return own;
     if (this.il) {
       if (this.sideBeat) return this.sideBeat.contact;
       if (this.ilPhase === 'offer' && this.offerEp) return EPISODE[this.offerEp]?.contact ?? '';
@@ -2073,6 +2085,11 @@ export class Story {
     return this.mode === 'choice' && this.asking && !this.il;
   }
 
+  /** True while the line on the channel is a recording (the portrait then shows as a fuzzy recording). */
+  get recording(): boolean {
+    return this.line >= 0 && !!this.scriptRec[this.line];
+  }
+
   /** The line on the channel right now ('' when closed). */
   get text(): string {
     return this.line >= 0 ? this.script[this.line] ?? '' : '';
@@ -2174,9 +2191,25 @@ export class Story {
     const out: string[] = [];
     for (const l of ls) {
       if (typeof l === 'string') out.push(this.substitute(l));
-      else if (this.test(l.if)) out.push(this.substitute(l.say));
+      else if (!l.if || this.test(l.if)) out.push(this.substitute(l.say));
     }
     return out;
+  }
+
+  /** Make these lines the script, keeping each line's own speaker and recording flag alongside its words. */
+  private setScript(ls: Line[]): void {
+    const text: string[] = [], who: string[] = [], rec: boolean[] = [];
+    for (const l of ls) {
+      if (typeof l === 'string') { text.push(this.substitute(l)); who.push(''); rec.push(false); }
+      else if (!l.if || this.test(l.if)) {
+        text.push(this.substitute(l.say));
+        who.push(l.who && CONTACTS[l.who] ? l.who : '');
+        rec.push(!!l.rec);
+      }
+    }
+    this.script = text;
+    this.scriptWho = who;
+    this.scriptRec = rec;
   }
 
   private substitute(text: string, reply = false): string {
@@ -2224,7 +2257,7 @@ export class Story {
       for (const k of ['shuttle', 'fighter', 'transport', 'warship']) this.flags.delete(`hull:${k}`);
       this.flags.add(`hull:${hull}`);
     }
-    this.script = this.resolveLines(b.lines);
+    this.setScript(b.lines);
     this.mode = 'lines';
     this.said = '';
     this.offered = [];
@@ -2260,7 +2293,7 @@ export class Story {
       for (const k of ['shuttle', 'fighter', 'transport', 'warship']) this.flags.delete(`hull:${k}`);
       this.flags.add(`hull:${hull}`);
     }
-    this.script = this.resolveLines(b.lines);
+    this.setScript(b.lines);
     this.mode = 'lines';
     this.said = '';
     this.offered = [];
@@ -2335,7 +2368,7 @@ export class Story {
   private openReady(): void {
     const d = BEAT[this.id]?.decisive;
     if (!d) return;
-    this.script = this.resolveLines(this.retries > 0 ? d.again : d.ask);
+    this.setScript(this.retries > 0 ? d.again : d.ask);
     if (!this.script.length) this.script = ['...'];
     this.mode = 'lines';
     this.asking = true;
@@ -2460,7 +2493,7 @@ export class Story {
     this.asking = false;
     this.mode = 'reply';
     this.said = text;
-    this.script = this.resolveLines(c.reply);
+    this.setScript(c.reply);
     if (!this.script.length) this.script = ['...'];
     this.line = 0;
     this.chars = 0;
@@ -2635,7 +2668,7 @@ export class Story {
     this.askIn = -1;
     this.logNext = null;
     this.ilAct = null;
-    this.script = quiet ? [] : this.resolveLines(d.close);
+    this.setScript(quiet ? [] : d.close);
     this.mode = 'lines';
     this.said = '';
     this.offered = [];
@@ -2658,7 +2691,7 @@ export class Story {
 
   /** The interlude's contact comes on the channel: a call that goes on to the next beat, the check-in, or a side offer. */
   private ring(ls: Line[], phase: 'call' | 'check' | 'gate' | 'offer'): void {
-    this.script = this.resolveLines(ls);
+    this.setScript(ls);
     if (!this.script.length) this.script = ['...'];
     this.ilPhase = phase;
     this.mode = 'lines';
@@ -2741,7 +2774,7 @@ export class Story {
     }
     this.mode = 'reply';
     this.said = c.text;
-    this.script = this.resolveLines(c.reply);
+    this.setScript(c.reply);
     if (!this.script.length) this.script = ['...'];
     this.line = 0;
     this.chars = 0;
@@ -2928,7 +2961,10 @@ export class Story {
   /** The channel and what goes with it, as a session's host tells its guests (`tags`: the story's ships here). */
   channel(tags: [number, string][]): StoryChannel {
     return {
-      line: this.line, script: this.line >= 0 ? this.script.slice() : [], mode: this.mode, said: this.said, offered: this.offered.map((c) => c.text),
+      line: this.line, script: this.line >= 0 ? this.script.slice() : [],
+      ...(this.line >= 0 && (this.scriptWho.some(Boolean) || this.scriptRec.some(Boolean))
+        ? { who: this.script.map((_, i) => this.scriptWho[i] ?? ''), rec: this.script.map((_, i) => !!this.scriptRec[i]) } : {}),
+      mode: this.mode, said: this.said, offered: this.offered.map((c) => c.text),
       serial: this.serial, ready: this.ready, asking: this.asking, live: this.live, ilPhase: this.ilPhase === 'gate' ? 'check' : this.ilPhase,
       timer: this.timer < 0 ? -1 : Math.ceil(this.timer), kills: this.kills, flash: [this.flashSeq, this.flashOk ? 1 : 0, this.flashText],
       goals: this.goals, vote: this.coop, tags,
@@ -2975,6 +3011,11 @@ export class Story {
     if (serial !== this.serial || line !== this.line) this.chars = 0;
     this.serial = serial;
     this.script = script;
+    this.scriptWho = script.map((_, i) => {
+      const w = Array.isArray(c.who) ? c.who[i] : '';
+      return typeof w === 'string' && Object.prototype.hasOwnProperty.call(CONTACTS, w) ? w : '';
+    });
+    this.scriptRec = script.map((_, i) => Array.isArray(c.rec) && c.rec[i] === true);
     this.line = line;
     const mode = c.mode === 'choice' || c.mode === 'reply' ? c.mode : 'lines';
     if (mode === 'choice' && this.mode !== 'choice') this.choiceSel = 0;

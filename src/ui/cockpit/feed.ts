@@ -41,7 +41,7 @@ export class CockpitFeed {
   private nearest = { b: 0, d: 0 };
   private mounts: { battery: number; reload: number; colour: number; down: boolean }[] = [];
   private wing = { out: 0, size: 0, cd: 0, down: false };
-  private comm = { face: '', name: '', color: 0, text: '', chars: 0 };
+  private comm = { face: '', name: '', color: 0, text: '', chars: 0, rec: false };
   /** The enemy pilot shouting now (main.ts sets both each frame; null: none) and how long ago it began (s). */
   shout: { text: string; name: string; color: number; race: number } | null = null;
   shoutAge = 0;
@@ -260,18 +260,18 @@ export class CockpitFeed {
   private commLine(world: World, me: Pilot): CockpitView['comm'] {
     const c = this.comm, story = world.story, who = CONTACTS[story.speaker];
     if (who && story.line >= 0 && story.text) {
-      c.face = story.speaker; c.name = who.name; c.color = hex(who.color); c.text = story.text; c.chars = story.chars;
+      c.face = story.speaker; c.name = who.name; c.color = hex(who.color); c.text = story.text; c.chars = story.chars; c.rec = story.recording;
       return c;
     }
     // An enemy pilot's shout (game/juice.ts): the speaker's race face on the COM screen. Story is above it, chat and calls below.
     const sh = this.shout;
     if (sh) {
-      c.face = `race${sh.race}`; c.name = sh.name; c.color = hex(sh.color); c.text = sh.text; c.chars = Math.max(0, this.shoutAge) * 60;
+      c.rec = false; c.face = `race${sh.race}`; c.name = sh.name; c.color = hex(sh.color); c.text = sh.text; c.chars = Math.max(0, this.shoutAge) * 60;
       return c;
     }
     const last = world.chatLog.at(-1);
     if (last && last.name !== me.name && world.time - last.time >= 0 && world.time - last.time < 5) {
-      c.face = 'razz'; c.name = last.name; c.color = hex(last.color); c.text = last.text; c.chars = (world.time - last.time) * 40;
+      c.rec = false; c.face = 'razz'; c.name = last.name; c.color = hex(last.color); c.text = last.text; c.chars = (world.time - last.time) * 40;
       return c;
     }
     for (let i = me.messages.length - 1; i >= 0; i--) {
@@ -279,7 +279,7 @@ export class CockpitFeed {
       if (m.age > 3.5) break;
       const from = m.from;
       if (from && typeof from === 'object') {
-        c.face = ''; c.name = from.label; c.color = m.color; c.text = m.text; c.chars = m.age * 40;
+        c.rec = false; c.face = ''; c.name = from.label; c.color = m.color; c.text = m.text; c.chars = m.age * 40;
         return c;
       }
     }

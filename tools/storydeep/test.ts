@@ -93,6 +93,24 @@ interface StoryText {
 const tokens = new Set(['razz', 'fullname', 'FULLNAME', 'crew', 'missing']);
 const forbiddenReplyTokens = new Set(['crew', 'razz', 'fullname']);
 
+/** Problems with the shape of one object-form line: only say/if/who/rec; who a CONTACTS key; rec a boolean. */
+function lineShapeErrors(line: object, label: string): string[] {
+  const errors: string[] = [];
+  const l = line as Record<string, unknown>;
+  for (const key of Object.keys(l)) {
+    if (!['say', 'if', 'who', 'rec'].includes(key)) errors.push(`${label}: unknown line field "${key}"`);
+  }
+  if (typeof l.say !== 'string') errors.push(`${label}: say must be a string`);
+  if (l.if !== undefined && typeof l.if !== 'string') errors.push(`${label}: if must be a string`);
+  if (l.who !== undefined && (typeof l.who !== 'string' || !Object.hasOwn(CONTACTS, l.who))) {
+    errors.push(`${label}: who "${String(l.who)}" is not a CONTACTS key`);
+  }
+  if (l.rec !== undefined && typeof l.rec !== 'boolean') errors.push(`${label}: rec must be true or false`);
+  return errors;
+}
+/** Filled by textEntries as it meets object-form lines; textLimitErrors reports them. */
+const shapeErrors: string[] = [];
+
 function* textEntries(value: unknown, path: string, chapter: number): Generator<StoryText> {
   if (typeof value === 'string') {
     yield { path, text: value, chapter };
@@ -113,8 +131,9 @@ function* textEntries(value: unknown, path: string, chapter: number): Generator<
           const linePath = `${fieldPath}[${i}]`;
           if (typeof line === 'string') yield { path: linePath, text: line, ...flags };
           else if ('say' in line) {
+            shapeErrors.push(...lineShapeErrors(line, `CH${chapter} ${linePath}`));
             yield { path: `${linePath}.say`, text: line.say, ...flags };
-            yield { path: `${linePath}.if`, text: line.if, chapter };
+            if (line.if !== undefined) yield { path: `${linePath}.if`, text: line.if, chapter };
           } else yield* textEntries(line, linePath, chapter);
         }
       } else {
@@ -149,6 +168,7 @@ function* storyText(): Generator<StoryText> {
 function covers(lines: Line[]): boolean {
   if (lines.some((line) => typeof line === 'string')) return true;
   const conds = lines.map((line) => (line as { if: string }).if);
+  if (conds.some((c) => !c)) return true;
   const atoms = [...new Set(conds.flatMap((c) => c.split(/[|&]/).map((t) => t.trim().replace(/^!/, ''))))];
   if (!atoms.length || atoms.length > 12) return false;
   const holds = (c: string, on: Set<string>) => c.split('|').some((alt) => alt.split('&').every((t) => {
@@ -233,9 +253,80 @@ function textLimitErrors(): string[] {
       console.warn(`  warn  ${describe('Razz and a pronoun appear together')}`);
     }
   }
+  errors.push(...shapeErrors);
   return errors;
 }
 
+check('line_shape', () => {
+  const ok = { say: 'Kid.', who: 'corwin', rec: true };
+  deepEqual(lineShapeErrors(ok, 'x'), []);
+  deepEqual(lineShapeErrors({ say: 'Hi.', if: 'a' }, 'x'), []);
+  deepEqual(lineShapeErrors({ say: 'Hi.', who: 'mara' }, 'x'), []);
+  equal(lineShapeErrors({ say: 'Hi.', who: 'nobody' }, 'x').length, 1);
+  equal(lineShapeErrors({ say: 'Hi.', who: 'toString' }, 'x').length, 1);
+  equal(lineShapeErrors({ say: 'Hi.', rec: 'yes' }, 'x').length, 1);
+  equal(lineShapeErrors({ say: 'Hi.', speaker: 'mara' }, 'x').length, 1);
+  // The 116-character limit still applies to a line with a speaker.
+  const long = BEAT.call.lines.slice();
+  BEAT.call.lines = [...long, { who: 'corwin', rec: true, say: 'x'.repeat(117) }];
+  shapeErrors.length = 0;
+  try {
+    const errors = textLimitErrors();
+    equal(errors.some((e) => e.includes('117') || e.includes('x'.repeat(117))), true, 'long recording line is rejected');
+    BEAT.call.lines = [...long, { who: 'nobody', say: 'Hello.' }];
+    shapeErrors.length = 0;
+    equal(textLimitErrors().some((e) => e.includes('"nobody" is not a CONTACTS key')), true, 'bad who is rejected');
+  } finally { BEAT.call.lines = long; shapeErrors.length = 0; }
+});
+
+check('speaker_lines', () => {
+  const w = new World(models, stacks);
+  openCall(w, [
+    'Mara one.',
+    { who: 'corwin', rec: true, say: 'Kid, {razz}.' },
+    { who: 'jax', say: 'Jax, live.' },
+    { if: 'look:f', who: 'corwin', say: 'Only for her.' },
+    { if: '!look:f', who: 'jax', rec: true, say: 'Only for him.' },
+    'Mara again.',
+  ]);
+  const s = w.story;
+  equal(s.speaker, 'mara'); equal(s.recording, false); equal(s.text, 'Mara one.');
+  advanceLine(w);
+  equal(s.speaker, 'corwin'); equal(s.recording, true); equal(s.text, 'Kid, Razz.');
+  advanceLine(w);
+  equal(s.speaker, 'jax'); equal(s.recording, false); equal(s.text, 'Jax, live.');
+  advanceLine(w);
+  equal(s.speaker, 'jax'); equal(s.recording, true); equal(s.text, 'Only for him.');
+  advanceLine(w);
+  equal(s.speaker, 'mara'); equal(s.recording, false); equal(s.text, 'Mara again.');
+  // Nothing but the words reaches the journal, the typewriter or the channel.
+  for (const entry of s.log) equal(/corwin|"say"|"rec"/.test(entry), false, entry);
+});
+
+check('speaker_conditional_lines', () => {
+  const w = new World(models, stacks);
+  openCall(w, ['Hi.', { if: 'look:f', who: 'corwin', rec: true, say: 'Her.' }, 'Bye.']);
+  deepEqual(w.story.channel([]).script, ['Hi.', 'Bye.']);
+  equal(w.story.channel([]).who, undefined, 'no speakers: the channel stays as before');
+});
+
+check('speaker_replies_and_epilogue', () => {
+  const w = new World(models, stacks);
+  const beat = BEAT.call, originalLines = beat.lines, originalChoices = beat.choices;
+  beat.lines = ['Q?'];
+  beat.choices = [{ text: 'Why?', reply: [{ who: 'corwin', rec: true, say: 'Because.' }, 'And so.'] }];
+  try {
+  w.story.start();
+  advanceLine(w);
+  equal(w.story.choosing, true);
+  w.storyPick(w.host, 0);
+  equal(w.story.speaker, 'corwin'); equal(w.story.recording, true); equal(w.story.text, 'Because.');
+  const ch = w.story.channel([]);
+  deepEqual(ch.who, ['corwin', '']); deepEqual(ch.rec, [true, false]);
+  advanceLine(w);
+  equal(w.story.speaker, 'mara'); equal(w.story.recording, false); equal(w.story.text, 'And so.');
+  } finally { beat.lines = originalLines; beat.choices = originalChoices; }
+});
 check('text_limits', () => {
   const errors = textLimitErrors();
   if (errors.length) throw new Error(`\n${errors.join('\n')}`);

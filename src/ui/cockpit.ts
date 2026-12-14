@@ -456,7 +456,7 @@ export interface CockpitView {
   /** A carrier's or dreadnought's fighter wing: how many are out of how many, seconds to the next launch, the bay down. */
   wing?: { out: number; size: number; cd: number; down: boolean } | null;
   /** A voice on the comm: the portrait's key (portraits.ts CONTACT_LOOKS; '' for none), the name and colour, the line, how much of it is out. */
-  comm?: { face: string; name: string; color: number; text: string; chars: number } | null;
+  comm?: { face: string; name: string; color: number; text: string; chars: number; /** A recording: the face shows fuzzy, with a RECORDING tag (ui/recordingFx.ts). */ rec?: boolean } | null;
   /** The feed's last lines (the idle COM page). */
   feed?: readonly { text: string; color: number; age: number }[];
   /** The hold: units of each good, its size, where the tracked job goes. */

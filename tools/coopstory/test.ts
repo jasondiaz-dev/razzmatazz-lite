@@ -329,12 +329,40 @@ sameCall(r, `the replies are on every screen (${hw.story.choices.map((c) => c.te
   const same = (w: World): boolean => JSON.stringify(w.story.channel([]).script) === JSON.stringify(replyScript);
   check(!!crewReply && same(ada.w) && same(ben.w),
     `Telk addresses the crew by name on every screen (${crewReply})`);
-  talk(r);
+  // (Telk's answer only: stop at Mara's call, whose lines are checked below.)
+  for (let i = 0; i < 120 && hw.story.id === 'crew_call' && hw.story.talking; i++) hw.storyNext(hw.host);
   r.run(0.5);
   const pay = storyPay(BEAT.crew_call);
   const got = credits([H, A, B]).map((c, i) => c - c0[i]);
   check(hw.story.id === 'call' && hw.story.flags.has('crew_call:ok') && hw.story.flags.has('warm') && got.every((d) => d === pay),
     `Telk's call sets the winning reply's flag, pays ${pay} CR (${got.join(', ')}), and leads to Mara's call`);
+  // Mara's call plays Corwin's recording: every guest sees each line's speaker and recording flag as the host does.
+  {
+    let recs = 0, apart = 0, lines = 0, last = -1;
+    r.run(3, () => hw.story.talking);
+    for (let i = 0; i < 40 && hw.story.id === 'call' && hw.story.talking && !hw.story.choosing; i++) {
+      r.run(0.4);
+      const host = `${hw.story.speaker}/${hw.story.recording}/${hw.story.text}`;
+      for (const g of [ada, ben]) if (`${g.w.story.speaker}/${g.w.story.recording}/${g.w.story.text}` !== host) apart++;
+      if (hw.story.recording) { if (hw.story.speaker !== 'corwin') apart++; } else if (hw.story.speaker !== 'mara') apart++;
+      // (The first press finishes the typing, the next moves on: count each line once.)
+      if (hw.story.line !== last) { lines++; if (hw.story.recording) recs++; last = hw.story.line; }
+      hw.storyNext(hw.host);
+    }
+    check(lines > 3 && recs === 2 && apart === 0,
+      `Corwin's two recorded lines show as his recording on every screen, Mara's as hers (${recs} recordings in ${lines} lines, ${apart} differences)`);
+    const wire = hw.story.channel([]);
+    check(!wire.script.some((t) => t.includes('corwin') || t.startsWith("'")), 'the wire script carries the words only');
+    // A guest takes what the wire says, cleaned: unknown contacts and non-boolean flags are dropped, extra entries ignored.
+    const bad = { ...wire, line: 0, who: ['nobody', 'toString', 'corwin', ...Array(100).fill('corwin')], rec: ['yes', 1, true] as unknown as boolean[] };
+    ada.w.story.fromChannel(bad);
+    const s0 = ada.w.story.speaker, r0 = ada.w.story.recording;
+    ada.w.story.fromChannel({ ...bad, line: 2 });
+    check(s0 === hw.story.speaker && !r0 && ada.w.story.speaker === 'corwin' && ada.w.story.recording,
+      'a guest drops unknown contacts and non-boolean recording flags from the wire');
+    ada.w.story.fromChannel({ ...wire, who: undefined, rec: undefined });
+    check(ada.w.story.speaker === hw.story.speaker && !ada.w.story.recording, 'an older peer (no who/rec on the wire) shows the beat contact');
+  }
   allVote(r);
   talk(r);
   r.run(0.5);
