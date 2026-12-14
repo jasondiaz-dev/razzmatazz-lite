@@ -444,3 +444,14 @@ Cinder Veil keeps its stage unlock (stage 9). In co-op the keys belong to the ca
   The cheapest is 140 CR; the opening's 1,500 CR covers it, and the first interlude's jobs pay more than that.
 - **Co-op.** The host's world already holds every pilot's ship, so the crew rating needs no protocol change. The sum
   rule stands, checked with the existing co-op sim scenarios.
+
+### Earning time between chapters (the user's decision)
+
+When a bar costs more than the game pays at that point (likely chapter 5: a 70% chance against the enforcers needs
+roughly 5,000 CR of upgrades on a fighter, or a destroyer, where the interlude asks for 2,500), **the player earns
+longer; the bar and the payouts stay as they are.** The user (2026-12-13): "accept more earning time between
+chapters. Right now it kind of feels like you just run from chapter to chapter. There should be some grinding
+required." So, replacing the line above that kept earn and jobs goals as suggestions: **every gate's earn and jobs
+goals are required too** *(my reading of "some grinding required")*, and every gate has at least one jobs goal.
+The pacing test reports, per gate, the credits and play time a player needs from the previous gate, so the grind
+can be tuned later; there is no upper limit on it in this design.
