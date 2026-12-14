@@ -1492,8 +1492,9 @@ export function drawComms(fb: FrameBuffer, world: World, time: number, dt: numbe
     // How to answer, until this pilot has (shortened, or left out, where the panel is narrow); in a session how the
     // party's count stands (on the contact's row while the hint is up, if it fits there; else in the hint's place).
     const c = story.coop;
-    const reply = keys('REPLY: 1-3, W/S + ENTER OR CLICK');
-    const short = keys('REPLY: 1-3');
+    const numbers = opts.length > 3 ? '1-4' : '1-3';
+    const reply = keys(`REPLY: ${numbers}, W/S + ENTER OR CLICK`);
+    const short = keys(`REPLY: ${numbers}`);
     const hint = textWidth(reply) <= pw - 12 ? reply : textWidth(short) <= pw - 12 ? short : '';
     const status = c ? coopStatus(story.readyCheck, c) : '';
     const picked = world.storyVoted(world.local);

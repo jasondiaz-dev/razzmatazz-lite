@@ -7,7 +7,7 @@
  *   merchants haul between stations and flee pirates; patrols guard their
  *   station and punish anyone who provokes them; pirates prey on everyone; the
  *   story sends a tail, enforcers, a Combine hauler and the Ashgrave after Razz,
- *   and Mara Vann's ship for Razz to escort.
+ *   and Mara Jane's ship for Razz to escort.
  * Standing with each race (-100..100) moves with what the pilot does and sets
  * prices and how patrols treat them. The simulation is 2D on the ecliptic, so
  * every camera view plays the same game.
@@ -1167,7 +1167,7 @@ export class World implements StoryHost {
     host.lastDock = this.stations[0];
     this.respawnPilot(host, false);
     this.say('RAZZMATAZZ - THE INHERITANCE', C.gold);
-    if (this.story.active) this.story.start();
+    if (this.story.active) this.story.start(this.coopStory ? 'crew_call' : undefined);
   }
 
   /** Pilot 0: the single player, or whoever hosts the session. */
@@ -6046,7 +6046,7 @@ export class World implements StoryHost {
     s.ambushes++;
     const p = pilot.ship;
     const a = Math.atan2(dest.x - s.x, dest.y - s.y) + (this.rnd() - 0.5) * 1.2;
-    // The Combine wants Mara Vann more than any raider wants a cargo: one more of them.
+    // The Combine wants Mara Jane more than any raider wants a cargo: one more of them.
     const vip = s.tag === 'vip', size = plan.size + (vip ? 1 : 0);
     const classes = Array.from({ length: size }, (_, i) => (plan.heavy && i === 0 ? C_FRIGATE : C_FIGHTER));
     const gang = this.spawnPirates(size, s.x + Math.sin(a) * 1300, s.y + Math.cos(a) * 1300, s, classes);
@@ -6420,14 +6420,14 @@ export class World implements StoryHost {
         else this.bugs.spawnBrood(hive.x, hive.y).tag = 'brood';
       }
     } else if (kind === 'vip') {
-      // Mara Vann's ship holds off Kestrel Haven until her escort joins her, then runs for Shipyard Delta.
+      // Mara Jane's ship holds off Kestrel Haven until her escort joins her, then runs for Shipyard Delta.
       const from = this.stations.find((q) => q.def.name === MARA_FROM), to = this.stations.find((q) => q.def.name === MARA_TO);
       if (this.sectorIndex !== 0 || !from || !to) return false;
       const a = Math.atan2(to.x - from.x, to.y - from.y);
       const off = from.inst.model.radius * from.inst.scale + 170;
       const f = this.placeShip(this.makeShip(R_HELIOS, C_FREIGHTER, ROLE_MERCHANT), from.x + Math.sin(a) * off, from.y + Math.cos(a) * off, a);
       f.tag = 'vip';
-      f.label = 'LANTERN (MARA VANN)';
+      f.label = 'LANTERN (MARA JANE)';
       f.home = from;
       f.dest = to;
       f.holding = true;
@@ -6551,11 +6551,19 @@ export class World implements StoryHost {
     return this.distanceFrom(this.host.ship, name, kind);
   }
 
-  /** Distance from a ship to a named station's docking ring or a planet's approach (Infinity if unknown or out of reach). */
+  private massiveWreckTarget(name: string): Ship | undefined {
+    const sector = this.story.current?.sector ?? 0;
+    if (this.sectorIndex !== sector || !MASSIVE_WRECKS.some((m) => m.sector === sector && m.name === name)) return;
+    return this.wrecks.find((w) => w.massive && w.label === `WRECK OF THE ${name}`);
+  }
+
+  /** Distance from a ship to a station's docking ring, a wreck or a planet's approach. */
   private distanceFrom(p: Ship, name: string, kind: 'station' | 'planet'): number {
     if (kind === 'station') {
       const st = this.stations.find((s) => s.def.name === name);
-      return st ? Math.max(0, Math.hypot(st.x - p.x, st.y - p.y) - st.dockRange) : Infinity;
+      if (st) return Math.max(0, Math.hypot(st.x - p.x, st.y - p.y) - st.dockRange);
+      const wreck = this.massiveWreckTarget(name);
+      return wreck ? this.hullDist(wreck, p.x, p.y) : Infinity;
     }
     // (From a beat played elsewhere, the planet is in its own sector: from any other, it is out of reach.)
     const b = this.story.current;
@@ -6768,6 +6776,8 @@ export class World implements StoryHost {
         if (foe) return { x: foe.x, y: foe.y, label: foe.label };
         const st = this.stations.find((q) => q.def.name === b.target);
         if (st) return { x: st.x, y: st.y, label: st.def.name };
+        const wreck = b.trigger === 'station' ? this.massiveWreckTarget(b.target) : undefined;
+        if (wreck) return { x: wreck.x, y: wreck.y, label: b.target };
         const pl = this.sector.planets.find((q) => q.name === b.target);
         return pl ? { x: pl.x, y: pl.y, label: pl.name } : null;
       }

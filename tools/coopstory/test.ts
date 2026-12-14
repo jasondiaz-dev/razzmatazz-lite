@@ -1,7 +1,7 @@
 /**
  * The story in co-op (docs/coop-story.md): the host's campaign, played by the party, in MemoryNet sessions with a
  * host and two guests (a third joins mid-call):
- *   - a NEW session opens at Mara's call; the same call (contact, line, replies), objective and journal on every
+ *   - a NEW session opens at Telk's call; the same call (contact, line, replies), objective and journal on every
  *     machine; ENTER from any pilot moves it on, once per line;
  *   - votes: each pilot's mark and the clock on every screen, the majority, the host's tie-break, the timer, a
  *     pilot who never picks;
@@ -211,12 +211,12 @@ mine.story.log.push('REMINDED DEACON OF THE KORREX RUN.');
 check(saveWorld('1', mine), "the guest's machine has its own single-player save (CH 3)");
 const mineBefore = JSON.stringify(readSave('1')?.story);
 
-// ---- 1. A new session: Mara's call, the same on every machine -------------------------------------------------
+// ---- 1. A new session: Telk's call, the same on every machine -------------------------------------------------
 console.log('A new session opens at the first beat; the same call everywhere:');
 const r = rig('STORYA');
 const hw = r.hw;
-check(hw.coopStory && hw.story.active && !!hw.coop && hw.story.id === 'call' && hw.story.talking && hw.story.line === 0,
-  "a NEW session skips the opening: the story begins at Mara's call, on the channel");
+check(hw.coopStory && hw.story.active && !!hw.coop && hw.story.id === 'crew_call' && hw.story.talking && hw.story.line === 0,
+  "a NEW session skips the opening: the story begins at Telk's call, on the channel");
 check(noHull(hw.story.flags) === '' && hw.story.log.length === 0, 'with defaults: no flags from the attorney\'s call, an empty record');
 check([1, 2, 3, 4].every((i) => hw.unlocked(i)), 'every jump route is open, as in every session');
 const ada = r.join('ADA'), ben = r.join('BEN');
@@ -232,7 +232,7 @@ const home = { x: kh.x + 2600, y: kh.y + 400 };
 const gather = (): void => { put(H.ship, home.x, home.y); put(A.ship, home.x + 300, home.y); put(B.ship, home.x, home.y + 300); };
 gather();
 r.run(1);
-sameCall(r, "every machine shows Mara's call: the same contact (portrait), the same line, the same objective");
+sameCall(r, "every machine shows Telk's call: the same contact (portrait), the same line, the same objective");
 check(journalEntries(ada.w, ada.w.local)[0].title === journalEntries(hw, H)[0].title && journalEntries(ben.w, ben.w.local)[0].group === 'STORY',
   `and the same journal STORY entry (${journalEntries(hw, H)[0].title})`);
 {
@@ -275,11 +275,19 @@ sameCall(r, `the replies are on every screen (${hw.story.choices.map((c) => c.te
   r.run(0.6);
   check(hw.story.replying && hw.story.said === opts[1] && ada.w.story.said === opts[1] && ben.w.story.said === opts[1],
     `everyone picked: the majority's reply is said (${opts[1]}), on every screen`);
+  const crewReply = hw.story.channel([]).script[0];
+  check(crewReply.includes('ADA') && crewReply.includes('BEN')
+    && ada.w.story.channel([]).script[0] === crewReply && ben.w.story.channel([]).script[0] === crewReply,
+    `Telk addresses the crew by name on every screen (${crewReply})`);
   talk(r);
   r.run(0.5);
-  const pay = storyPay(BEAT.call);
+  const pay = storyPay(BEAT.crew_call);
   const got = credits([H, A, B]).map((c, i) => c - c0[i]);
-  check(hw.story.flags.has('call:ok') && got.every((d) => d === pay), `the call is done and every pilot is paid its ${pay} CR (${got.join(', ')})`);
+  check(hw.story.id === 'call' && hw.story.flags.has('crew_call:ok') && hw.story.flags.has('warm') && got.every((d) => d === pay),
+    `Telk's call sets the winning reply's flag, pays ${pay} CR (${got.join(', ')}), and leads to Mara's call`);
+  allVote(r);
+  talk(r);
+  r.run(0.5);
 }
 {
   // Deacon's meeting: a tie, the clock, a pilot who never picks.
@@ -418,7 +426,11 @@ console.log('The tail, for a party of three:');
 // ---- 7. Triggers: a station by docking, a planet ------------------------------------------------------------------
 console.log('Arrivals: a guest docked at the station; a guest at the planet:');
 {
-  check(hw.story.id === 'manifest_lead', 'the trail leads to OUTPOST KORREX');
+  check(hw.story.id === 'jax_intro', 'winning the tail brings Jax on the channel');
+  talk(r);
+  allVote(r);
+  talk(r);
+  check(hw.story.id === 'manifest_lead' && hw.story.flags.has('met_jax'), 'after meeting Jax, the trail leads to OUTPOST KORREX');
   talk(r);
   if (hw.story.choosing) { allVote(r); talk(r); }
   r.run(0.5);
@@ -893,20 +905,20 @@ console.log("A host's older save and a guest's newer purse (solo-1):");
   for (const q of [D, Gp]) if (q.docked || q.berthed) r6.hw.undock(q);
   calm(r6.hw);
   r6.run(0.5);
-  check(r6.hw.story.id === 'call' && r6.hw.story.talking && !!r6.hw.story.campaign, `a new session, its campaign ${r6.hw.story.campaign}: Mara's call`);
+  check(r6.hw.story.id === 'crew_call' && r6.hw.story.talking && !!r6.hw.story.campaign, `a new session, its campaign ${r6.hw.story.campaign}: Telk's call`);
   const s0 = JSON.parse(JSON.stringify(r6.hw.sessionState())) as SessionSave;
-  const d0 = D.credits, pay = storyPay(BEAT.call);
+  const d0 = D.credits, pay = storyPay(BEAT.crew_call);
   talk(r6);
   allVote(r6);
   talk(r6);
   r6.run(0.5);
-  check(r6.hw.story.flags.has('call:ok') && D.credits === d0 + pay, `the call is done; DOT is paid ${pay} CR`);
+  check(r6.hw.story.flags.has('crew_call:ok') && D.credits === d0 + pay, `the call is done; DOT is paid ${pay} CR`);
   r6.run(5, () => dot.keep?.pilot.credits === D.credits);
-  const key = `${r6.hw.story.campaign}:beat:call`;
+  const key = `${r6.hw.story.campaign}:beat:crew_call`;
   check(dot.keep?.pilot.credits === D.credits && !!dot.keep?.pilot.storyPaid?.includes(key), "DOT's machine keeps the pilot, the payout in its record");
   // The host's session is lost; the host loads the older save (before the call was done); both guests come back.
   const r7 = rig('STORYF', s0);
-  check(r7.hw.story.campaign === r6.hw.story.campaign && r7.hw.story.id === 'call', 'the older save: the same campaign, the call to play again');
+  check(r7.hw.story.campaign === r6.hw.story.campaign && r7.hw.story.id === 'crew_call', 'the older save: the same campaign, the call to play again');
   const dot2 = r7.join('DOT', dot.keep, dot.key), gus2 = r7.join('GUS', null, gus.key);
   r7.run(1.5);
   r7.host.launch();
@@ -921,7 +933,7 @@ console.log("A host's older save and a guest's newer purse (solo-1):");
   talk(r7);
   r7.run(0.5);
   const got = credits([r7.hw.host, D2, G2]).map((c, i) => c - c0[i]);
-  check(r7.hw.story.flags.has('call:ok') && got[0] === pay && got[1] === 0 && got[2] === pay,
+  check(r7.hw.story.flags.has('crew_call:ok') && got[0] === pay && got[1] === 0 && got[2] === pay,
     `the call replayed: the host and GUS are paid again (their purses went back with the save), DOT is not (${got.join(', ')})`);
 }
 

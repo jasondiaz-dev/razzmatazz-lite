@@ -69,8 +69,8 @@ const BREAKS: [string, string[], string, Outcome, string][] = [
   ['deacon_meet', [], 'deacon_price', 'ok', ''],
   ['manifest_lead', [], 'reyes', 'ok', ''],
   ['deacon_burned', ['tail:fail'], 'broker', 'ok', ''],
-  ['reyes', [], 'archivist', 'ok', ''],
-  ['broker', ['tail:fail'], 'archivist', 'ok', ''],
+  ['glasswake', ['reyes:ok'], 'archivist', 'ok', ''],
+  ['glasswake', ['tail:fail', 'broker:ok'], 'archivist', 'ok', ''],
   ['hive_lost', ['hive:fail'], 'offer', 'ok', ''],
   ['hive_mara', ['hive:proof', 'recorder'], 'offer', 'ok', ''],
   ['mara_run', [], 'trench_run', 'ok', ''],
@@ -96,7 +96,7 @@ for (const [from, flags, to, o, pick] of BREAKS) {
   finish(st);
   check(st.current?.id === 'trench_run' && !st.interlude, 'after ONE LAST CALL: straight on to the Seam (the cache opens within the hour)');
   // Inside chapters: no interlude.
-  for (const [from, o] of [['call', 'ok'], ['deacon_price', 'ok'], ['tail', 'fail'], ['archivist', 'ok'], ['graxis_run', 'fail'], ['cache_lost', 'ok'], ['hunted', 'ok'], ['trench_run', 'ok'], ['rally', 'ok'], ['long_call', 'ok'], ['long_trail', 'ok']] as [string, Outcome][]) {
+  for (const [from, o] of [['call', 'ok'], ['deacon_price', 'ok'], ['tail', 'fail'], ['reyes', 'ok'], ['broker', 'ok'], ['archivist', 'ok'], ['graxis_run', 'fail'], ['cache_lost', 'ok'], ['hunted', 'ok'], ['trench_run', 'ok'], ['rally', 'ok'], ['long_call', 'ok'], ['long_trail', 'ok']] as [string, Outcome][]) {
     const q = at(from, ['long_game']);
     finish(q, o);
     if (q.interlude) check(false, `no interlude after ${from} (mid-chapter)`);
@@ -126,7 +126,9 @@ console.log('CONTINUE THE STORY resumes at once:');
   reset();
   const st = at('reyes');
   finish(st);
-  check(st.interlude === INTERLUDES.archivist, 'Reyes released the file: an interlude before the archivist');
+  check(st.current?.id === 'glasswake', 'Reyes released the file: Glasswake Archive is next');
+  finish(st);
+  check(st.interlude === INTERLUDES.archivist, 'after Glasswake: an interlude before the archivist');
   // Never a hard gate: at once, even while the closing lines are still on the channel.
   check(st.continueStory(), 'CONTINUE works at once');
   check(st.talking && st.speaker === 'locke', '  Dr. Locke calls');
@@ -217,6 +219,7 @@ console.log('Saves:');
   reset();
   const st = at('broker', ['tail:fail']);
   finish(st);
+  finish(st);
   hear(st);
   funds += 500;
   run(st, 30);
@@ -258,6 +261,9 @@ console.log('Every beat and ending reachable through the interludes:');
     st.begin([a, t, 'ship_fighter'].filter(Boolean), []);
     queue.push({ id: st.id, flags: [...st.flags] });
   }
+  const session = new Story(host);
+  session.start('crew_call');
+  queue.push({ id: session.id, flags: [...session.flags] });
   const outcomes = (id: string): Outcome[] => {
     const b = BEAT[id];
     if (b.trigger === 'talk') return ['ok'];
@@ -267,7 +273,7 @@ console.log('Every beat and ending reachable through the interludes:');
     return o;
   };
   while (queue.length) {
-    const s = queue.shift()!;
+    const s = queue.pop()!;
     const k = `${s.id}|${[...s.flags].sort().join(',')}`;
     if (seen.has(k)) continue;
     seen.add(k);
@@ -382,7 +388,9 @@ function launch(w: World): void {
   // Before chapter 4: a frigate, bought; an upgrade fitted; a hull repaired (the chapter 4 to 5 interlude).
   const w = worldAt('reyes');
   wTalk(w);
-  check(w.story.interlude === INTERLUDES.archivist, 'Reyes: the interlude before the archivist');
+  wTalk(w);
+  goTo(w, 'GLASSWAKE ARCHIVE');
+  check(w.story.interlude === INTERLUDES.archivist, 'Glasswake: the interlude before the archivist');
   const hullGoal = (): boolean => w.story.goals.find((x) => x.text.startsWith('FLY A FRIGATE'))!.done;
   check(!hullGoal(), `  not yet in a frigate (flying a ${w.local.ship.def.name})`);
   const yard = w.stations.find((q) => q.def.yard.includes(w.local.ship.race) || q.def.yard.length)!;

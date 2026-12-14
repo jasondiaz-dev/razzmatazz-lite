@@ -47,12 +47,14 @@ export interface Contact {
 }
 
 export const CONTACTS: Record<string, Contact> = {
-  mara: { name: 'MARA VANN', color: 0xf2d36b },
+  mara: { name: 'MARA JANE', color: 0xf2d36b },
   deacon: { name: 'DEACON', color: 0x8fe08a },
   reyes: { name: 'CMDR REYES', color: 0x8ab4ff },
   locke: { name: 'DR SENA LOCKE', color: 0x6ff3ff },
   halvarn: { name: 'HALVARN', color: 0xff6a5a },
   tallow: { name: 'MOTHER TALLOW', color: 0xe0943a },
+  corwin: { name: 'CORWIN VANN', color: 0xc5aa82 },
+  jax: { name: 'CAPT JAX STRAND', color: 0xe7b958 },
   // The opening's two speakers.
   telk: { name: 'AMBROSE TELK', color: 0xd8c890 },
   razz: { name: 'RAZZ', color: 0xffa860 },
@@ -112,7 +114,7 @@ export interface Beat {
   contact: string;
   objective: string;
   trigger: Trigger;
-  /** Station or planet name for 'station' / 'planet' / 'hive' triggers (for 'escort', where the escorted ship waits). */
+  /** Station, massive wreck or planet name for 'station' / 'planet' / 'hive' triggers (for 'escort', where the escorted ship waits). */
   target?: string;
   /** The sector the beat is played in, when it is not ORIGIN REACH (the waypoint leads there by the gates). */
   sector?: number;
@@ -163,9 +165,10 @@ export interface Ally { id: string; name: string; if: Cond; ships: ('frigate' | 
 export const ALLIES: Ally[] = [
   { id: 'reyes', name: 'KORREX PATROL (CMDR REYES)', if: 'reyes_honest', ships: ['frigate', 'fighter'] },
   { id: 'reyes_one', name: 'KORREX FIGHTER (OFF THE BOOKS)', if: 'reyes_asked', ships: ['fighter'] },
-  { id: 'mara', name: 'LANTERN (MARA VANN)', if: 'mara_run:ok&!sold_out', ships: ['frigate'] },
+  { id: 'mara', name: 'LANTERN (MARA JANE)', if: 'mara_run:ok&!sold_out', ships: ['frigate'] },
   { id: 'deacon', name: 'DEACON', if: 'deacon_trust&!tail:fail|deacon_paid&!tail:fail', ships: ['fighter'] },
   { id: 'tallow', name: "TALLOW'S DEN FIGHTER", if: 'tallow_paid', ships: ['fighter', 'fighter'] },
+  { id: 'jax', name: "JAX STRAND'S CORSAIR", if: 'jax:trust', ships: ['fighter'] },
 ];
 /** Both conditions (each may have alternatives): the alternatives multiplied out, as Cond has no brackets. */
 function all(a: Cond, b: Cond): Cond {
@@ -177,19 +180,35 @@ const NO_SHARD = '!hunted:fail&!sold_out';
 const OPENED = all('trench_run:fail', HAS_SHARD);
 /** None of ALLIES comes (the same conditions, negated, as alternatives of terms). */
 const NO_ALLIES = ['!mara_run:ok&tail:fail', '!mara_run:ok&!deacon_trust&!deacon_paid', 'sold_out&tail:fail', 'sold_out&!deacon_trust&!deacon_paid']
-  .map((t) => `!reyes_honest&!reyes_asked&!tallow_paid&${t}`).join('|');
+  .map((t) => `!reyes_honest&!reyes_asked&!tallow_paid&!jax:trust&${t}`).join('|');
 
 const CH1 = 'THE INHERITANCE', CH2 = 'OLD DEBTS', CH3 = 'THE OFFICER', CH3B = 'THE BROKER', CH4 = 'THE DISCOVERY', CH5 = 'THE RECKONING';
 /** After THE LONG GAME (Story.longGame). */
 const CH6 = 'THE LONG GAME';
 
+const CREW_CALL_GREETING: Line = { if: 'crew', say: '[CH1 crew_call] Telk addresses the crew, {crew}, on the open channel.' };
+
 export const BEATS: Beat[] = [
   // ---- Chapter 1 --------------------------------------------------------------------------
   {
-    id: 'call', chapter: 1, chapterTitle: CH1, title: 'A VOICE FROM THE ESTATE', contact: 'mara', stage: 0,
-    objective: "Answer Mara Vann's transmission.", trigger: 'talk',
+    id: 'crew_call', chapter: 1, chapterTitle: CH1, title: 'THE ESTATE CALL', contact: 'telk', stage: 0,
+    objective: 'Hear the call from the estate.', trigger: 'talk',
     lines: [
-      "Razz? This is Mara Vann. You don't know me, but the attorney will have told you about Corwin.",
+      '[CH1 crew_call] Telk reads {fullname} Vann and explains the inheritance.',
+      '[CH1 crew_call] Telk asks how to record the news.',
+    ],
+    choices: [
+      { text: 'WE BARELY SPOKE.', reply: [CREW_CALL_GREETING, '[CH1 crew_call] Telk explains why the bequest stands.'], set: ['cold'] },
+      { text: 'I WILL MISS CORWIN.', reply: [CREW_CALL_GREETING, '[CH1 crew_call] Telk offers condolences.'], set: ['warm'] },
+      { text: 'A DOCKING ACCIDENT?', reply: [CREW_CALL_GREETING, '[CH1 crew_call] Telk repeats the official account.'], set: ['doubt'] },
+    ],
+    next: 'call',
+  },
+  {
+    id: 'call', chapter: 1, chapterTitle: CH1, title: 'A VOICE FROM THE ESTATE', contact: 'mara', stage: 0,
+    objective: "Answer Mara Jane's transmission.", trigger: 'talk',
+    lines: [
+      "Razz? This is Mara Jane. You don't know me, but the attorney will have told you about Corwin.",
       { if: 'cold', say: "Telk says you two hadn't spoken in years. Corwin knew that. He named you anyway." },
       { if: 'warm', say: 'Telk says you took the news hard. Good. Somebody should have.' },
       { if: 'doubt', say: "Telk says you didn't buy the accident. Good instincts. Neither do I." },
@@ -197,7 +216,7 @@ export const BEATS: Beat[] = [
       "His 'docking accident' was no accident. Keep your head down and hear me out.",
     ],
     choices: [
-      { text: 'WHO ARE YOU TO CORWIN?', reply: ["His niece. Your cousin, technically. We'd have met at the funeral, if there'd been one.", 'He trusted me with his secrets. Now I am trusting you.'] },
+      { text: 'WHO ARE YOU TO CORWIN?', reply: ['[CH1 call] Mara Jane explains that she was Corwin\'s co-pilot for six years.', 'He trusted me with his secrets. Now I am trusting you.'] },
       { text: "WHAT'S ON THE SHARD?", reply: ["I don't know, and that scares me. It's locked with an old smuggler's cipher.", 'Corwin flew cargo with a man called Deacon. If anyone can read it, he can.'] },
       { if: 'suspicious', text: 'TELK WAS HIDING SOMETHING.', reply: ['Ambrose Telk is a frightened little man with a very long client list.', "I'll find out who else is on it. You look after that case."] },
       { if: '!suspicious', text: "I'M JUST A COURIER. FIND SOMEONE ELSE.", reply: ["Whoever killed Corwin won't care what you are. The shard is on your ship.", "You're in this whether you like it or not. I'm sorry."] },
@@ -251,8 +270,18 @@ export const BEATS: Beat[] = [
       { text: "WHO'S FLYING IT?", reply: ['No transponder, no colors. That means money, not pirates.'] },
       { text: 'CONSIDER IT DONE.', reply: ["Good. Don't let it run. Once it jumps, my face is on a Combine desk."] },
     ],
-    next: 'manifest_lead', fail: 'deacon_burned',
+    next: 'jax_intro', fail: 'deacon_burned',
     log: 'BURNED THE TAIL BEFORE IT REPORTED IN.', logFail: 'THE TAIL GOT AWAY. DEACON WAS EXPOSED AND FLED.',
+  },
+  {
+    id: 'jax_intro', chapter: 2, chapterTitle: CH2, title: 'THE CORSAIR', contact: 'jax', stage: 3,
+    objective: 'Hear Captain Jax Strand out.', trigger: 'talk',
+    lines: ['[CH2 jax_intro] Jax complains {razz} took his bounty.'],
+    choices: [
+      { text: 'WANT TO FLY TOGETHER?', reply: ['[CH2 jax_intro] Jax flirts back.'], set: ['met_jax'], lean: 'jax' },
+      { text: 'WHO PAID FOR THE TAIL?', reply: ['[CH2 jax_intro] Jax explains why he hunts Brightline.'], set: ['met_jax'] },
+    ],
+    next: 'manifest_lead',
   },
   {
     id: 'manifest_lead', chapter: 2, chapterTitle: CH2, title: 'THE IMPOUNDED MANIFEST', contact: 'deacon', stage: 4,
@@ -298,7 +327,7 @@ export const BEATS: Beat[] = [
       { text: 'I CAN MAKE IT WORTH YOUR WHILE.', reply: ['Bribing a Hegemony officer is a crime, courier.', '...Leave it on the console. Your fragment: Graxis. We never spoke.'], credits: -500, standing: [R_HELIOS, -3], set: ['reyes_bribed'], log: 'BRIBED COMMANDER REYES (500 CR).' },
       { text: 'WHO CLASSIFIED IT?', reply: ['Combine liaisons. Brightline money, Navy seals. Make of that what you will.', "Take the fragment. Coordinates near Graxis. Somebody should look, and it can't be me."], set: ['reyes_asked'], log: 'LEARNED THE COMBINE BURIED THE FILE.' },
     ],
-    next: 'archivist',
+    next: 'glasswake',
   },
   {
     id: 'broker', chapter: 3, chapterTitle: CH3B, title: 'MOTHER TALLOW', contact: 'tallow', stage: 5,
@@ -307,10 +336,23 @@ export const BEATS: Beat[] = [
       "Corwin Vann's little courier. I wondered when you'd wash up at my door.",
       'I have his manifest, dear. Navy seals are only wax, and wax melts.',
       'The Hegemony watches who drinks at my den, mind. Doing business here will cost you with them.',
+      { if: 'tail:fail', say: '[CH3 broker] Tallow introduces Jax Strand at the den after the tail got away.' },
     ],
     choices: [
-      { text: 'NAME YOUR PRICE.', reply: ["Six hundred, and a little of the Hegemony's goodwill. Pleasure doing business.", "The fragment points at Graxis. Don't tell anyone where you bought it."], credits: -600, standing: [R_HELIOS, -5], set: ['tallow_paid'], log: 'BOUGHT THE MANIFEST FROM MOTHER TALLOW.' },
-      { text: "PUT IT ON CORWIN'S TAB.", reply: ["Corwin's tab died with him. You'll carry it, then.", "Graxis, dear. And one day soon, I'll call in what you owe me."], standing: [R_HELIOS, -10], set: ['tallow_debt'], log: 'OWE MOTHER TALLOW A FAVOUR.' },
+      { text: 'NAME YOUR PRICE.', reply: ["Six hundred, and a little of the Hegemony's goodwill. Pleasure doing business.", "The fragment points at Graxis. Don't tell anyone where you bought it."], credits: -600, standing: [R_HELIOS, -5], set: ['tallow_paid', 'met_jax'], log: 'BOUGHT THE MANIFEST FROM MOTHER TALLOW.' },
+      { text: "PUT IT ON CORWIN'S TAB.", reply: ["Corwin's tab died with him. You'll carry it, then.", "Graxis, dear. And one day soon, I'll call in what you owe me."], standing: [R_HELIOS, -10], set: ['tallow_debt', 'met_jax'], log: 'OWE MOTHER TALLOW A FAVOUR.' },
+      { if: 'tail:fail', text: 'WHAT DID JAX SEE?', reply: ['[CH3 broker] Tallow relays Jax\'s account and puts the fragment on credit.'], standing: [R_HELIOS, -10], set: ['tallow_debt', 'met_jax'], log: 'OWE MOTHER TALLOW A FAVOUR.' },
+    ],
+    next: 'glasswake',
+  },
+
+  {
+    id: 'glasswake', chapter: 3, chapterTitle: CH3, title: 'THE GLASSWAKE ARCHIVE', contact: 'locke', stage: 5,
+    objective: 'Visit Glasswake Archive.', trigger: 'station', target: 'GLASSWAKE ARCHIVE',
+    lines: ['[CH3 glasswake] Locke directs {razz} to the Deep Cantor and Corwin\'s deposit.'],
+    choices: [
+      { text: 'WHAT DID CORWIN LEAVE?', reply: ['[CH3 glasswake] Locke describes Corwin\'s recording and the fading Helios sun.'] },
+      { text: 'WHAT DO THE READINGS SHOW?', reply: ['[CH3 glasswake] Locke explains that the dimming follows gate traffic.'] },
     ],
     next: 'archivist',
   },
@@ -358,7 +400,7 @@ export const BEATS: Beat[] = [
       { text: 'WHAT DID CORWIN WANT WITH IT?', reply: ['To give it away, I think. His last ping to my array was a public archive request.'] },
       { text: "WHAT'S IT WORTH?", reply: ['To science, everything. To the Combine, a monopoly on jump drives for a century.'] },
     ],
-    next: 'hive_call',
+    next: 'wreck',
   },
   {
     id: 'cache_lost', chapter: 4, chapterTitle: CH4, title: 'THE HAULER', contact: 'locke', stage: 7,
@@ -372,8 +414,19 @@ export const BEATS: Beat[] = [
       { text: 'HOW BIG IS THIS HAULER?', reply: ['A Combine freighter. Armoured, armed and in a hurry. Aim for the engines. Or all of it.'] },
       { text: "I'LL GET IT BACK.", reply: ['Without the core the vault is a dead stone. Without the shard, the core is a paperweight. Keep both.'] },
     ],
-    next: 'hive_call', fail: 'hive_call',
+    next: 'wreck', fail: 'wreck',
     log: 'TOOK THE CACHE CORE BACK FROM THE COMBINE HAULER.', logFail: 'THE COMBINE GOT THE CACHE CORE AWAY.',
+  },
+
+  {
+    id: 'wreck', chapter: 4, chapterTitle: CH4, title: 'THE HOLLOW QUEEN', contact: 'tallow', stage: 7,
+    objective: 'Approach the Hollow Queen in Ember Reach.', trigger: 'station', target: 'HOLLOW QUEEN', sector: 1,
+    lines: ['[CH4 wreck] Tallow puts the Hollow Queen\'s Morvak salvage crew on the channel.'],
+    choices: [
+      { text: 'WHAT WAS THE SHIP FOR?', reply: ['[CH4 wreck] The crew explains the Morvak attempt at gate-free travel.'] },
+      { text: 'WHAT WENT WRONG?', reply: ['[CH4 wreck] The crew describes why the drive failed.'] },
+    ],
+    next: 'hive_call',
   },
 
   // ---- Chapter 4, the detour: the hive under LUMEN SHARD (optional; docs/planet-plan.md 4.3) ------
@@ -464,10 +517,13 @@ export const BEATS: Beat[] = [
       "Razz, it's Mara. Locke patched me in. That was his voice. I'd stopped expecting to hear it.",
       { if: 'cold', say: "You never heard him like that, did you? Tired, and stubborn, and right. That was Corwin." },
       "Keep that recorder close. Whoever signed that order will know by now that you have it.",
+      '[CH4 hive_mara] Mara links the docking log and payment to Deacon.',
     ],
     choices: [
       { text: "I'LL KEEP IT SAFE.", reply: ['I know you will. Corwin trusted you with the shard. I can trust you with his voice.'] },
       { text: 'HALVARN IS GOING TO PAY.', reply: ["Make it cost him, Razz. Just don't let it cost you what it cost Corwin."] },
+      { text: 'DEACON DID THIS.', reply: ['[CH4 hive_mara] Mara agrees the evidence points to Deacon.'], set: ['blame_deacon'] },
+      { text: 'I BELIEVE DEACON.', reply: ['[CH4 hive_mara] Mara questions why Deacon lied.'], set: ['defend_deacon'] },
     ],
     next: 'offer',
   },
@@ -501,22 +557,32 @@ export const BEATS: Beat[] = [
     ],
     choices: [
       { text: 'NAME A NUMBER.', reply: ['Twenty thousand credits on delivery. Five thousand now, as a courtesy.'], go: 'offer_terms' },
-      { text: 'YOU KILLED HIM.', reply: [{ if: '!hive:proof', say: 'I offered him a fortune. He chose a docking clamp instead. Choices have weight, Razz.' }, { if: 'hive:proof', say: "Signed and sealed, yes. You've heard the order. Then you know I don't leave witnesses." }], go: 'hunted', log: 'REFUSED HALVARN.' },
-      { text: 'GO TO HELL, HALVARN.', reply: ["Then I'll meet you there. I've arranged transport for both of us."], go: 'hunted', log: 'TOLD HALVARN WHERE TO GO.' },
+      { text: 'YOU KILLED HIM.', reply: [{ if: '!hive:proof', say: 'I offered him a fortune. He chose a docking clamp instead. Choices have weight, Razz.' }, { if: 'hive:proof', say: "Signed and sealed, yes. You've heard the order. Then you know I don't leave witnesses." }], go: 'jax_warning', log: 'REFUSED HALVARN.' },
+      { text: 'GO TO HELL, HALVARN.', reply: ["Then I'll meet you there. I've arranged transport for both of us."], go: 'jax_warning', log: 'TOLD HALVARN WHERE TO GO.' },
     ],
-    next: 'hunted',
+    next: 'jax_warning',
   },
   {
     id: 'offer_terms', chapter: 5, chapterTitle: CH5, title: 'THE PRICE OF A KEY', contact: 'halvarn', stage: 8,
     objective: 'Give Halvarn your answer.', trigger: 'talk',
     lines: [
       'Bring the shard to the Hex Exchange, alone. The five thousand is yours the moment you agree.',
-      "Mara Vann will be disappointed in you, of course. She'll live. That's rather the point.",
+      "Mara Jane will be disappointed in you, of course. She'll live. That's rather the point.",
     ],
     choices: [
       { text: 'DEAL.', reply: ['A sensible courier. How refreshing. The Hex Exchange, Razz. Alone.'], credits: 5000, set: ['sold_out'], go: 'mara_cuts', log: "TOOK HALVARN'S MONEY." },
-      { text: 'NO DEAL.', reply: ['Pity. I did so want this to be civilised.'], go: 'hunted', log: "TURNED DOWN HALVARN'S MONEY." },
-      { if: 'hive:proof', text: 'I HAVE YOUR KILL ORDER. ON RECORD.', reply: ['...Blackmail. How very Vann of you.', "Keep your recorder, then. Let's see how far a confession carries from a wreck."], set: ['hive:threat'], go: 'hunted', log: "THREW HALVARN'S KILL ORDER BACK AT HIM." },
+      { text: 'NO DEAL.', reply: ['Pity. I did so want this to be civilised.'], go: 'jax_warning', log: "TURNED DOWN HALVARN'S MONEY." },
+      { if: 'hive:proof', text: 'I HAVE YOUR KILL ORDER. ON RECORD.', reply: ['...Blackmail. How very Vann of you.', "Keep your recorder, then. Let's see how far a confession carries from a wreck."], set: ['hive:threat'], go: 'jax_warning', log: "THREW HALVARN'S KILL ORDER BACK AT HIM." },
+    ],
+    next: 'jax_warning',
+  },
+  {
+    id: 'jax_warning', chapter: 5, chapterTitle: CH5, title: 'A CORSAIR\'S WARNING', contact: 'jax', stage: 8,
+    objective: 'Hear Jax\'s warning.', trigger: 'talk',
+    lines: ['[CH5 jax_warning] Jax warns {razz} about the incoming enforcers.'],
+    choices: [
+      { if: '!sold_out', text: 'I TRUST YOUR INTEL.', reply: ['[CH5 jax_warning] Jax offers to back {razz} up later.'], set: ['jax:trust'] },
+      { text: 'YOU WORRY ABOUT ME?', reply: ['[CH5 jax_warning] Jax starts to flirt before the enforcers interrupt.'], lean: 'jax' },
     ],
     next: 'hunted',
   },
@@ -689,6 +755,7 @@ export const BEATS: Beat[] = [
       { if: 'deacon_paid&!deacon_trust&!tail:fail', say: 'And Deacon is coming. He says you took his advance, so he is protecting his investment.' },
       { if: 'tallow_paid', say: 'Mother Tallow sent two fighters from her den. She says you paid like a lady, and she wants a look at the wreck.' },
       { if: 'tallow_debt', say: 'And Mother Tallow called: she says your favour falls due today. She wants first pick of the Ashgrave\'s wreck.' },
+      { if: 'jax:trust', say: '[CH5 rally] Locke confirms that Jax is bringing a fighter.' },
       { if: NO_ALLIES, say: 'Nobody else is coming, Razz. It is you and that hull. I am sorry.' },
     ],
     choices: [
@@ -791,7 +858,7 @@ export const BEATS: Beat[] = [
     ],
     choices: [
       { text: "SHE'S MINE NOW.", reply: ['Then fly her well. And stay out of my courts.'] },
-      { text: 'WHAT ABOUT THE CACHE?', reply: [{ if: 'sold_out', say: "Dr. Locke has the shard back. She asked me to tell you she'll tell Mara." }, { if: '!sold_out', say: 'Dr. Locke and Mara Vann are on their way to Graxis. They asked me to tell you to come too.' }] },
+      { text: 'WHAT ABOUT THE CACHE?', reply: [{ if: 'sold_out', say: "Dr. Locke has the shard back. She asked me to tell you she'll tell Mara." }, { if: '!sold_out', say: 'Dr. Locke and Mara Jane are on their way to Graxis. They asked me to tell you to come too.' }] },
     ],
   },
   {
@@ -1105,8 +1172,9 @@ export const INTERLUDES: Record<string, InterludeDef> = {
     contact: 'locke', checkIn: 420,
     why: "THE MANIFEST IS ON ITS WAY TO AN ARCHIVIST WHO CAN READ IT. DECODING TAKES DAYS. CHAPTER 4 IS A RACE: A REAL WARSHIP WILL HELP.",
     close: [
-      { if: 'reyes:ok', say: "The file is only a fragment. I've sent a copy to an archivist who can read it. That will take days." },
-      { if: 'broker:ok', say: "The file's only a fragment, dear. I've passed word to an archivist who can read it, for a fee. It'll take days." },
+      { if: 'reyes:ok&!glasswake:ok', say: "The file is only a fragment. I've sent a copy to an archivist who can read it. That will take days." },
+      { if: 'broker:ok&!glasswake:ok', say: "The file's only a fragment, dear. I've passed word to an archivist who can read it, for a fee. It'll take days." },
+      { if: 'glasswake:ok', say: '[CH3 glasswake] Locke needs time to compare the archive readings with the fragment.' },
       'Whatever is in it, people have died for it. Get yourself a ship that can take a hit before it is read.',
     ],
     goals: [earn(2000), jobs(1), GOAL_FRIGATE],
@@ -1136,7 +1204,7 @@ export const INTERLUDES: Record<string, InterludeDef> = {
     offer: {
       who: "MARA'S FRIENDS", deliver: "MARA'S FRIENDS ON THE LANES NEED THIS MOVED BEFORE THE COMBINE NOTICES. THEY PAY WELL.",
       bounty: "COMBINE-PAID RAIDERS ARE TESTING THE LANES. MARA'S FRIENDS PAY OVER THE BOUNTY TO SEE THEM GONE.",
-      bar: "FRIENDS OF MARA VANN ARE POSTING WORK ON THE CONTRACT BOARD. GOOD PAY, AND IT KEEPS THE COMBINE HONEST.",
+      bar: "FRIENDS OF MARA JANE ARE POSTING WORK ON THE CONTRACT BOARD. GOOD PAY, AND IT KEEPS THE COMBINE HONEST.",
     },
   },
   // Chapter 5, before the Ashgrave arc: Locke works out how to reach Halvarn behind the Spindle's ward.
@@ -1634,7 +1702,7 @@ export class Story {
   }
 
   /** A fresh story from its first beat. */
-  start(): void {
+  start(first = 'call'): void {
     this.il = null;
     this.flags.clear();
     this.log.length = 0;
@@ -1643,7 +1711,7 @@ export class Story {
     this.complete = false;
     this.ending = '';
     this.flash = 0;
-    this.enter(START);
+    this.enter(first);
   }
 
   /** A new game after its opening: what Razz said on the attorney's call (flags and the record), then the first beat. */

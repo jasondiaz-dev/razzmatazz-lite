@@ -6,7 +6,7 @@ import { StackRenderer } from '../../src/render/stack';
 import { buildModels } from '../../src/game/models';
 import { C_FIGHTER, R_HELIOS, R_KAELOS } from '../../src/game/races';
 import { addVoxelFile } from '../../src/game/shipModels';
-import { BEAT, type Line } from '../../src/game/story';
+import { ALLIES, BEAT, type Choice, type Line } from '../../src/game/story';
 import { World } from '../../src/game/world';
 import { MemoryNet } from '../../src/net/memory';
 import { GuestSession, HostSession } from '../../src/net/session';
@@ -262,6 +262,116 @@ check('odd_names', () => {
   const [text] = openCall(w, ['{razz}: {fullname} and {crew}.']);
   equal(/\{(?:razz|fullname|crew)\}/.test(text), false);
   equal(text, 'Razz: Rasputin and crew and AAAAAAAAAAAAAAAA.');
+});
+
+
+function resumeBeat(w: World, id: string, flags: string[] = []): void {
+  w.story.resume({ id, flags, timer: -1, log: [], complete: false, ending: '' });
+  equal(w.story.id, id);
+}
+
+function chooseReply(w: World, match: (c: Choice) => boolean): void {
+  while (w.story.talking && !w.story.choosing) advanceLine(w);
+  const i = w.story.choices.findIndex(match);
+  equal(i >= 0, true);
+  w.storyPick(w.host, i);
+  while (w.story.replying) advanceLine(w);
+}
+
+check('wreck_trigger', () => {
+  const w = new World(models, stacks);
+  w.loadSector(1, false);
+  const wreck = w.wrecks.find((s) => s.label === 'WRECK OF THE HOLLOW QUEEN')!;
+  const { x, y } = wreck;
+  w.loadSector(0, false);
+  resumeBeat(w, 'wreck');
+  chooseReply(w, () => true);
+  const pilot = w.host.ship;
+  pilot.x = x;
+  pilot.y = y;
+  w.story.update(0.1);
+  equal(w.story.id, 'wreck');
+
+  w.loadSector(1, false);
+  equal(w.objectivePos()?.label, 'HOLLOW QUEEN');
+  const target = w.wrecks.find((s) => s.label === wreck.label)!;
+  pilot.vx = pilot.vy = 0;
+  const alongside = (gap: number): void => {
+    pilot.x = x + Math.cos(target.heading) * (target.rad + gap);
+    pilot.y = y - Math.sin(target.heading) * (target.rad + gap);
+    w.update(1 / 60);
+  };
+  alongside(161);
+  equal(w.story.id, 'wreck');
+  alongside(159);
+  equal(w.story.id, 'hive_call');
+  equal(w.story.flags.has('wreck:ok'), true);
+});
+
+check('jax_ally', () => {
+  for (const trust of [false, true]) {
+    const w = new World(models, stacks);
+    resumeBeat(w, 'jax_warning');
+    chooseReply(w, (c) => !!c.set?.includes('jax:trust') === trust);
+    equal(w.story.id, 'hunted');
+    equal(w.story.flags.has('jax:trust'), trust);
+    resumeBeat(w, 'ashgrave', [...w.story.flags]);
+    chooseReply(w, () => true);
+    chooseReply(w, (c) => c.act === 'ready');
+    w.story.update(0.1);
+    equal(w.ships.some((s) => s.alive && s.tag === 'boss'), true);
+    const allies = w.ships.filter((s) => s.alive && s.tag === 'ally');
+    deepEqual(allies.map((s) => [s.label, s.cls]), trust ? [["JAX STRAND'S CORSAIR", C_FIGHTER]] : []);
+  }
+  const soldOut = new World(models, stacks);
+  resumeBeat(soldOut, 'jax_warning', ['sold_out']);
+  while (soldOut.story.talking && !soldOut.story.choosing) advanceLine(soldOut);
+  equal(soldOut.story.choosing, true);
+  equal(soldOut.story.choices.some((c) => c.set?.includes('jax:trust')), false);
+});
+
+check('crew_call_session_only', () => {
+  const w = new World(models, stacks, { multiplayer: true, story: true });
+  equal(w.story.id, 'crew_call');
+  equal(new World(models, stacks).story.id, 'call');
+});
+
+check('stages_unchanged', () => {
+  for (const [id, predecessors] of [
+    ['crew_call', ['call']],
+    ['jax_intro', ['tail']],
+    ['glasswake', ['reyes', 'broker']],
+    ['wreck', ['cache_found', 'cache_lost']],
+    ['jax_warning', ['offer', 'offer_terms']],
+  ] as const) {
+    for (const predecessor of predecessors) equal(BEAT[id]?.stage, BEAT[predecessor].stage, id);
+  }
+  equal(BEAT.jax_warning.stage, 8);
+});
+
+check('deacon_side', () => {
+  const w = new World(models, stacks);
+  const flags = ['deacon_trust', 'jax:trust'];
+  const allies = () => ALLIES.filter((a) => w.story.test(a.if)).map((a) => a.id);
+  resumeBeat(w, 'hunted', flags);
+  const baseline = allies();
+  for (const side of ['blame_deacon', 'defend_deacon']) {
+    resumeBeat(w, 'hive_mara', flags);
+    chooseReply(w, (c) => {
+      if (!c.set?.includes(side)) return false;
+      equal(c.go, undefined);
+      equal(c.credits, undefined);
+      equal(c.standing, undefined);
+      return true;
+    });
+    equal(w.story.flags.has(side), true);
+    equal(w.story.id, 'offer');
+    w.story.skipInterlude();
+    chooseReply(w, (c) => c.go === 'jax_warning');
+    chooseReply(w, (c) => !c.set?.includes('jax:trust'));
+    equal(w.story.id, 'hunted');
+    deepEqual(allies(), baseline);
+  }
 });
 
 console.log(failures ? `${failures} FAILED` : 'OK');

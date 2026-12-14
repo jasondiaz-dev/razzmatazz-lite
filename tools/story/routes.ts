@@ -5,7 +5,7 @@
  * captured), and checks that
  *   - every beat the routes name exists, and every beat is reached by some route;
  *   - every route ends in an ending, with no dead ends and no loops;
- *   - every conversation offers at least one reply Razz can afford, and never more than three;
+ *   - every conversation offers at least one reply Razz can afford, and no reply list grows beyond its expected size;
  *   - lines fit the comms box;
  *   - the hive detour on LUMEN SHARD goes each of its ways (skipped, done, failed in the air, failed in the
  *     hive, the recorder found before Locke asked) and chapter 5 and the endings remember the proof;
@@ -52,7 +52,8 @@ const host: StoryHost = {
 };
 
 interface State { id: string; flags: string[] }
-const key = (s: State): string => `${s.id}|${[...s.flags].sort().join(',')}`;
+// These replies are walked, but their two flags have no effect on later routes or offers.
+const key = (s: State): string => `${s.id}|${s.flags.filter((f) => f !== 'blame_deacon' && f !== 'defend_deacon').sort().join(',')}`;
 
 /** A story placed at the start of a beat with these flags. */
 function at(s: State): Story {
@@ -75,7 +76,8 @@ function successors(s: State): { to: State | null; ending: string; how: string; 
   const offered = talkOut(probe) ? probe.choices.length : 0;
   if (b.choices?.length) {
     if (offered < 1) fail(`${s.id} with [${s.flags}]: no reply offered`);
-    if (offered > 3) fail(`${s.id} with [${s.flags}]: ${offered} replies offered (the box takes three)`);
+    const max = b.id === 'hive_mara' ? 4 : 3;
+    if (offered > max) fail(`${s.id} with [${s.flags}]: ${offered} replies offered (expected up to ${max})`);
     // And when Razz is broke, something must still be sayable.
     funds = 0;
     const poor = at(s);
@@ -151,7 +153,7 @@ function walk(s: State, path: string[]): number {
   return routes;
 }
 
-// Every start a new game can have: the opening's two answers (or none, if skipped) and the starter ship.
+// Each start retains its opening, starter ship or prologue flags. Release its memo before walking the next.
 let total = 0;
 for (const a of ['', 'cold', 'warm', 'doubt'])
   for (const t of ['', 'suspicious', 'trusting'])
@@ -160,8 +162,15 @@ for (const a of ['', 'cold', 'warm', 'doubt'])
       const st = new Story(host);
       st.begin(flags, []);
       if (st.id !== START) fail('begin() did not start at the first beat');
+      memo.clear();
       total += walk({ id: st.id, flags: [...st.flags] }, []);
     }
+
+// Sessions skip the opening and vote on Telk's call instead.
+const session = new Story(host);
+session.start('crew_call');
+memo.clear();
+total += walk({ id: session.id, flags: [...session.flags] }, []);
 
 for (const b of BEATS) if (!reached.has(b.id)) fail(`beat '${b.id}' is never reached`);
 const endingIds = BEATS.filter((b) => b.ending).map((b) => b.id);
@@ -246,7 +255,7 @@ for (let i = 0; i < LEGACY.length; i++) {
 }
 
 // ---- the report -----------------------------------------------------------------------------
-console.log(`${BEATS.length} beats, ${endingIds.length} endings, ${states} distinct story states, ${total} routes from the 36 possible starts.`);
+console.log(`${BEATS.length} beats, ${endingIds.length} endings, ${states} distinct story states, ${total} routes from 36 solo starts and one session start.`);
 for (const b of BEATS) console.log(`  ${b.id.padEnd(14)} ch${b.chapter} ${b.trigger.padEnd(7)} -> ${[...(edges.get(b.id) ?? [])].join(', ')}`);
 console.log('Routes ending in each ending (counted once per distinct last state):');
 for (const [e, n] of endings) console.log(`  ${e.padEnd(12)} ${BEAT[e].ending}: ${n}`);
