@@ -1527,6 +1527,12 @@
       "contact": "locke",
       "checkIn": 480,
       "why": "",
+      "whyAlt": [
+        {
+          "if": "sold_out",
+          "why": ""
+        }
+      ],
       "close": "<lines>",
       "goals": [
         {

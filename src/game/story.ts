@@ -1122,6 +1122,8 @@ export interface InterludeDef {
   contact: string;
   /** The journal: why there is time. */
   why: string;
+  /** Route variants of `why`: the first whose condition holds is shown instead. */
+  whyAlt?: { if: Cond; why: string }[];
   /** Said by the last beat's contact as it ends. */
   close: Line[];
   goals: Goal[];
@@ -1256,6 +1258,7 @@ export const INTERLUDES: Record<string, InterludeDef> = {
   trench_run: {
     contact: 'locke', checkIn: 480,
     why: "HALVARN HAS GONE TO GROUND AT GRAXIS BEHIND SOMETHING LOCKE CALLS A WARD. LOCKE NEEDS DAYS TO WORK OUT A WAY IN. THEN IT IS THE ASHGRAVE: A DESTROYER AND UPGRADES ARE RECOMMENDED.",
+    whyAlt: [{ if: 'sold_out', why: '[INTERLUDE trench_run sold-out] why Razz, holding Brightline money, has days before the Ashgrave' }],
     close: [
       { if: '!sold_out', say: "Halvarn's gone to ground at Graxis, behind something Locke calls a ward. Locke needs a few days to work out how we get at him." },
       { if: '!sold_out', say: "His cutters will take as long. Use the time, Razz: a destroyer, upgrades, a sound hull. When Locke calls, it'll be the Ashgrave." },
@@ -1797,6 +1800,13 @@ export class Story {
     for (const f of flags) this.flags.add(f);
     this.log.push(...log);
     this.enter(START);
+  }
+
+  /** The journal's reason for the current interlude's wait, for this route ('' outside an interlude). */
+  interludeWhy(): string {
+    const il = this.interlude;
+    if (!il) return '';
+    return il.whyAlt?.find((w) => this.test(w.if))?.why ?? il.why;
   }
 
   private resolveLines(ls: Line[]): string[] {

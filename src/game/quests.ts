@@ -435,7 +435,7 @@ export function journalEntries(world: World, pilot: Pilot): JournalEntry[] {
       group: 'STORY', title: `INTERLUDE: ${who} WILL CALL`, status: `REQUIRED ${goals.filter((g) => g.done).length}/${goals.length}`, reward: '',
       lines: [
         ...goals.map((g) => `[${g.done ? 'X' : ' '}] ${g.text}${g.progress ? ` (${g.progress})` : ''}`),
-        il.why,
+        story.interludeWhy(),
         `CONTRACT BOARDS IN PORT HAVE WORK FROM ${il.offer.who}, AND PAY OVER THE RATE.`,
         ...keyLines(world),
         ...record,

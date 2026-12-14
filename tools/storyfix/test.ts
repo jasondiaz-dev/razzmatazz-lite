@@ -22,7 +22,8 @@ import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
 import { World, type Pilot, type Ship } from '../../src/game/world';
 import type { SaveData } from '../../src/game/save';
-import { BEAT, BEATS, STORY_PAY, Story, storyPay, type StoryHost } from '../../src/game/story';
+import { BEAT, BEATS, INTERLUDES, STORY_PAY, Story, storyPay, type StoryHost } from '../../src/game/story';
+import { journalEntries } from '../../src/game/quests';
 import { SURFACES, SURFACE_BASE } from '../../src/world/surface';
 import { C_FIGHTER, C_FRIGATE } from '../../src/game/races';
 import { DIFFICULTIES, D_NORMAL } from '../../src/game/difficulty';
@@ -282,6 +283,24 @@ for (const [flags, want] of [
   const route = ['call', 'deacon_meet', 'deacon_price', 'tail', 'manifest_lead', 'reyes', 'archivist', 'graxis_run', 'cache_found', 'hive_call', 'offer'];
   const pay = route.reduce((s, id) => s + storyPay(BEAT[id]), 0);
   check(STORY_PAY === 500 && pay >= 14000 + 840, `payouts: the review's run earns ${pay} from the story by Halvarn's offer (a destroyer 14000 + a first upgrade 840)`);
+}
+
+// ---- 4b: an interlude's why can differ by route -------------------------------------------------------
+console.log("The trench_run interlude's why, by route:");
+{
+  const il = INTERLUDES.trench_run, alt = il.whyAlt?.find((a) => a.if === 'sold_out');
+  check(!!alt && alt.why !== il.why, 'trench_run has a sold-out why');
+  for (const sold of [false, true]) {
+    const w = at('last_call', sold ? ['sold_out', 'hunted:ok'] : ['hunted:fail']);
+    // By hand: talk() ticks, and tick() steps over interludes.
+    for (let i = 0; i < 100 && w.story.talking && !w.story.choosing; i++) w.story.advance();
+    w.chooseReply(0);
+    for (let i = 0; i < 100 && w.story.talking && !w.story.interlude; i++) w.story.advance();
+    const want = sold ? alt?.why : il.why;
+    check(w.story.interlude === il && w.story.interludeWhy() === want, `${sold ? 'sold out' : 'held out'}: the story gives the ${sold ? 'sold-out' : 'usual'} why`);
+    const story = journalEntries(w, w.host).find((e) => e.group === 'STORY');
+    check(!!story && story.lines.includes(want ?? '') && (sold ? !story.lines.includes(il.why) : true), `${sold ? 'sold out' : 'held out'}: the journal shows it`);
+  }
 }
 
 // ---- 5: endings that match the route -----------------------------------------------------------------

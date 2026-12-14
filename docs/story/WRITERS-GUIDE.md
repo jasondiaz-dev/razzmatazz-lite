@@ -13,7 +13,7 @@ In `src/game/story.ts` (and `src/ui/opening.ts` for the opening), for the beats 
   `waitReply` / `concedeReply`, an ending's `epilogue` / `proof`, an interlude's lines.
 - A choice's `text` (what Razz says), `log` and the beat's `log*` / `failText` / `objective` / `title` /
   `waiting` / `concede` / `concedeLog` / `rec` wording (keep `rec`'s meaning).
-- The `chapterTitle`, nonempty ending titles, an interlude's `why`, and `offer.deliver` / `offer.bounty` / `offer.bar`.
+- The `chapterTitle`, nonempty ending titles, an interlude's `why` (and each `whyAlt` entry's `why`: a route's own version, shown instead when its `if` holds), and `offer.deliver` / `offer.bounty` / `offer.bar`.
   Keep `offer.who` fixed.
 - Add `{ if: <condition>, say: '...' }` lines. You may add or remove a talk-only reply (no `set`, `credits`,
   `standing`, or `go`) only when another talk-only reply on that beat has the same condition. Two unconditional
@@ -27,7 +27,7 @@ compares the structure before and after your edit with all text blanked.
 
 ## Format rules
 
-- A line is at most 116 characters, what the comms box fits (aim for 60-100). An interlude's `why` can run up to 200 characters.
+- A line is at most 116 characters, what the comms box fits (aim for 60-100). An interlude's `why` (and a `whyAlt` `why`) can run up to 200 characters.
 - Reply labels, including a decisive beat's `concede`, are ALL CAPS and at most 32 characters. Keep reply
   labels unique within each beat.
 - ASCII only: straight quotes, `...` for an ellipsis, no em-dashes, no curly quotes, no emoji.
