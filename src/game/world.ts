@@ -2787,6 +2787,8 @@ export class World implements StoryHost {
     if (o === owner || !o.alive || o.cloaked || this.sheltered(o)) return false;
     if (o.fauna) return this.bugs.hittable(o) && this.hostile(owner, o);
     if (o.role < ROLE_PIRATE || o.pilot || o.wing || o.drone || o.captured) return false;
+    // (A mirror does not know whom a pirate is hunting, only that it is one: it shows the host's shots landing.)
+    if (this.mirror) return this.hostile(owner, o);
     const t = o.target;
     return !!t && t.alive && (t.pilot !== null || !!t.mother?.pilot) && this.hostile(owner, o);
   }
@@ -9280,11 +9282,21 @@ export class World implements StoryHost {
     if (s && oid === TRENCH_GUN_ID) { s.x = x; s.y = y; }
     // (A gunner's shot from the local pilot's own warship is not one the mirror fired.)
     // (Nor is one its prism ward turned back.)
-    if (!s || (s === this.local.ship && !by && k !== 6)) return;
+    if (!s || (s === this.local.ship && !by && k !== 6 && k !== K_AUTO)) return;
     // (A beam pulse comes as its far end and the way back to the muzzle: isBeam.)
     const beam = len >= 1000, ox = beam ? x - vx : x, oy = beam ? y - vy : y;
     // The mount it came from: reloading now, and (if the host does not say how it is turned) swung onto the shot.
-    if (k >= 3 && k !== 6 && s.mounts.length) {
+    // (An auto turret's shot turns the nearest of her auto turrets onto it; they are never her mounts.)
+    if (k === K_AUTO && s.autos.length) {
+      let best: Mount | null = null, bd = Infinity;
+      for (const m of s.autos) {
+        this.stacks.localToWorld(s.inst, m.lx, m.ly, m.lz, this.tmp);
+        const d = Math.hypot(this.tmp.x - ox, this.tmp.y - oy);
+        if (d < bd) { bd = d; best = m; }
+      }
+      if (best && best.want === undefined) best.yaw = wrapAngle(Math.atan2(vx - s.vx, vy - s.vy) - s.heading);
+    }
+    if (k >= 3 && k !== 6 && k !== K_AUTO && s.mounts.length) {
       let best: Mount | null = null, bd = Infinity;
       for (const m of s.mounts) {
         if (m.weapon < 0 || (m.weapon === W_MISSILE) !== (k === 5) || (beam && m.weapon !== W_LASER)) continue;
@@ -9455,6 +9467,8 @@ export class World implements StoryHost {
     const s = this.mShips.get(id);
     if (!s) return;
     for (let i = 0; i < s.mounts.length && i < yaws.length; i++) s.mounts[i].want = yaws[i] / 100;
+    // (Her auto turrets follow her mounts in the record.)
+    for (let i = 0; i < s.autos.length && s.mounts.length + i < yaws.length; i++) s.autos[i].want = yaws[s.mounts.length + i] / 100;
   }
 
   /**
@@ -9602,6 +9616,8 @@ export class World implements StoryHost {
       if (s === own && s.alive && !this.mirrorAuto) {
         this.fly(s, me.steerCmd.steer, me.steerCmd.thrust, dt);
         if (s.mounts.length) this.updateMounts(s, dt);
+        // (Her own auto turrets only turn here: the host fires them.)
+        for (const m of s.autos) this.mirrorMount(s, m, dt);
         continue;
       }
       if (!s.alive) continue;
@@ -9617,6 +9633,7 @@ export class World implements StoryHost {
         m.cd -= dt;
         this.mirrorMount(s, m, dt);
       }
+      for (const m of s.autos) this.mirrorMount(s, m, dt);
     }
     this.updateBooms(dt);
     // Pilots docking, landing, in port or lifting off: each phase flown here as the host flies it.

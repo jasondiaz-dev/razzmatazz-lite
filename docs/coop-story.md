@@ -152,7 +152,7 @@ everyone** (credits, and standing per pilot). This is phase 6 of docs/multiplaye
   and the guests are told on joining. An older session save (a sandbox: its story was off at Mara's call) begins the
   story at Mara's call. A guest's machine keeps only its pilot (game/keep.ts), never a story; mirror and session worlds
   never write single-player slots (`saveWorld`).
-- **Protocol**: `PROTOCOL` 28 (comment in net/protocol.ts; 28 added the expanded campaign's beat ids, the jax, corwin and pell contacts, key route locks, interlude gates, side episodes via `StoryRecord.side` and `ilPhase` `'offer'`/`'side'`, PilotWire[13] shieldMax and goal n/have/target): events `st`, `sc`; request `story` with `adv` (serial),
+- **Protocol**: `PROTOCOL` 29 (comment in net/protocol.ts; 29 added auto turrets: a fifth upgrade line, `K_AUTO` shots and their bearings in the yaw record; 28 added the expanded campaign's beat ids, the jax, corwin and pell contacts, key route locks, interlude gates, side episodes via `StoryRecord.side` and `ilPhase` `'offer'`/`'side'`, PilotWire[13] shieldMax and goal n/have/target): events `st`, `sc`; request `story` with `adv` (serial),
   `vote` (i), `hail`, `go`.
 
 ## Progress

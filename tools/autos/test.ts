@@ -12,7 +12,7 @@ import { StackRenderer } from '../../src/render/stack';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
 import { C_DESTROYER, C_FIGHTER, C_FREIGHTER, C_FRIGATE, C_TRANSPORT, R_HELIOS } from '../../src/game/races';
-import { K_AUTO, ROLE_MERCHANT, ROLE_PATROL, ROLE_PIRATE, World, type Controls, type Pilot, type Ship } from '../../src/game/world';
+import { K_AUTO, ROLE_MERCHANT, ROLE_PATROL, ROLE_PIRATE, World, seatOf, type Controls, type Pilot, type Ship } from '../../src/game/world';
 import { fight } from '../balance/fight';
 import type { Scenario } from '../../src/game/scenarios';
 
@@ -244,6 +244,26 @@ console.log('Aim and sound:');
     setup: (w) => { const push = w.bolts.push.bind(w.bolts); w.bolts.push = (...b) => { pushed += b.filter((x) => x.k === K_AUTO).length; return push(...b); }; },
   });
   check(pushed > 0 && f.autoShots[0] === pushed && f.shots[0] >= f.autoShots[0], `shots_equal_bolts: fight() counts ${f.autoShots[0]} auto shots for ${pushed} K_AUTO bolts (${f.shots[0]} shots in all)`);
+}
+
+{
+  // A crewed frigate: a friend takes the point-defence seat; the auto turrets stay the host's, never a gunner's.
+  const r = new Rig(C_FRIGATE, 2);
+  const ann = r.w.addPilot({ name: 'ANN', race: r.s.race });
+  put(ann.ship, r.x + r.s.rad + ann.ship.rad + 30, r.y);
+  r.run(0.2);
+  r.w.joinCrew(ann, r.s);
+  const f = r.foe(C_FIGHTER, 0, -250);
+  r.run(10, () => { hold(f, r.x, r.y - 250); f.target = r.s; put(ann.ship, r.x, r.y); });
+  check(seatOf(ann) !== null && r.s.autos.length === 2 && r.shots > 0 && r.s.mounts.length === 3, `a crewed frigate keeps firing her auto turrets under the host's control (${r.shots} shots, a gunner aboard)`);
+}
+{
+  // An old 4-line array (a save, a keep.ts import, a P message) keeps the other four levels and gives turrets 0; a 5-line array on a fighter clamps to 0.
+  const r = new Rig(C_TRANSPORT, 2);
+  r.s.setUpgrades([1, 2, 3, 2]);
+  check(JSON.stringify(r.s.upgrades) === '[1,2,3,2,0]' && r.s.autos.length === 0, 'a 4-line upgrade array keeps its other four levels and gives turrets 0');
+  const g = new Rig(C_FIGHTER, 3);
+  check(g.s.upgrades[4] === 0 && g.s.autos.length === 0, 'a fighter given turrets MK III clamps to 0');
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nOK: auto turrets shoot what fights the pilot, only that, and keep time.');
