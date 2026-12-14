@@ -1,5 +1,5 @@
 import { FIXED, TIER_DMG, U_TURRETS, upgradeFits, upgradeStats, type Upgrades } from './outfit';
-import { CLASSES, modelId } from './races';
+import { CAPITAL_LEN, CLASSES, modelId } from './races';
 import { voxelModel } from './shipModels';
 import type { StackModel } from '../render/stack';
 import { WEAPONS } from './weapons';
@@ -43,6 +43,13 @@ export function stockLoadout(race: number, cls: number, model: StackModel, skimm
  */
 export const AUTO_RATING: readonly number[] = [0, 10, 30, 50];
 
+/**
+ * On a capital ship (destroyer and up) the turrets count for less: the gates that want one are capital fights, where
+ * the turrets do a few percent of the damage. At the full term a destroyer with MK III and shields III rated level with
+ * a cruiser and lost every trench run and last stand at difficulty 2 (the over-bar audit, 2026-12-14).
+ */
+export const AUTO_CAPITAL_RATING = 0.3;
+
 export function rating(l: Loadout, perMk: readonly number[] = AUTO_RATING): number {
   const hull = CLASSES[l.cls];
   const stats = upgradeStats(l.cls, l.upgrades);
@@ -64,6 +71,7 @@ export function rating(l: Loadout, perMk: readonly number[] = AUTO_RATING): numb
   const agility = 75 * mobility / (1 + mobility);
   // (Auto turrets fire by themselves; level 0 adds exactly 0.)
   const level = l.upgrades[U_TURRETS] ?? 0;
-  const turrets = upgradeFits(l.cls, U_TURRETS) && level > 0 ? perMk[Math.min(level, perMk.length - 1)] : 0;
+  const turrets = upgradeFits(l.cls, U_TURRETS) && level > 0
+    ? perMk[Math.min(level, perMk.length - 1)] * (hull.length >= CAPITAL_LEN ? AUTO_CAPITAL_RATING : 1) : 0;
   return Math.max(1, Math.round(hullPoints + shield / 18 + guns + agility + 3 * hull.missiles + turrets));
 }

@@ -105,7 +105,10 @@ run. On EASY the tail fight often runs out its 100 s with nobody dead, which is 
 ## Rating and gates
 
 **The rating term** (`AUTO_RATING` in `src/game/rating.ts`): +10, +30 and +50 for MK I, II and III on a hull that fits the ring; 0 at level
-0 and on a fighter or shuttle, so every existing rating is unchanged. `firepower()` is untouched.
+0 and on a fighter or shuttle, so every existing rating is unchanged. `firepower()` is untouched. On a capital ship
+(destroyer and up) the term is scaled by `AUTO_CAPITAL_RATING` (0.3): the first full recalibration's over-bar audit found a
+destroyer with MK III and shields III rated level with a cruiser bar while losing every trench run and last stand at
+difficulty 2, and a destroyer with MK II or III rated over a shields II bar it beat only 5 times in 12.
 
 It is a constant per Mk because the damage-proportional term the plan began with (`AUTO_W x count x dmg / interval x HIT[level]`)
 failed both fitting rules for every weight tried (0.25, 0.5, 1, 2, 4, 8; `npm run tune:autos` with `ROWS='^rr:'`, 24 seeds). Best

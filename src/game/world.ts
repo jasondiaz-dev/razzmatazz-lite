@@ -38,7 +38,7 @@ import { mulberry32 } from '../core/noise';
 import { TAU, clamp, damp, wrapAngle } from '../core/math';
 import {
   C_DESTROYER, C_FIGHTER, C_FREIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, C_CRUISER, C_DREADNOUGHT, C_BATTLECRUISER, C_CARRIER,
-  CLASSES, RACES, R_HELIOS, R_MORVAK, R_OSSAR, factionName, modelId, topSpeed, type ClassDef,
+  CAPITAL_LEN, CLASSES, RACES, R_HELIOS, R_MORVAK, R_OSSAR, factionName, modelId, topSpeed, type ClassDef,
 } from './races';
 import { voxelEngines, voxelModel, voxelModelFinish, voxelModelTinted, voxelModelWreck, voxelSize } from './shipModels';
 import { FINISH_NAMES, FIN_CHROME, FIN_GOLD, FIN_STOCK } from '../render/metal';
@@ -800,8 +800,6 @@ export const CONVOY_RANGE = 1500;
  * the layout, as it did, so the run there is no shorter in time than the call allows.
  */
 const DISTRESS_TIME = 170, DISTRESS_RUN = 100;
-/** Hulls at least this long are capital ships: solid to smaller craft, shove rocks aside. */
-const CAPITAL_LEN = 120;
 /**
  * The widest hull a station's pad takes (world units): the pads were laid out for a frigate of beam 0.4
  * of her 90 (tools/models/stations/check.mjs). A wider light hull (a crescent, a sickle, a fork) would

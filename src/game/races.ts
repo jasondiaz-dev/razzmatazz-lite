@@ -112,6 +112,8 @@ export function factionName(race: number, type: FactionType): string {
 // Hull classes
 // --------------------------------------------------------------------------------------------
 
+/** Hulls at least this long are capital ships (destroyer and up): solid to smaller craft, shove rocks aside. */
+export const CAPITAL_LEN = 120;
 export const C_FIGHTER = 0, C_SHUTTLE = 1, C_TRANSPORT = 2, C_FREIGHTER = 3, C_FRIGATE = 4, C_DESTROYER = 5, C_CRUISER = 6, C_BATTLECRUISER = 7, C_CARRIER = 8, C_DREADNOUGHT = 9;
 /**
  * What a new game's pilot starts with, by her starting hull's class (the opening lets her start in any): Corwin's
