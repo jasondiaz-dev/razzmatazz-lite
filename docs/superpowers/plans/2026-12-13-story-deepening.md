@@ -165,3 +165,101 @@ One task each: **8** opening + `crew_call` + chapter 1; **9** chapter 2; **10** 
 - [ ] **Step 3:** Update `CHANGELOG`/in-game changelog as the project does (`test:changelog`).
 - [ ] **Step 4:** Merge `story-deep` into master (fast-forward if possible), push, then deploy as the hosting notes require: build from a clean `git archive` export of the commit, check `npx wrangler deployments list` and the live index asset first, `npx wrangler deploy`, confirm the live hash.
 - [ ] **Step 5:** Remove the worktree (unlink the `node_modules` junction first).
+
+---
+
+## Chapter gates (spec section 11): Tasks 16-20
+
+**Order:** run Tasks 16-20 after Task 6 and before Tasks 8-14 (the dialogue mentions the keys), in the order 16, 17, 18, 19, 20.
+Recon of the interfaces these tasks touch (signatures, line numbers, quoted code) is in the controller's workspace as
+`gating-interfaces.md`; the controller passes its path to each implementer.
+
+**Gate constraints (bind Tasks 16-20):**
+- Target: at a gate's bar, the sim's player bot wins the gated fight at least **70%** of **32** seeds, at that difficulty.
+- Keys and bars apply only while a story campaign is running (`story.active && !story.complete`, not a multiplayer arena, not the tutorial). Free play, arenas and finished campaigns behave exactly as today: same stock, same sectors, same shields.
+- No payout, price or enemy stat changes (the user chose longer earning over rebalancing).
+- A key counts as held if its flag `key:<id>` is set, OR the story's stage is past `KEYS[id].heldFrom`, OR the campaign is complete.
+
+**Gate review focus:**
+- A route on which a bar is unreachable with gear buyable at that point (soft-lock): `bar_reachable` in Task 17.
+- A key needed before every route has granted it: `key_every_route` in Task 18.
+- An old save mid-campaign locked out of a region it could reach before: `key_old_save` in Task 18.
+- A gate that CONTINUE, READY, a co-op vote or a check-in can still slip past: `gate_no_bypass` in Task 19.
+- Free play quietly changed by a key rule (stock, sectors, the skimmer's shield bonus): `free_play_unchanged` in Task 18.
+
+### Task 16: The ship rating and a reusable fight harness
+
+**Files:** Create `src/game/rating.ts`, `tools/balance/fight.ts`, `tools/gate/test.ts`; modify `tools/balance/sim.ts` (import from fight.ts), `package.json` (`test:gate`), `src/game/world.ts` (`storyRating`).
+
+**Interfaces:**
+- Produces in `src/game/rating.ts`: `export interface Loadout { cls: number; upgrades: Upgrades; guns: { weapon: number; tier: number }[]; skimmer: boolean }`; `export function loadoutOf(s: Ship, skimmer: boolean): Loadout`; `export function rating(l: Loadout): number` (a whole number >= 1). Inputs: max hull, max shield (with SHIELDS Mk and x1.15 when `skimmer`), gun DPS (WEAPONS dmg x TIER_DMG x pellets / cd per gun or mount), missiles, agility (engines, thrusters, boost, hull turn). Formula is the implementer's; it must pass the tests below.
+- Produces in `tools/balance/fight.ts`: `export function fight(sc: Scenario, seed: number, opts?: { diff?: number; fit?: (s: Ship) => void; setup?: (w: World, st: Staged) => void }): Fight` and the bot, moved out of sim.ts unchanged; `sim.ts` imports them, and `SEEDS=2 npm run balance` produces the same table rows as before the move.
+- Produces on World (and optional on `StoryHost`): `storyRating(): number`, the sum of `rating(loadoutOf(...))` over `storyParty()`, with `skimmer` = the campaign's skimmer key held.
+
+- [ ] **Step 1: Failing tests** in `tools/gate/test.ts`: `rating_monotonic` (from each hull's stock loadout, raising any one upgrade line by one Mk or any one gun by one Mk never lowers `rating`, and raises it for SHIELDS and guns); `rating_skimmer` (skimmer true > false for the same loadout); `rating_rank` (loadouts: fighter, shuttle, transport, frigate, destroyer, each stock, shields-Mk-I-only, and `upgrade()`; 12 seeds each against the 'tail' fight and the chapter 5 enforcer fight; Spearman rank correlation between rating and win rate >= 0.8 for each fight); `harness_same` (fight.ts and the old sim agree on three SCENARIOS keys at 2 seeds).
+- [ ] **Step 2: Run** `npm run test:gate` — FAIL.
+- [ ] **Step 3: Implement.** Move first (harness_same), then the rating.
+- [ ] **Step 4: Run** `test:gate`, `typecheck`, the global suites — PASS.
+- [ ] **Step 5: Commit** `gates: a ship rating and a fight harness other tools can call`.
+
+### Task 17: Story fight scenarios and the bar table
+
+**Files:** Create `tools/gate/calibrate.ts`, `src/game/gateBars.ts` (generated, committed); modify `src/game/scenarios.ts` (story scenarios), `package.json` (`"gates": "rolldown tools/gate/calibrate.ts --file .gallery/gates.mjs --platform node && node .gallery/gates.mjs"`), `tools/gate/test.ts`.
+
+**Interfaces:**
+- Consumes: Task 16's `fight`, `rating`, `Loadout`.
+- Produces scenarios built by calling the World's own story spawns (`spawnStoryKind` for 'tail', 'hauler', 'brood', 'enforcers', 'vip', 'boss', and Task 5's 'flagship'), so they match the game: keys `story-tail`, `story-hauler`, `story-brood`, `story-hunted`, `story-double-cross`, `story-escort`, `story-ashgrave`, `story-last-stand`. Allies are added the way the fights add them (`ALLIES`), so each scenario runs per ally set.
+- Produces the purchase ladder: loadouts ordered by total credit cost from the opening's 1,500 CR start, using only gear buyable before the gate (trading-post stock, Mk II lasers and cannons, before the `archivist` gate; all stock from it on), hulls from Origin Reach yards.
+- Produces `src/game/gateBars.ts`: `export type GateId = 'deacon_price' | 'archivist' | 'offer' | 'trench_run' | 'ghost_signal'`; `export const GATE_BARS: Record<GateId, { fights: string[]; bars: number[][] }>` where `bars[difficulty][allyCount]` is the rating of the cheapest ladder rung that wins >= 70% of 32 seeds of every one of the gate's fights; `export function gateBar(gate: GateId, difficulty: number, allyCount: number): number` (allyCount clamped to the table). The fights per gate are spec section 11's table (`deacon_price`: tail; `archivist`: hauler, brood; `offer`: hunted, double-cross, escort; `trench_run`: ashgrave; `ghost_signal`: last-stand).
+
+- [ ] **Step 1: Failing tests** in `tools/gate/test.ts`: `bars_table` (every gate, difficulty 0-3 and ally count has a bar); `bar_reachable` (for every cell, the ladder has a rung at or above the bar: fail loudly naming the gate, difficulty and allies, which is the soft-lock guard); `bars_spot` (3 cells re-run at 12 seeds: the rung at the bar wins >= 60%, the rung below it < 70%); `story_scenarios_match` (each story scenario spawns the same classes and counts as the beat does in a World at that beat).
+- [ ] **Step 2: Run** — FAIL.
+- [ ] **Step 3: Implement**; run `npm run gates` to write `gateBars.ts` (it may take a long time: run it in the background, and record its run time in the report).
+- [ ] **Step 4: Run** `test:gate`, global suites — PASS.
+- [ ] **Step 5: Commit** `gates: story fight scenarios and the bar table`.
+
+### Task 18: The keys
+
+**Files:** Create `src/game/keys.ts`; modify `src/game/story.ts` (grant on beat finish; `hasKey`), `src/world/sector.ts` (`SectorDef.key?`), `src/game/world.ts` (`unlocked`, the jump menu text, dock prompt, descent, `boardable`, `stockAt` callers, shield bonus), `src/game/outfit.ts` (`stockAt` takes a `military` flag), `src/ui/menus.ts` (stock callers, LOCKED text), `src/game/quests.ts` and the journal (KEYS list), `docs/story/WRITERS-GUIDE.md` (the keys and the beats that hand them over), `tools/gate/test.ts`.
+
+**Interfaces:**
+- Produces in `src/game/keys.ts`: `export type KeyId = 'codes' | 'clearance' | 'skimmer' | 'clamp' | 'chart'`; `export const KEYS: Record<KeyId, { name: string; grants: string[]; heldFrom: number }>` with names `JUMP CODES`, `NAVY CLEARANCE`, `CLOUD-SKIMMER FIELD`, `BOARDING CLAMP`, `CORWIN'S CHART`; grants (beat ids whose finish sets `key:<id>`): codes `manifest_lead`, `broker`; clearance `reyes`, `broker`; skimmer `glasswake`; clamp `wreck` (any outcome); chart `ghost_signal`; heldFrom (held by stage when `stage >= heldFrom`): codes 6, clearance 6, skimmer 6, clamp 8, chart 12 (never by stage: only by flag or completion).
+- Produces: `Story.hasKey(id: KeyId): boolean` (the rule in the gate constraints); `World.keyHeld(id: KeyId): boolean` = true unless a campaign is running, else `story.hasKey(id)`.
+- Changes: `SectorDef.key?: KeyId`: Ember Reach `codes`, Azure Spur `clearance`, The Maw `chart`; `unlocked(i)` uses the key instead of `unlockBeat` when the sector has one; the jump menu says `LOCKED - NEEDS <KEY NAME>`. `stockAt(stationType, military = true)`: type 1 sells type 0's stock when `military` is false; callers pass `world.keyHeld('clearance')`. GLASSWAKE ARCHIVE gives no dock prompt without the clearance, and a pilot inside its dock range is told once per approach `GLASSWAKE ARCHIVE: NAVY CLEARANCE REQUIRED` (C.red). Descent into GRAXIS or LUMEN SHARD is refused with `CLOUD-SKIMMER FIELD NEEDED TO DIVE` (C.red) without the skimmer. `boardable()` is false for the story's capital ships (tags 'boss' and 'flagship') without the clamp. While the campaign runs and the skimmer is held, every party ship's max shield is x1.15 (applied where upgrades set `shieldMax`).
+
+- [ ] **Step 1: Failing tests**: `key_grants` (finishing each grant beat sets its flag; `wreck` sets the clamp on every outcome); `key_every_route` (walking every route as `tools/story/routes.ts` does, each key is held at the first beat or interlude that needs it: codes before `wreck` and before the `reyes`/`broker` gate, clearance before `glasswake`, skimmer before `archivist`, chart before `event_horizon`); `key_old_save` (saves on `archivist`, `hive_found`, `offer` and a completed save, without any key flags: Ember, Azure open, military stock sold, Graxis divable); `key_sector_lock`, `key_military_stock`, `key_glasswake_dock`, `key_descent`, `key_clamp_board`, `key_skimmer_shield` (each: refused without, allowed with); `free_play_unchanged` (no campaign, an arena and a finished campaign: all sectors per today's rule, full stock, no x1.15).
+- [ ] **Step 2: Run** — FAIL.
+- [ ] **Step 3: Implement**; add the keys to the writer's guide (what each key is, who hands it over, in which beat).
+- [ ] **Step 4: Run** `test:gate`, `test:story`, global suites — PASS.
+- [ ] **Step 5: Commit** `gates: five story keys open routes, stock, a dive and a boarding`.
+
+### Task 19: Interludes become gates
+
+**Files:** Modify `src/game/story.ts` (Goal kinds, INTERLUDES goals, `goals`, `continueStory`, `updateInterlude`, the `ready` act), `src/game/coopStory.ts` (ready check and `goOn`), `src/game/world.ts` (`storyKit` counts guns above Mk I as upgrades), `src/game/quests.ts` and `src/ui/journal.ts` (required goals, what is missing), `tools/pacing/test.ts`, `tools/gate/test.ts`.
+
+**Interfaces:**
+- Consumes: Task 16 `storyRating()`, Task 17 `gateBar`, Task 18 `hasKey`.
+- Changes `Goal.kind` to add `'rating'` (n = the bar, read live from `gateBar(gate, difficulty, allies)` where `allies` is the count of ally ships the gated fight would bring on this route by `ALLIES`) and `'key'` (the `KeyId` in a new field `key`); removes `GOAL_FRIGATE` and `GOAL_DESTROYER`. Every goal is required. Gate goals (with existing earn/jobs amounts kept): `deacon_price` earn(600), jobs(1), kit(1), rating; `reyes` and `broker` their earn, jobs(1), repair, key codes; `archivist` earn(2000), jobs(1), key skimmer, rating; `offer` earn(2500), jobs(1), repair, rating; `trench_run` jobs(1), repair, rating; `ghost_signal` (Task 4's goals) plus jobs(1), rating. Crew rating vs bar: `storyRating() >= bar * storyScale`.
+- Produces `Story.missing(): string[]` (the unmet goals' texts, e.g. `SHIP RATING 42 / 60`); `continueStory()` returns false while anything is missing; a check-in while missing rings a new `InterludeDef.gate: Line[]` (placeholder `[GATE <id>] <contact> says what is still needed`), with no READY reply; co-op READY votes are not offered while missing; when nothing is missing the contact calls as today (`busy`).
+- The journal lists every goal with its progress under the interlude, marks the gate `REQUIRED`, and the CONTINUE THE STORY row shows the first missing goal instead of calling; the text `NONE IS REQUIRED` goes.
+
+- [ ] **Step 1: Failing tests** (`tools/gate/test.ts`): `gate_no_bypass` (with the bar unmet: CONTINUE, a check-in, a co-op `goOn` from host and guest, and waiting 3 check-ins all leave the interlude in place); `gate_met_calls` (meeting every goal: the contact calls within the usual time); `gate_first_upgrade` (a Mk II laser alone meets kit(1)); `gate_coop_sum` (two pilots below the bar alone but above `bar * storyScale` together pass); `gate_difficulty` (switching EASY/HARD moves the bar live); `gate_allies` (the `offer` bar is lower with `reyes_honest` set than with no allies); `gate_save` (a save inside a gate loads still gated, and passes once met). Update `tools/pacing/test.ts`: its "never a gate" assertions become gate assertions, its hull goals become rating goals.
+- [ ] **Step 2: Run** — FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** `test:gate`, `test:pacing`, `test:story`, global suites — PASS.
+- [ ] **Step 5: Commit** `gates: the chapter breaks are gates (rating, keys, earning) for every route`.
+
+### Task 20: Show the rating; report the grind
+
+**Files:** Modify `src/ui/menus.ts` (yard, upgrades and outfit tabs), the hangar view, `tools/pacing/test.ts` (report), `docs/pacing.md`.
+
+**Interfaces:**
+- Consumes: Task 16 `rating`, `loadoutOf`; Task 17 `gateBar`.
+- Produces: a `SHIP RATING n` line on the yard, upgrades and outfit tabs and the hangar; each buyable row (hull, upgrade, gun) shows the rating change it would make (`+6`; a hull row shows the change for the stock hull after trade-in); while a gate is open, the line reads `SHIP RATING n / bar`.
+- Produces a pacing report printed by `test:pacing` and written to `docs/pacing.md`: per gate and difficulty, the credits needed from the previous gate to the cheapest ladder rung at the bar (minus story payouts on the way), and the jobs that takes at the job pay of the sectors open then.
+
+- [ ] **Step 1: Failing tests**: `rating_shown` (the menu draw functions put `SHIP RATING` on each of the three tabs; the delta for SHIELDS Mk I on a stock shuttle equals `rating(after) - rating(before)`); `pacing_report` (the report lists all five gates at four difficulties and every figure is finite).
+- [ ] **Step 2: Run** — FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** global suites; play it in the browser: the yard, upgrades and outfit tabs show the rating and deltas, and a gate's journal entry shows what is missing.
+- [ ] **Step 5: Commit** `gates: the rating on the port screens; the grind per gate, reported`.
