@@ -213,7 +213,7 @@ for (let i = 0; i < LEGACY.length; i++) {
   };
   way('skipped', [['NOT NOW', null]], ['hive_call', 'offer'], 'offer', ['hive:skipped', '!hive:proof']);
   way('skipped after asking', [["WHAT'S DOWN", null], ['NOT NOW', null]], ['hive_call', 'hive_wings', 'offer'], 'offer', ['hive:skipped']);
-  const done = way('done', [["I'LL GO DOWN", null], [null, 'ok'], [null, 'ok'], ['WHO IS', null], ["I'LL KEEP", null]],
+  const done = way('done', [["I'LL GO DOWN", null], [null, 'ok'], [null, 'ok'], ['WHO IS', null], ["I'M HERE", null]],
     ['hive_call', 'hive_descent', 'hive_cave', 'hive_found', 'hive_mara', 'offer'], 'offer', ['hive:proof', 'hive_cave:ok']);
   way('failed in the air', [["I'LL GO DOWN", null], [null, 'fail'], ['I WAS CLOSE', null]],
     ['hive_call', 'hive_descent', 'hive_lost', 'offer'], 'offer', ['hive_descent:fail', 'hive:fail', '!hive:proof']);

@@ -166,7 +166,8 @@ console.log('CONTINUE THE STORY requires every goal:');
   check(st.talking && st.speaker === 'locke', '  Dr. Locke calls');
   hear(st);
   check(st.current?.id === 'archivist' && !st.interlude, '  and the archivist beat begins');
-  check(st.talking && st.text.startsWith('Forgive the intrusion'), "  with the beat's own lines");
+  const firstLine = BEAT.archivist.lines[0];
+  check(st.talking && st.text === (typeof firstLine === 'string' ? firstLine : firstLine.say), "  with the beat's own lines");
   check(!st.continueStory(), 'CONTINUE with no interlude does nothing');
 }
 

@@ -414,12 +414,13 @@ export const BEATS: Beat[] = [
     id: 'archivist', chapter: 4, chapterTitle: CH4, title: 'THE ARCHIVIST', contact: 'locke', stage: 6,
     objective: 'Bring the fragment to Research Station Helix.', trigger: 'station', target: 'RESEARCH STATION HELIX',
     lines: [
-      'Forgive the intrusion. Dr. Sena Locke, Research Station Helix. I can read that fragment.',
-      { if: 'tail:fail', say: "Even if it did come out of a pirate's drawer. Data doesn't care where it's been." },
-      'Bring it to me before the Combine realizes it still exists. Please hurry.',
+      "The fragment is mostly read, and Corwin's readings fit it like a glove. Bring me the original. Hurry.",
+      { if: 'tail:fail', say: "Tallow says the tail you lost made its report. Brightline knows your face. Mind your back." },
+      "I won't say it down an open channel. Come to Helix and I'll say it to your face. It's rather large.",
+      "I haven't slept since Glasswake. This is wonderful. Terrible, but wonderful. Mostly terrible.",
     ],
     choices: [
-      { text: 'HOW DO YOU KNOW ABOUT THE FRAGMENT?', reply: ['I archive deep-space signals. Corwin pinged my array three weeks ago. Then he stopped.'] },
+      { text: 'WHAT DID YOU FIND?', reply: ["Not on this channel! Corwin's counts and your fragment agree. They agree so well that I'm frightened."] },
       { text: 'CAN I TRUST YOU?', reply: ['You can trust that the Combine wants this buried, and I want it understood. Those are not the same.'] },
     ],
     next: 'graxis_run',
@@ -430,11 +431,14 @@ export const BEATS: Beat[] = [
     // (A race across the sector: its clock spreads with the layout, so the run is as tight as it was.)
     limit: 180 * SPREAD, failText: 'THE COMBINE REACHED GRAXIS FIRST',
     lines: [
-      "It's decoded! A derelict cache in the cloud tops of the gas giant Graxis. Corwin found it.",
-      "And the Combine just launched a survey ship. They're racing you there, Razz. Warp if you have to.",
+      "Right! The gates throw off a haze, and we've been reading the sun through smoke! That's the dimming!",
+      "No, wrong way round! The sun really dims. Gates don't leak, they take. Every crossing is drawn from a star.",
+      "Ninefold's notes and Corwin's counts agree to the decimal. The gates are eating the sun. Someone buried that.",
+      "And the fragment gives a place: a cache in the cloud tops of the gas giant Graxis. Corwin found it first.",
+      "The Combine just launched a survey ship. They're racing you there, Razz. Warp if you have to.",
     ],
     choices: [
-      { text: 'WHAT KIND OF CACHE?', reply: ['Pre-collapse. Old enough that nobody owns it, valuable enough that someone will kill for it.'] },
+      { text: 'WHAT KIND OF CACHE?', reply: ['Pre-collapse: the Iskel, who built the gates. Their name is all we have. Somebody will kill for it.'] },
       { text: 'ON MY WAY.', reply: ['Watch the cloud tops. The sensors there lie when the storms are up.'] },
     ],
     next: 'cache_found', fail: 'cache_lost',
@@ -444,9 +448,11 @@ export const BEATS: Beat[] = [
     id: 'cache_found', chapter: 4, chapterTitle: CH4, title: "CORWIN'S CACHE", contact: 'locke', stage: 7,
     objective: "Hear Dr. Locke's findings.", trigger: 'talk',
     lines: [
-      "You beat them there! The cache is real, Razz. Pre-collapse, intact, and Corwin's beacon is still on it.",
+      "You beat them there! The cache is real, Razz. Iskel work, pre-collapse, older than any record I have.",
+      "Corwin's beacon is still on it. Scratched on the housing: a little ship with one bent fin.",
       'The survey ship turned back. The shard is the only key, so the vault stays shut while you hold it.',
       "Which makes you the most valuable person in this sector. I'm sorry. I don't think that's a compliment.",
+      "Next, Ember Reach. A Morvak crew is stripping the Hollow Queen, and I'm told they know why it died.",
     ],
     choices: [
       { text: 'WHAT DID CORWIN WANT WITH IT?', reply: ['To give it away, I think. His last ping to my array was a public archive request.'] },
@@ -461,10 +467,11 @@ export const BEATS: Beat[] = [
     lines: [
       "Their survey ship beat you there. They've cut the cache's core loose and loaded it on a hauler.",
       "It's coming your way, and it means to jump out with the core. Stop it, Razz. Please.",
+      "That core is the cache's memory, and the only copy. Without it the vault is a dead stone.",
     ],
     choices: [
+      { text: 'WHAT IS IN THE CORE?', reply: ['Iskel records. The gate-builders, in their own hand. Lose the core and we lose the only copy.'] },
       { text: 'HOW BIG IS THIS HAULER?', reply: ['A Combine freighter. Armoured, armed and in a hurry. Aim for the engines. Or all of it.'] },
-      { text: "I'LL GET IT BACK.", reply: ['Without the core the vault is a dead stone. Without the shard, the core is a paperweight. Keep both.'] },
     ],
     next: 'wreck', fail: 'wreck',
     log: 'TOOK THE CACHE CORE BACK FROM THE COMBINE HAULER.', logFail: 'THE COMBINE GOT THE CACHE CORE AWAY.',
@@ -473,10 +480,26 @@ export const BEATS: Beat[] = [
   {
     id: 'wreck', chapter: 4, chapterTitle: CH4, title: 'THE HOLLOW QUEEN', contact: 'tallow', stage: 7,
     objective: 'Approach the Hollow Queen in Ember Reach.', trigger: 'station', target: 'HOLLOW QUEEN', sector: 1,
-    lines: ['[CH4 wreck] Tallow puts the Hollow Queen\'s Morvak salvage crew on the channel.'],
+    lines: [
+      { if: '!broker:ok', say: "Mother Tallow, Sunbreaker Den. We've not met, dear, but Jax says you owe him a drink." },
+      "Locke wants you at the Hollow Queen, dear. The Morvak stripping her owe me, so I've patched their boss in.",
+      { if: 'cache_lost:fail', say: "And the Combine took the cache core, I hear. Crying won't fix it, dear. Salvage might." },
+      { if: 'cache_lost:ok', say: "And you took the core back off a Combine hauler, I hear. I'd have charged them for it, dear." },
+      '"ORM TCHAKK, boss of the Third Spanner! The Queen was the Morvak ship to fly without gates. She did not."',
+      '"Fifteen years we strip her! Wreck Barons wave claims at us. We wave back. Paper never shot anybody."',
+      '"Fly in close and I hand you a BOARDING CLAMP. Free! A philosopher can afford one free thing a decade."',
+      "Free, he says. Count your fingers after, dear. And your hull plates.",
+    ],
     choices: [
-      { text: 'WHAT WAS THE SHIP FOR?', reply: ['[CH4 wreck] The crew explains the Morvak attempt at gate-free travel.'] },
-      { text: 'WHAT WENT WRONG?', reply: ['[CH4 wreck] The crew describes why the drive failed.'] },
+      { text: 'WHAT WAS THE SHIP FOR?', reply: [
+        '"No toll, no queue! Morvak sums on a tablecloth: a hull that drinks a star itself, no gate between."',
+        '"Brave idea! Same brave idea as a man jumping off a roof to learn about the ground."',
+      ] },
+      { text: 'WHAT WENT WRONG?', reply: [
+        '"Everything, friend! The drive pulled on the sun, and the sun pulled back. She split like a dropped plate."',
+        '"A hull is not a gate, and optimism is not armour. Put that on my tomb. Spelled right."',
+        "He has that on three tombs already, dear. Morvak wisdom is cheap. Morvak salvage isn't.",
+      ] },
     ],
     next: 'hive_call',
   },
@@ -486,7 +509,8 @@ export const BEATS: Beat[] = [
     id: 'hive_call', chapter: 4, chapterTitle: CH4, title: 'THE FIRST PING', contact: 'locke', stage: 7,
     objective: "Hear Dr. Locke out about Corwin's first ping.", trigger: 'talk',
     lines: [
-      "Razz, before the Combine makes its next move. Corwin pinged my array twice, not once.",
+      { if: 'wreck:ok', say: "You're at the Queen! Orm says your BOARDING CLAMP is fitted. He asked me to say it was free. Twice." },
+      'Now, before the Combine moves again: I went back through my array. Corwin pinged it twice, not once.',
       "The first came three days before Graxis, from LUMEN SHARD in the Azure Spur. From the ground.",
       "Nobody lives on the Shard. Something nests there now, and Corwin left something of his under it.",
       { if: 'recorder', say: "...You've already been down there? And you came back out with his recorder. Play it for me." },
@@ -521,6 +545,7 @@ export const BEATS: Beat[] = [
     lines: [
       "Corwin's ping came from a cave mouth on the Shard's violet flats. The sky over it belongs to the bugs.",
       "Something big nests above the cave. Until it's down, nobody lands there. Not you, not anyone.",
+      "I'll be on the channel the whole way down. Talking, probably. It helps me. I hope it helps you.",
     ],
     choices: [
       { text: 'HOW DO I GET DOWN?', reply: ["Fly into the Shard's atmosphere and ride the cloud down. The cave mouth will be on your scope."] },
@@ -536,6 +561,7 @@ export const BEATS: Beat[] = [
     lines: [
       "The sky's quiet. Set down at the cave mouth and go in on foot. Take a lamp. Take two.",
       "His ping came from deep inside. Whatever he left, the hive has grown over it.",
+      "I'll stay on the channel. If it goes quiet down there, that's the rock, not me. Probably.",
     ],
     choices: [
       { text: 'WHAT AM I LOOKING FOR?', reply: ["His flight recorder, if he was the man I think. Corwin never went anywhere without a record."] },
@@ -549,10 +575,10 @@ export const BEATS: Beat[] = [
     objective: "Hear what Corwin's recorder says.", trigger: 'talk',
     lines: [
       "It's his flight recorder. The resin kept it dry. Give me a moment with the audio... there.",
-      "'Vann, logging. There's a waystone under the hive, pre-collapse. Its markings point at Graxis.'",
-      "'Combine survey's been on my tail since Thalassa. If this gets found, somebody finish it for me.'",
-      "And there's an order in the survey leader's kit. Brightline Combine, under one Halvarn's seal: 'Vann. No witnesses.'",
-      "That is proof, Razz. The Combine killed Corwin, and a man called Halvarn signed for it.",
+      "'Vann, logging. Waystone under the hive, pre-collapse, same make as the gates. Points at Graxis. Of course.'",
+      "'Lifted a Brightline packet at Thalassa. Halvarn's seal, one line: Vann. No witnesses. Nice to be noticed.'",
+      "'A hired pilot has the job, paid in full to a smuggler's account. Don't ask me whose. Somebody finish it for me.'",
+      "A hired pilot, a smuggler's account, and a man named Halvarn who signed it. That is proof, Razz.",
     ],
     choices: [
       { text: 'WHO IS HALVARN?', reply: ["Brightline's fixer. The one who signs what nobody else will. I expect you'll hear from him."], set: ['hive:proof'] },
@@ -569,13 +595,15 @@ export const BEATS: Beat[] = [
       "Razz, it's Mara. Locke patched me in. That was his voice. I'd stopped expecting to hear it.",
       { if: 'cold', say: "You never heard him like that, did you? Tired, and stubborn, and right. That was Corwin." },
       "Keep that recorder close. Whoever signed that order will know by now that you have it.",
-      '[CH4 hive_mara] Mara links the docking log and payment to Deacon.',
+      "Paid in full, to a smuggler's account. And Deacon swore to you he was nowhere near Korrex that night.",
+      "His freighter was berthed right beside Corwin's. Lie, log, payment. I'm done guessing. It was Deacon.",
+      "Six years in the next seat, and I... Sorry. Give me a second. I'm fine. I'm always fine.",
     ],
     choices: [
-      { text: "I'LL KEEP IT SAFE.", reply: ['I know you will. Corwin trusted you with the shard. I can trust you with his voice.'] },
+      { text: "I'M HERE. TAKE YOUR TIME.", reply: ["I know. That helps more than I'll admit. Corwin trusted you with the shard. I can trust you with his voice."], lean: 'mara' },
       { text: 'HALVARN IS GOING TO PAY.', reply: ["Make it cost him, Razz. Just don't let it cost you what it cost Corwin."] },
-      { text: 'DEACON DID THIS.', reply: ['[CH4 hive_mara] Mara agrees the evidence points to Deacon.'], set: ['blame_deacon'] },
-      { text: 'I BELIEVE DEACON.', reply: ['[CH4 hive_mara] Mara questions why Deacon lied.'], set: ['defend_deacon'] },
+      { text: 'DEACON DID THIS.', reply: ["Yes. I wish I could say you were wrong. We find him, and we'll hear it from him. Together."], set: ['blame_deacon'] },
+      { text: 'NOT DEACON.', reply: ["Then why lie about that night? Tell me, and I'll listen. I'd like to be wrong about him. I'd like that a lot."], set: ['defend_deacon'] },
     ],
     next: 'offer',
   },
@@ -585,6 +613,7 @@ export const BEATS: Beat[] = [
     lines: [
       { if: 'hive_descent:fail', say: "Razz? Your beacon's up. The Shard's sky took you down before you ever reached the cave." },
       { if: 'hive_cave:fail', say: "Razz? Your beacon's up. They brought you down right over the cave mouth." },
+      "You're alive. That's the part that matters. The rest can wait for a better day.",
       "The hive keeps what Corwin left, for now. And something tells me the Combine won't wait for us to try again.",
     ],
     choices: [
@@ -1210,10 +1239,8 @@ export const INTERLUDES: Record<string, InterludeDef> = {
   // Chapter 3 to 4: Locke needs days to decode the manifest.
   archivist: {
     contact: 'locke', checkIn: 420,
-    why: "THE MANIFEST IS ON ITS WAY TO AN ARCHIVIST WHO CAN READ IT. DECODING TAKES DAYS. CHAPTER 4 IS A RACE: A REAL WARSHIP WILL HELP.",
+    why: "LOCKE HAS THE FRAGMENT AND CORWIN'S GLASSWAKE READINGS. READING ONE AGAINST THE OTHER TAKES DAYS. CHAPTER 4 IS A RACE: A REAL WARSHIP WILL HELP.",
     close: [
-      { if: 'reyes:ok&!glasswake:ok', say: "The file is only a fragment. I've sent a copy to an archivist who can read it. That will take days." },
-      { if: 'broker:ok&!glasswake:ok', say: "The file's only a fragment, dear. I've passed word to an archivist who can read it, for a fee. It'll take days." },
       { if: 'glasswake:ok', say: 'Docked! Ninefold, the Deep Cantor, is singing it. Listen: "Depositor Vann. Eleven years of readings. We hold them."' },
       { if: 'glasswake:ok', say: '"The sun of Helios dims. The gates are crossed. Each dimming sits beside a crossing, as a note beside a breath."' },
       { if: 'glasswake:ok', say: "Did you hear? More gate traffic, more dimming. I don't know why yet! And Corwin left a recording, for you." },
@@ -1223,11 +1250,11 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       'Whatever is in it, people have died for it. Get yourself a ship that can take a hit before it is read.',
     ],
     goals: [earn(2000), jobs(1), keyGoal('skimmer'), ratingGoal('archivist')],
-    gate: ['[GATE archivist] locke: still needed - {missing}'],
+    gate: ["Still reading, Razz! Corwin's sums against the fragment, line by line. Still needed: {missing}."],
     busy: ["Razz? I hear you've been busy, and that you're flying something with teeth now. Good. You may want it."],
-    call: ["Razz? I'm not done with the fragment, but I'm done enough."],
-    check: ["The fragment is decoded, mostly. Do you want to hear it now?"],
-    goReply: ['Then listen.'], waitReply: ['Of course. It has waited this long.'],
+    call: ["Razz? I'm not done with the readings, but I'm done enough."],
+    check: ["Razz, it's Locke. I've read enough to frighten myself. Come now, or work a while longer?"],
+    goReply: ['Good. Quickly, then.'], waitReply: ['Of course. It has waited this long. Fly safe.'],
     offer: {
       who: 'HELIX', deliver: 'THE LAB AT RESEARCH STATION HELIX NEEDS SUPPLIES. THE RESEARCH GRANT PAYS OVER THE RATE.',
       bounty: 'RAIDERS HAVE BEEN SHADOWING SURVEY SHIPS. THE LAB AT HELIX PAYS OVER THE BOUNTY TO SEE THEM GONE.',
