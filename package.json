@@ -73,6 +73,7 @@
     "test:planetfix": "rolldown tools/planetfix/test.ts --file .gallery/planetfix.mjs --platform node && node .gallery/planetfix.mjs",
     "gallery:hive": "rolldown tools/gallery/hive.ts --file .gallery/hive.mjs --platform node && node .gallery/hive.mjs",
     "gallery:surface": "rolldown tools/gallery/surface.ts --file .gallery/surface.mjs --platform node && node .gallery/surface.mjs",
+    "gallery:autos": "rolldown tools/gallery/autos.ts --file .gallery/autos.mjs --platform node && node .gallery/autos.mjs",
     "gallery:trench": "rolldown tools/gallery/trench.ts --file .gallery/trench.mjs --platform node && node .gallery/trench.mjs"
   },
   "devDependencies": {

@@ -1822,6 +1822,7 @@ async function boot(): Promise<void> {
       if (fx && stacks.visible(s.inst)) maneuvers.set(s.inst, [s, fx]);
       instances.push(s.inst);
       for (const m of s.mounts) if (m.inst) { m.inst.ghost = ghost; instances.push(m.inst); }
+      for (const m of s.autos) if (m.inst) { m.inst.ghost = ghost; instances.push(m.inst); }
       // The broodmother's gland sacs, each its own model on her back.
       if (s.fauna) for (const c of s.fauna.sacs) if (c.alive) { c.inst.ghost = ghost; instances.push(c.inst); }
     }

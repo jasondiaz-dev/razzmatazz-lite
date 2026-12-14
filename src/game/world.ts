@@ -27,7 +27,7 @@ import { BAND_Z, CITY_BAND, Surface, TRENCH_SURFACE, isTrench, parentSector, sec
 import { TRENCH_X, TR_RUN, Trench, WELL_Y, type TrenchWire } from './trench';
 import { overSpindle, spindleFrame } from '../world/spindle';
 import { TOWER_SCALE, cityScenery, towerModel, towerPoints } from './cityModels';
-import { LAYOUTS, TURRET_SIZE, WEAPONS, W_CANNON, W_FLAK, W_LASER, W_MISSILE, W_RAIL, mountPoints, titanLayout, turretFor, type Hardpoint, type WeaponSpec } from './weapons';
+import { AUTO_TURRET_SIZE, LAYOUTS, TURRET_SIZE, WEAPONS, W_CANNON, W_FLAK, W_LASER, W_MISSILE, W_RAIL, autoLayout, autoTurretFor, mountPoints, titanLayout, turretFor, type Hardpoint, type WeaponSpec } from './weapons';
 import { MASSIVE_KEY, MASSIVE_WRECKS, TITAN, TITAN_NAMES, WING, massiveWreckSpot, titanLawful, titanRoll, wingSize } from './titans';
 import { ROCK_CRYSTAL, type Models, type RockModel } from './models';
 import { makeInstance, type StackInstance, type StackModel, type StackRenderer } from '../render/stack';
@@ -51,7 +51,7 @@ import { CoopStory } from './coopStory';
 import { Tutorial, type Lesson } from './tutorial';
 import { MANEUVER_COST, MANEUVER_DUR, MANEUVER_NAME, type ManeuverKind } from './maneuvers';
 import { SPECIALS, Specials, makeDrone, specialOf, type SpecialDef } from './specials';
-import { ARMORY_MAX, FIXED, MAX_TIER, SIZE_NAMES, TIER_DMG, arcOf, fits, gunName, gunPrice, mountSize, paintPrice, resale, stockAt, type Fit } from './outfit';
+import { ARMORY_MAX, FIXED, MAX_TIER, SIZE_NAMES, SZ_MEDIUM, autoTurrets, TIER_DMG, arcOf, fits, gunName, gunPrice, mountSize, paintPrice, resale, stockAt, type Fit } from './outfit';
 import { BOOST_PULSE, TIER_NAMES, UPGRADE_NAMES, cleanUpgrades, shieldRegenOf, upgradeFits, upgradePrice, upgradeStats, U_TURRETS, type Upgrades } from './outfit';
 import { loadoutOf, rating } from './rating';
 import { battCap, cleanGear, isDefault, rechargeGear, sellsArms, shopGear, type Gear } from './gear';
@@ -160,6 +160,8 @@ export class Ship {
   texLen: number;
   /** Turret battery (frigates and up). */
   mounts: Mount[];
+  /** The paid auto turrets (the AUTO TURRETS upgrade): never in `mounts`, whose length means a warship. Empty at level 0. */
+  autos: Mount[] = [];
   /** Seconds since this ship last took damage (shows its health bar). */
   hitT = 99;
   /**
@@ -389,6 +391,20 @@ export class Ship {
     this.half *= k;
     this.rad *= k;
     for (const m of this.mounts) if (m.inst) m.inst.scale = this.scale * TURRET_SIZE[this.cls];
+    for (const m of this.autos) if (m.inst) m.inst.scale = this.scale * AUTO_TURRET_SIZE[this.cls];
+  }
+
+  /** Seat the auto turrets for the fitted level (none at level 0), aft of the helm on the hull's top surface. */
+  private buildAutos(): void {
+    const level = this.upgrades[U_TURRETS], t = autoTurrets(this.cls, level);
+    this.autos = [];
+    if (!t) return;
+    const layout = autoLayout(t.count), pts = mountPoints(this.inst.model, layout, 'auto:');
+    layout.forEach((hp, k) => {
+      const inst = makeInstance(autoTurretFor(), this.inst.id);
+      inst.scale = this.scale * AUTO_TURRET_SIZE[this.cls];
+      this.autos.push({ hp, weapon: W_FLAK, tier: level, size: SZ_MEDIUM, lx: pts[k * 3], ly: pts[k * 3 + 1], lz: pts[k * 3 + 2], yaw: hp.arc, cd: k * 0.37, target: null, retarget: 0, inst });
+    });
   }
 
   /** Rebuild from stock so a saved fitting or repeated host update never compounds a bonus. */
@@ -406,6 +422,7 @@ export class Ship {
     this.boost = clamp(this.boost + (stats.boostMax - this.boostMax), 0, stats.boostMax);
     this.boostMax = stats.boostMax;
     this.boostPulse = stats.boostPulse;
+    this.buildAutos();
   }
 
   /** A multiplier on the fitted shield (the story's cloud-skimmer field); 1 for every other ship. */
@@ -1261,6 +1278,7 @@ export class World implements StoryHost {
       if (o.target === s) o.target = null;
       if (o.mother === s) o.mother = null;
       for (const m of o.mounts) if (m.target === s) m.target = null;
+      for (const m of o.autos) if (m.target === s) m.target = null;
     }
     for (const b of this.bolts) if (b.target === s) b.target = null;
     for (const q of this.pilots) {
@@ -2756,8 +2774,13 @@ export class World implements StoryHost {
 
   /** Seat the models after flight, docking and sector transitions have finished posing the hull. */
   private poseTurrets(s: Ship): void {
+    this.poseList(s, s.mounts, TURRET_SIZE[s.cls]);
+    if (s.autos.length) this.poseList(s, s.autos, AUTO_TURRET_SIZE[s.cls]);
+  }
+
+  private poseList(s: Ship, list: Mount[], size: number): void {
     const hull = s.inst;
-    for (const m of s.mounts) {
+    for (const m of list) {
       const inst = m.inst;
       if (!inst) continue;
       this.stacks.localToWorld(hull, m.lx, m.ly, m.lz, inst);
@@ -2765,7 +2788,7 @@ export class World implements StoryHost {
       inst.roll = hull.roll;
       inst.pitch = hull.pitch;
       inst.localYaw = m.yaw;
-      inst.scale = hull.scale * TURRET_SIZE[s.cls];
+      inst.scale = hull.scale * size;
       inst.flash = hull.flash;
     }
   }
@@ -7048,7 +7071,7 @@ export class World implements StoryHost {
       for (const m of pilot.missions) if (m.kind === 'bounty' && !m.done && m.progress >= m.count) this.completeMission(m);
       this.pruneMissions(pilot);
     }
-    for (const s of this.ships) if (s.mounts.length) this.poseTurrets(s);
+    for (const s of this.ships) if (s.mounts.length || s.autos.length) this.poseTurrets(s);
   }
 
   /** What one pilot is offered this frame (dock, board, take command) and whether a nebula jams them; or, shot down, the wait to respawn. */
@@ -9506,7 +9529,7 @@ export class World implements StoryHost {
     for (let i = this.rocks.length - 1; i >= 0; i--) if (!this.rocks[i].alive) this.rocks.splice(i, 1);
     this.specials.mirrorUpdate(dt);
     this.particles.update(dt, () => -1e9);
-    for (const s of this.ships) if (s.mounts.length) this.poseTurrets(s);
+    for (const s of this.ships) if (s.mounts.length || s.autos.length) this.poseTurrets(s);
     this.hush = false;
   }
 }

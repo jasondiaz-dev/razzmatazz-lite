@@ -54,7 +54,7 @@ export function place(s: Ship, x: number, y: number, yaw: number, roll = 0, pitc
   Object.assign(s.inst, { x, y, z: 0, yaw, roll, pitch });
   Object.assign(s, { x, y, z: 0, heading: yaw });
   const t = { x: 0, y: 0, z: 0 };
-  for (const m of s.mounts) {
+  for (const m of [...s.mounts, ...s.autos]) {
     if (!m.inst) continue;
     stacks.localToWorld(s.inst, m.lx, m.ly, m.lz, t);
     // (As World.poseTurrets: the hull's attitude, the mount's own traverse about her up.)
@@ -258,7 +258,7 @@ export function warpSeat(kind: 'cockpit' | 'bridge' | 'turret', overlay: WarpOve
   return fb;
 }
 
-export { fb as seatFb, cam as seatCam, cockpit as seatCockpit };
+export { fb as seatFb, cam as seatCam, cockpit as seatCockpit, stacks as seatStacks };
 
 /** Whether a scene's seat is a gunner's turret (no dash there to pose). */
 const seatKind = (sc: Scene): string => (SeatView.mountOf(sc.ship, sc.me) ? 'turret' : 'helm');

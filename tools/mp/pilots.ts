@@ -1318,6 +1318,28 @@ console.log('Auto turrets at the shipyard:');
   check(p.ship.upgrades[U_TURRETS] === 0, 'auto_turret_buy: a hull change resets the turret level');
 }
 
+console.log('Auto turrets on the hull:');
+{
+  const w = new World(models, stacks);
+  quiet(w);
+  const mine = (cls: number, level: number): Ship => {
+    const sh = w.addPilot({ name: 'T' + cls + level, race: w.host.ship.race, cls }).ship;
+    sh.setUpgrades([0, 0, 0, 0, level]);
+    return sh;
+  };
+  const t0 = mine(C_TRANSPORT, 0), t1 = mine(C_TRANSPORT, 1), t2 = mine(C_TRANSPORT, 2), c2 = mine(C_CRUISER, 2), f2 = mine(C_FRIGATE, 2);
+  check(t0.autos.length === 0 && t1.autos.length === 1 && t2.autos.length === 2 && c2.autos.length === 4,
+    'auto_turret_build: none at level 0, one at MK I, two at MK II, four on a cruiser at MK II');
+  check(t2.mounts.length === 0 && c2.mounts.length > 0
+    && t2.autos.every((m) => m.inst && m.weapon === 2 && m.tier === 2),
+    'auto_turret_build: the turrets are labelled W_FLAK at their level and never join the mounts');
+  const key = (list: Ship['mounts']) => list.map((m) => `${m.lx.toFixed(2)},${m.ly.toFixed(2)}`).join('|');
+  check(f2.autos.length === 2 && f2.mounts.length === 3 && key(f2.autos) !== key(f2.mounts) && f2.autos.every((m) => f2.mounts.every((q) => q.lx !== m.lx || q.ly !== m.ly)),
+    "auto_turret_build: a frigate's auto placements differ from its battery's");
+  t2.setUpgrades([0, 0, 0, 0, 0]);
+  check(t2.autos.length === 0, 'auto_turret_build: removing the level removes the turrets');
+}
+
 console.log('Hull upgrades:');
 {
   const yard = new World(models, stacks);

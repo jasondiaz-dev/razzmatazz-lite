@@ -253,6 +253,7 @@ export class Specials {
       if (o.target === s) o.target = null;
       if (o.stalk === s) o.stalk = null;
       for (const m of o.mounts) if (m.target === s) m.target = null;
+      for (const m of o.autos) if (m.target === s) m.target = null;
     }
     for (const b of w.bolts) if (b.target === s) b.target = null;
     for (const q of w.pilots) {
