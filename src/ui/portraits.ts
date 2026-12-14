@@ -267,6 +267,10 @@ export const CONTACT_LOOKS: Record<string, Look> = {
   corwin: { species: 'human', skin: 0xc49c7c, hair: 0x9b9994, hairStyle: 'cropped', eyes: 0x596b70, coat: 0x5d4938, trim: 0xb68451, extras: ['beard'] },
   jax: { species: 'human', skin: 0xb58161, hair: 0x342724, hairStyle: 'slick', eyes: 0x625a3c, coat: 0x263449, trim: 0xe7b958, extras: ['scar'] },
   pell: { species: 'human', skin: 0xb88664, hair: 0x84827e, hairStyle: 'cropped', eyes: 0x58685a, coat: 0x46584d, trim: 0x9fc6a8, extras: ['scar', 'goggles'] },
+  // Ninefold, the Deep Cantor who keeps the Glasswake archive (Kaelos); Orm Tchakk, Morvak scavenger; the Ixara cell.
+  ninefold: { species: 'kaelos', skin: 0, hair: 0, hairStyle: 'none', eyes: 0, coat: 0x22304e, trim: 0x9ac8ff, extras: [] },
+  orm: { species: 'morvak', skin: 0, hair: 0, hairStyle: 'none', eyes: 0, coat: 0x3e4c36, trim: 0xe0843a, extras: ['goggles', 'scar'] },
+  fragment: { species: 'ixara', skin: 0, hair: 0, hairStyle: 'none', eyes: 0, coat: 0x223434, trim: 0x5af0d0, extras: [] },
   // The opening: Razz, and the estate attorney on the vid call.
   razz: { species: 'human', skin: 0xb07a52, hair: 0x2a1e2a, hairStyle: 'short', eyes: 0x5a3a1a, coat: 0xd8742c, trim: 0x5a3a24, extras: ['streak'] },
   telk: { species: 'human', skin: 0xecc8ac, hair: 0x9a9284, hairStyle: 'cropped', eyes: 0x4a5a7a, coat: 0x34304a, trim: 0xe8e4d8, extras: ['glasses', 'bowtie', 'sweat'] },

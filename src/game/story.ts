@@ -65,6 +65,10 @@ export const CONTACTS: Record<string, Contact> = {
   jax: { name: 'CAPT JAX STRAND', color: 0xe7b958 },
   pell: { name: 'IDA PELL', color: 0x9fc6a8 },
   // The opening's two speakers.
+  // Speakers met along the way: the Glasswake archive's Deep Cantor, the Morvak scavenger at the wreck, the Ixara cell near the black hole.
+  ninefold: { name: 'NINEFOLD', color: 0x9ac8ff },
+  orm: { name: 'ORM TCHAKK', color: 0xe0843a },
+  fragment: { name: 'THE FRAGMENT', color: 0x5af0d0 },
   telk: { name: 'AMBROSE TELK', color: 0xd8c890 },
   razz: { name: 'RAZZ', color: 0xffa860 },
 };
