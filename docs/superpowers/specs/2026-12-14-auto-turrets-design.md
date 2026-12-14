@@ -94,7 +94,7 @@ calibration's `runTrial`; tuning uses seeds 1-96 and is confirmed on seeds 1-32 
 | Freighter + SHIELDS III + MK III against the tail fight | wins at least 40% |
 | Transport or freighter + MK III against the tail fight | wins at most 60% (keeps the fighter's early role) |
 | Stock frigate + MK III against three fighters at once | wins at most 35%, median fight at least 25 s (a pack still beats a lone ship) |
-| Upgraded frigate + MK III against the enforcer waves | measured; aim for at least 35%, never above what an upgraded frigate scores against the enforcers' frigate alone |
+| Upgraded frigate + MK III against the enforcer waves | measured; aim for at least 35%, about what an upgraded frigate scores against the enforcers' frigate alone (2026-12-14: 85% against 78% on NORMAL, accepted by the author: the turrets clear the fighter waves, which leaves that same duel) |
 | Pilot frigate, and two pilot frigates, against an NPC destroyer | turrets deal at most 20% of the damage the ship's own battery does to the destroyer; destroyer hull left within 10 points of no turrets |
 
 *Rulings after a check against the code (2026-12-14):*
