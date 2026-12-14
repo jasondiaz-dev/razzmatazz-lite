@@ -1934,6 +1934,18 @@
       "name": "IDA PELL",
       "color": 10471080
     },
+    "ninefold": {
+      "name": "NINEFOLD",
+      "color": 10143999
+    },
+    "orm": {
+      "name": "ORM TCHAKK",
+      "color": 14713914
+    },
+    "fragment": {
+      "name": "THE FRAGMENT",
+      "color": 5959888
+    },
     "telk": {
       "name": "AMBROSE TELK",
       "color": 14207120
