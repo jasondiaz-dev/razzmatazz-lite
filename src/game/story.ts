@@ -268,14 +268,15 @@ export const BEATS: Beat[] = [
     objective: 'Hear Deacon out over the channel.', trigger: 'talk',
     lines: [
       "Corwin's kin, asking questions. That's how people end up as debris.",
-      'Fine. Corwin was hauling sealed cargo for someone dangerous. Your shard is the only key to the manifest.',
-      "But I don't stick my neck out for strangers, Razz. Give me a reason.",
+      'Corwin is... was. Was a careful man, until the last run. He hauled sealed cargo for someone dangerous.',
+      "That thing in your case is the only key to his manifest. Somebody else wants it, and they won't ask nicely.",
+      "I don't stick my neck out for strangers, Razz. Give me a reason.",
     ],
     choices: [
       { if: 'knows_korrex', text: 'REMEMBER THE KORREX RUN?', reply: ['...Low blow, kid. He hauled me out of that wreck with his own two hands.', 'Alright. For Corwin.'], set: ['deacon_trust'], log: 'REMINDED DEACON OF THE KORREX RUN.' },
       { if: '!knows_korrex', text: 'CORWIN WOULD HAVE HELPED YOU.', reply: ["He would have. He did, more than once. Don't make me feel it.", 'Alright. For Corwin.'], set: ['deacon_trust'], log: "APPEALED TO DEACON FOR CORWIN'S SAKE." },
-      { text: 'TALK, OR THE COMBINE HEARS WHERE YOU ARE.', reply: ["...You're colder than he ever was.", "Fine. You'll get your help. And I'll remember how I got asked."], set: ['deacon_threat'], log: 'THREATENED TO SELL DEACON OUT.' },
-      { text: "WHAT'S IN IT FOR ME?", reply: ["Ha. Corwin's kin after all. Here's an advance on the trouble. Don't drink it."], credits: 300, set: ['deacon_paid'], log: 'TOOK AN ADVANCE FROM DEACON.' },
+      { text: 'TALK, OR THE COMBINE HEARS.', reply: ["...You're colder than he ever was.", "Fine. You'll get your help. And I'll remember how I got asked."], set: ['deacon_threat'], log: 'THREATENED TO SELL DEACON OUT.' },
+      { text: "WHAT'S IN IT FOR ME?", reply: ["Ha. Corwin's kin after all. Here's an advance on the trouble. Spend it before it spends you."], credits: 300, set: ['deacon_paid'], log: 'TOOK AN ADVANCE FROM DEACON.' },
     ],
     next: 'tail',
   },
@@ -284,7 +285,7 @@ export const BEATS: Beat[] = [
     objective: 'Destroy the ship shadowing you before it reports in.', trigger: 'pirates', amount: 1, spawn: 'tail',
     limit: 100, failOnDeath: true, failText: 'THE SHADOW GOT AWAY',
     lines: [
-      "There's a ship shadowing the trade lane, and it didn't get there by accident.",
+      "So much for nobody following you. A ship's shadowing the trade lane, and it picked you up at my door.",
       "If it reports in, we're both finished. Burn it out of the sky. You've got about a minute and a half.",
       { if: 'hull:fighter', say: 'Good thing you fly something with teeth.' },
       { if: 'hull:transport', say: 'In that brick? Turn early and shoot straight.' },
@@ -292,7 +293,7 @@ export const BEATS: Beat[] = [
       { if: 'hull:warship', say: 'In a warship? Then this will be short. Just catch it before it jumps.' },
     ],
     choices: [
-      { text: "WHO'S FLYING IT?", reply: ['No transponder, no colors. That means money, not pirates.'] },
+      { text: "WHO'S FLYING IT?", reply: ['No transponder, no colors. That means money, not pirates. Brightline money, if I had to bet.'] },
       { text: 'CONSIDER IT DONE.', reply: ["Good. Don't let it run. Once it jumps, my face is on a Combine desk."] },
     ],
     next: 'jax_intro', fail: 'deacon_burned',
@@ -301,10 +302,15 @@ export const BEATS: Beat[] = [
   {
     id: 'jax_intro', chapter: 2, chapterTitle: CH2, title: 'THE CORSAIR', contact: 'jax', stage: 3,
     objective: 'Hear Captain Jax Strand out.', trigger: 'talk',
-    lines: ['[CH2 jax_intro] Jax complains {razz} took his bounty.'],
+    lines: [
+      'Well, well. That was my tail, courier. I spent three days stalking it, and you swatted it in ninety seconds.',
+      'Captain Jax Strand, Sunbreaker corsair. I hunt Brightline. Whoever flew that wreck was one of theirs.',
+      { if: 'crew', say: "Your crew is grinning, {fullname}. I like them already. Don't tell them I said so." },
+      'That was four thousand credits of bounty you just burned. You owe me a drink. At least a drink.',
+    ],
     choices: [
-      { text: 'WANT TO FLY TOGETHER?', reply: ['[CH2 jax_intro] Jax flirts back.'], set: ['met_jax'], lean: 'jax' },
-      { text: 'WHO PAID FOR THE TAIL?', reply: ['[CH2 jax_intro] Jax explains why he hunts Brightline.'], set: ['met_jax'] },
+      { text: 'WANT TO FLY TOGETHER?', reply: ["Together? Careful, {fullname}. I'm unreliable, and I say so up front. Ask anyone.", 'Ask me again when nobody is shooting.'], set: ['met_jax'], lean: 'jax' },
+      { text: 'WHO PAID FOR THE TAIL?', reply: ['Brightline. They never sign for it, but they always pay. That ship had engines worth more than yours.', 'I hunt them for the bounty and for spite. Mostly spite. Find me at Sunbreaker Den. Mother Tallow keeps my tab.'], set: ['met_jax'] },
     ],
     next: 'manifest_lead',
   },
@@ -314,8 +320,12 @@ export const BEATS: Beat[] = [
     lines: [
       "Alright, you've earned it. The Navy impounded Corwin's last manifest before he died.",
       'Only Commander Reyes at Outpost Korrex can pull it. Fair warning: Reyes hates smugglers.',
+      "Dock at Korrex and I'll send jump codes for the Ember Reach gate. Not before. Call it insurance.",
+      'Before you ask: I was nowhere near Korrex the night Corwin died. Here. He sent me this, years back.',
+      "'Deke. Korrex run again, past where I hauled you out. The gate hummed the whole way through. They all do now.'",
+      "'Nobody else hears it. Maybe I'm getting old. Still haven't called the kid. Pour one for me. The cheap stuff.'",
       { if: 'deacon_threat', say: 'And kid? Next time you threaten me, do it to my face. Corwin always did.' },
-      { if: 'deacon_trust', say: "Corwin would be glad it was you. Don't tell him I said so. ...You know what I mean." },
+      { if: 'deacon_trust', say: 'Corwin would have been glad it was you. He never said things like that, so I am saying it for him.' },
     ],
     choices: [
       { text: 'WILL REYES ARREST ME?', reply: ["Not if you're polite and your hold is clean. Dump anything you wouldn't want scanned."] },
@@ -331,6 +341,9 @@ export const BEATS: Beat[] = [
       { if: 'deacon_threat', say: 'Funny. You threatened to sell me out, and somebody beat you to it.' },
       "Reyes won't touch you now you've been seen with me. The manifest will have to come in the back door.",
       'Mother Tallow, at Sunbreaker Den. She buys everything and sells it back worse. Watch your purse.',
+      'One more thing. I was nowhere near Korrex the night Corwin died. Remember that. He sent me this, years back.',
+      "'Deke. Korrex run again, past where I hauled you out. The gate hummed the whole way through. They all do now.'",
+      "'Nobody else hears it. Maybe I'm getting old. Still haven't called the kid. Pour one for me. The cheap stuff.'",
     ],
     choices: [
       { text: "I'M SORRY, DEACON.", reply: ["Don't be. I've run before. I'm good at it.", "Stay alive. Corwin would want that, and I'd hate to agree with him."] },
@@ -1121,13 +1134,13 @@ export const INTERLUDES: Record<string, InterludeDef> = {
   // Chapter 1 to 2: Deacon watches before he talks.
   deacon_price: {
     contact: 'deacon', checkIn: 240,
-    why: 'DEACON WANTS TO BE SURE NOBODY FOLLOWED YOU BEFORE HE TALKS. A FEW DAYS OF HONEST COURIER WORK WILL SETTLE HIM.',
+    why: 'DEACON WILL NOT NAME HIS PRICE YET. HE SAYS HE IS CHECKING THAT NOBODY FOLLOWED YOU. HONEST COURIER WORK WILL PASS THE TIME.',
     close: [
       "Deacon's people saw you dock. He won't talk to anyone fresh off an estate call until he's sure nobody followed you.",
       "Give him a few days. Work like the courier you are, earn a little, keep your head down. He'll call you.",
     ],
     goals: [earn(600), jobs(1), kit(1), ratingGoal('deacon_price')],
-    gate: ['[GATE deacon_price] deacon: still needed - {missing}'],
+    gate: ["Patience, kid. I'm not stalling. I'm... arranging. Still needed: {missing}."],
     busy: ["Heard you've been busy. Hauling, paying your way, nobody on your tail. Alright. We can talk."],
     call: ["You're keen, I'll give you that. Nobody followed you that I can see. Alright."],
     check: ["It's Deacon. I've watched you long enough. Want to talk now, or keep working a while?"],

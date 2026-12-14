@@ -383,7 +383,7 @@ function launch(w: World): void {
   const e = journalEntries(w, w.local)[0];
   check(e.group === 'STORY' && e.title === 'INTERLUDE: DEACON WILL CALL' && e.status === 'REQUIRED 0/4', `  the journal: ${e.title} ${e.status}`);
   check(e.lines.some((l) => l.startsWith('[ ] EARN 600 CR')) && e.lines.some((l) => l.startsWith('[ ] FINISH A CONTRACT')), `  goals listed: ${e.lines.filter((l) => l.startsWith('[')).join(' | ')}`);
-  check(e.lines.some((l) => /DEACON WANTS TO BE SURE/.test(l)) && w.story.missing()[0].startsWith('EARN 600 CR'), '  the first unmet goal and why there is time');
+  check(e.lines.includes(INTERLUDES.deacon_price.why) && w.story.missing()[0].startsWith('EARN 600 CR'), '  the first unmet goal and why there is time');
   // Something to do: the board leans toward the story.
   const alpha = w.stations.find((q) => q.def.name === 'TRADINGPOST ALPHA')!;
   w.dock(w.host, alpha);
