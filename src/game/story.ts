@@ -202,7 +202,7 @@ const NO_ALLIES = ['!mara_run:ok&tail:fail', '!mara_run:ok&!deacon_trust&!deacon
 const CH1 = 'THE INHERITANCE', CH2 = 'OLD DEBTS', CH3 = 'THE OFFICER', CH3B = 'THE BROKER', CH4 = 'THE DISCOVERY', CH5 = 'THE RECKONING';
 const CH6 = 'THE LIVING';
 
-const CREW_CALL_GREETING: Line = { if: 'crew', say: '[CH1 crew_call] Telk addresses the crew, {crew}, on the open channel.' };
+const CREW_CALL_GREETING: Line = { if: 'crew', say: 'For the record, also on the line: {crew}. You are all witnesses now. I am sorry about that.' };
 
 export const BEATS: Beat[] = [
   // ---- Chapter 1 --------------------------------------------------------------------------
@@ -210,13 +210,14 @@ export const BEATS: Beat[] = [
     id: 'crew_call', chapter: 1, chapterTitle: CH1, title: 'THE ESTATE CALL', contact: 'telk', stage: 0,
     objective: 'Hear the call from the estate.', trigger: 'talk',
     lines: [
-      '[CH1 crew_call] Telk reads {fullname} Vann and explains the inheritance.',
-      '[CH1 crew_call] Telk asks how to record the news.',
+      'Ambrose Telk, estate counsel. Is this the crew of courier {fullname} Vann? Please stay on the line.',
+      'Corwin Vann died nine days ago. The Korrex report gives the cause as a docking accident.',
+      'The estate has sent a small sum and a sealed case. Kindly leave the delivery address off this channel.',
     ],
     choices: [
-      { text: 'WE BARELY SPOKE.', reply: [CREW_CALL_GREETING, '[CH1 crew_call] Telk explains why the bequest stands.'], set: ['cold'] },
-      { text: 'I WILL MISS CORWIN.', reply: [CREW_CALL_GREETING, '[CH1 crew_call] Telk offers condolences.'], set: ['warm'] },
-      { text: 'A DOCKING ACCIDENT?', reply: [CREW_CALL_GREETING, '[CH1 crew_call] Telk repeats the official account.'], set: ['doubt'] },
+      { text: 'WE BARELY SPOKE.', reply: ['Corwin supplied the licence number from memory. I assure you the case went where he wanted.', CREW_CALL_GREETING], set: ['cold'] },
+      { text: 'I WILL MISS CORWIN.', reply: ['My condolences. There was room on the form for last wishes. I rather wish he had filled it.', CREW_CALL_GREETING], set: ['warm'] },
+      { text: 'A DOCKING ACCIDENT?', reply: ['Clamp failure. Two words. I asked Korrex for a third, and they asked where I was calling from.', CREW_CALL_GREETING], set: ['doubt'] },
     ],
     next: 'call',
   },
@@ -224,18 +225,25 @@ export const BEATS: Beat[] = [
     id: 'call', chapter: 1, chapterTitle: CH1, title: 'A VOICE FROM THE ESTATE', contact: 'mara', stage: 0,
     objective: "Answer Mara Jane's transmission.", trigger: 'talk',
     lines: [
-      "Razz? This is Mara Jane. You don't know me, but the attorney will have told you about Corwin.",
-      { if: 'cold', say: "Telk says you two hadn't spoken in years. Corwin knew that. He named you anyway." },
-      { if: 'warm', say: 'Telk says you took the news hard. Good. Somebody should have.' },
-      { if: 'doubt', say: "Telk says you didn't buy the accident. Good instincts. Neither do I." },
-      "That case of his isn't a keepsake. There's an encrypted shard inside, and people are already asking about it.",
-      "His 'docking accident' was no accident. Keep your head down and hear me out.",
+      "Mara Jane. I flew with Corwin. {fullname}, is it? Press the brass stud on the case. He left a message.",
+      "'Kid. If you're hearing this, Telk managed one thing right. Don't open it. Not even on a dare.'",
+      "'You never opened anything that wasn't yours. That's why it's you. Sorry it's a box and not me.'",
+      { if: 'cold', say: "Years without a word, Telk tells me. There's the voice you missed." },
+      { if: 'warm', say: 'Telk said you took it hard. Take a minute. I needed one the first time.' },
+      { if: 'doubt', say: "Telk says you questioned the report. First sensible thing I've heard all morning." },
+      "There's an old birthday card under the strap. A little ship on it, one fin drawn bent. I never asked.",
+      "There's a locked shard in there. He made me sign for it every watch. You get to take it home.",
+      "Korrex says a clamp failed. Which one? He made us log all four. Nobody there will give me a number.",
     ],
     choices: [
-      { text: 'WHO ARE YOU TO CORWIN?', reply: ['[CH1 call] Mara Jane explains that she was Corwin\'s co-pilot for six years.', 'He trusted me with his secrets. Now I am trusting you.'] },
-      { text: "WHAT'S ON THE SHARD?", reply: ["I don't know, and that scares me. It's locked with an old smuggler's cipher.", 'Corwin flew cargo with a man called Deacon. If anyone can read it, he can.'] },
-      { if: 'suspicious', text: 'TELK WAS HIDING SOMETHING.', reply: ['Ambrose Telk is a frightened little man with a very long client list.', "I'll find out who else is on it. You look after that case."] },
-      { if: '!suspicious', text: "I'M JUST A COURIER. FIND SOMEONE ELSE.", reply: ["Whoever killed Corwin won't care what you are. The shard is on your ship.", "You're in this whether you like it or not. I'm sorry."] },
+      { text: 'WHO ARE YOU TO CORWIN?', reply: [
+        { if: 'cold', say: "His co-pilot. Six years in the next seat. Funny to have to introduce myself now." },
+        { if: 'warm', say: "His co-pilot for six years. I still pour two coffees on the early watch. Don't make anything of it." },
+        { if: '!cold&!warm', say: "His co-pilot for six years. I could land at Korrex in the dark, and guess who taught me. Keep asking questions." },
+      ] },
+      { text: "WHAT'S ON THE SHARD?", reply: ["All I ever saw was the lock. Old smuggler's cipher. Corwin could read it upside down.", "A smuggler's lock wants a smuggler. I know one Corwin used to fly with."] },
+      { if: 'suspicious', text: 'TELK WAS HIDING SOMETHING.', reply: ['When I asked Telk for a copy of the report, he wanted to meet me in a laundry.', "I'll deal with Telk. Try to keep track of the one thing Corwin asked you to carry."] },
+      { if: '!suspicious', text: "I DELIVER. THAT'S THE WHOLE JOB.", reply: ["Believe me, I'd have picked somebody else. Corwin put your name on the case.", "So do the job. Keep it sealed and hear me out."] },
     ],
     next: 'deacon_meet',
   },
@@ -243,12 +251,13 @@ export const BEATS: Beat[] = [
     id: 'deacon_meet', chapter: 1, chapterTitle: CH1, title: "THE ONLY MAN WHO'LL TALK", contact: 'mara', stage: 1,
     objective: 'Fly to TradingPost Alpha to meet Deacon.', trigger: 'station', target: 'TRADINGPOST ALPHA',
     lines: [
-      "Corwin's old smuggling partner, Deacon, is lying low at TradingPost Alpha.",
-      "He's slippery, but he owes Corwin. He's the only one who knows what the shard unlocks.",
+      "TradingPost Alpha. Ask for Deacon. He and Corwin smuggled cargo together before I signed on.",
+      "The others hung up when I mentioned Corwin. Deacon said to send the courier over. He'd pull up a chair.",
+      "He's the only man who'll talk, and the only one left who knows what that shard unlocks.",
     ],
     choices: [
-      { text: 'WHY WOULD DEACON HELP ME?', reply: ['He owes Corwin his life. Twice. Remind him of the Korrex run if he gets cagey.'], set: ['knows_korrex'] },
-      { text: 'ANY ADVICE?', reply: ["Don't say the word 'shard' on an open channel. And don't let him sell you anything."] },
+      { text: 'WHY WOULD DEACON HELP ME?', reply: ['Corwin saved his life twice. If his memory gives out, say the words \'Korrex run\' and let him sweat.'], set: ['knows_korrex'] },
+      { text: 'ANY ADVICE?', reply: ["This channel's scrambled. Deacon's won't be, so don't say 'shard' on it. And check his chairs for price tags."] },
     ],
     next: 'deacon_price',
   },

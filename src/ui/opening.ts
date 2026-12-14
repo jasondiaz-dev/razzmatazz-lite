@@ -49,26 +49,26 @@ type Item = Say | { ask: Option[] };
 
 /** The call, in Telk's voice: fussy, formal, and frightened of something he does not name. */
 export const CALL = (look: RazzLookId): Item[] => [
-  { who: 'telk', text: 'Ambrose Telk, of Telk and Marrow, estate counsel.' },
+  { who: 'telk', text: 'Ambrose Telk, estate counsel. I do regret the hour. I have to read the name as filed.' },
   { who: 'telk', text: look === 'f' ? 'Rasputina Vann?' : 'Rasputin Vann?' },
   { who: 'razz', text: 'Razz.' },
-  { who: 'telk', text: "Courier licence four-four-nine? Good. Good. I'm afraid I have difficult news." },
-  { who: 'telk', text: 'Your uncle, Corwin Vann, died nine days ago. A docking accident, at Korrex.' },
+  { who: 'telk', text: "Razz, then. Courier licence four-four-nine. I wish this were a delivery query." },
+  { who: 'telk', text: 'Your uncle Corwin Vann died nine days ago. The cause given is a docking accident at Korrex.' },
   {
     ask: [
-      { text: "WE HADN'T SPOKEN IN YEARS.", set: 'cold', log: "CORWIN AND RAZZ HADN'T SPOKEN IN YEARS.", reply: ['So I gathered. He spoke of you all the same. Often enough to name you in his will.'] },
-      { text: 'HE WAS FAMILY. WHAT HAPPENED?', set: 'warm', log: 'RAZZ TOOK THE NEWS OF CORWIN HARD.', reply: ["I'm so sorry. A clamp failure, the report says. It says it was very quick."] },
-      { text: 'A DOCKING ACCIDENT? CORWIN?', set: 'doubt', log: "RAZZ DIDN'T BELIEVE IN THE DOCKING ACCIDENT.", reply: ['That is what the report says. I only read reports, Razz. I find it safer.'] },
+      { text: "WE HADN'T SPOKEN IN YEARS.", set: 'cold', log: "CORWIN AND RAZZ HADN'T SPOKEN IN YEARS.", reply: ['He had me check your licence every year. Always the same number. Always the same bequest.'] },
+      { text: 'HE WAS FAMILY. WHAT HAPPENED?', set: 'warm', log: 'RAZZ TOOK THE NEWS OF CORWIN HARD.', reply: ["A clamp failed. That's all they've put. I did ask if it was quick. There's a blank there."] },
+      { text: 'A DOCKING ACCIDENT? CORWIN?', set: 'doubt', log: "RAZZ DIDN'T BELIEVE IN THE DOCKING ACCIDENT.", reply: ['I rang Korrex about that wording. They read it back to me and asked where I was calling from.'] },
     ],
   },
-  { who: 'telk', text: 'To business. You are named in the will. The estate is, regrettably, mostly debts.' },
-  { who: 'telk', text: 'After the creditors you receive a modest sum, and one sealed personal case from his ship.' },
-  { who: 'telk', text: 'It went out to you by bonded courier last night. It should be at your hatch by now.' },
-  { who: 'telk', text: "I'd keep it sealed, if I were you. And close. I-- that is, the estate would advise it." },
+  { who: 'telk', text: 'Now, the will. Your uncle left a long list of creditors and a very short list of beneficiaries.' },
+  { who: 'telk', text: 'You receive the balance, such as it is, and one sealed case out of his personal effects.' },
+  { who: 'telk', text: 'Bonded delivery, before six. The receipt says they left it at your hatch.' },
+  { who: 'telk', text: "Would you bring it inside before we hang up? Please. I can stay on the line." },
   {
     ask: [
-      { text: 'YOU SEEM NERVOUS, MR TELK.', set: 'suspicious', log: 'TELK WAS NERVOUS ABOUT SOMETHING, AND RAZZ NOTICED.', reply: ['Nervous? No. No, it is the hour. Early calls. Indigestion.', 'Good day, Razz. Do be careful.'] },
-      { text: 'THANK YOU, MR TELK.', set: 'trusting', log: 'RAZZ TRUSTED THE ESTATE ATTORNEY.', reply: ["Of course. It's what I'm-- of course.", 'If anyone asks you about the case, refer them to me. Anyone at all.'] },
+      { text: 'YOU SEEM NERVOUS, MR TELK.', set: 'suspicious', log: 'TELK WAS NERVOUS ABOUT SOMETHING, AND RAZZ NOTICED.', reply: ['That\'s my pen you can hear. The cap won\'t go back on.', 'There. Good day, Razz. Bolt the hatch.'] },
+      { text: 'THANK YOU, MR TELK.', set: 'trusting', log: 'RAZZ TRUSTED THE ESTATE ATTORNEY.', reply: ["You're quite welcome. There's just the one receipt. Keep it.", 'If anybody comes for a second signature, leave the hatch shut.'] },
     ],
   },
 ];

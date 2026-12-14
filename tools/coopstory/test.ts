@@ -317,9 +317,11 @@ sameCall(r, `the replies are on every screen (${hw.story.choices.map((c) => c.te
   r.run(0.6);
   check(hw.story.replying && hw.story.said === opts[1] && ada.w.story.said === opts[1] && ben.w.story.said === opts[1],
     `everyone picked: the majority's reply is said (${opts[1]}), on every screen`);
-  const crewReply = hw.story.channel([]).script[0];
-  check(crewReply.includes('ADA') && crewReply.includes('BEN')
-    && ada.w.story.channel([]).script[0] === crewReply && ben.w.story.channel([]).script[0] === crewReply,
+  // The greeting is a line of the reply (where in it is the writer's call); every screen shows the same script.
+  const replyScript = hw.story.channel([]).script;
+  const crewReply = replyScript.find((l) => l.includes('ADA') && l.includes('BEN')) ?? '';
+  const same = (w: World): boolean => JSON.stringify(w.story.channel([]).script) === JSON.stringify(replyScript);
+  check(!!crewReply && same(ada.w) && same(ben.w),
     `Telk addresses the crew by name on every screen (${crewReply})`);
   talk(r);
   r.run(0.5);

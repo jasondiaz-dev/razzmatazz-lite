@@ -14,6 +14,7 @@ import { StackRenderer } from '../../src/render/stack';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
 import { World, type Pilot, type Ship } from '../../src/game/world';
+import { BEAT } from '../../src/game/story';
 import type { SaveData } from '../../src/game/save';
 import { surfaceIndexOf, SURFACES } from '../../src/world/surface';
 
@@ -80,9 +81,15 @@ w.chooseStarter(w.local, 6, 0);
 check(w.local.ship.race === 6 && w.local.ship.cls === 0, 'chooseStarter puts Razz in a Morvak fighter');
 check(w.local.credits === credits0 && w.local.fuel === w.local.fuelMax && w.local.ship.hull === w.local.ship.hullMax, 'credits untouched, a full tank, a sound hull');
 w.story.begin(['cold', 'suspicious', 'ship_fighter'], ["CORWIN AND RAZZ HADN'T SPOKEN IN YEARS."]);
-check(w.story.id === 'call' && w.story.text.startsWith('Razz?'), "Mara's first call opens the story");
-w.story.advance(); w.story.advance();
-check(/hadn't spoken in years/.test(w.story.text), "Mara echoes the opening (Razz was cold about Corwin)");
+check(w.story.id === 'call' && w.story.speaker === 'mara', "Mara's first call opens the story");
+{
+  // Whatever the wording, the line written for a cold Razz is one Mara says.
+  const cold = (BEAT.call.lines.find((l) => typeof l !== 'string' && l.if === 'cold') as { say: string }).say;
+  const re = new RegExp('^' + cold.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[a-zA-Z]+\}/g, '.*') + '$');
+  const seen: string[] = [];
+  for (let i = 0; i < 12 && w.story.talking && !w.story.choosing; i++) { seen.push(w.story.text); w.story.advance(); }
+  check(seen.some((t) => re.test(t)), "Mara echoes the opening (Razz was cold about Corwin)");
+}
 talk(w, 'TELK');
 check(w.story.id === 'deacon_meet', 'the call leads to the trip to Deacon');
 goTo(w, 'TRADINGPOST ALPHA');
