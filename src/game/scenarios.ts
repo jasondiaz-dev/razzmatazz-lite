@@ -200,7 +200,7 @@ export function stageScenario(w: World, sc: Scenario, cx: number, cy: number, pi
   return st;
 }
 
-/** A well-kept ship: Mk III guns; shields Mk III, engines Mk II, thrusters Mk III, boost Mk II. */
+/** A well-kept ship: Mk III guns; shields Mk III, engines Mk II, thrusters Mk III, boost Mk II; auto turrets as asked (none by default). */
 export function upgrade(s: Ship): void {
   s.setUpgrades([3, 2, 3, 2]);
   for (const f of s.fixed) if (f) f.tier = 3;

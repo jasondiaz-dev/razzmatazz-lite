@@ -29,10 +29,10 @@ import { generateDeck } from '../../src/game/boardingDeck';
 import type { BoardingSetup } from '../../src/game/boarding';
 import { LEGACY_HULL, SAVE_VERSION, spreadPilot, type SaveData } from '../../src/game/save';
 import { ELITE_ODDS } from '../../src/game/world';
-import { TIER_DMG, paintPrice, upgradePrice, upgradeResale } from '../../src/game/outfit';
+import { TIER_DMG, U_TURRETS, cleanUpgrades, paintPrice, upgradePrice, upgradeResale } from '../../src/game/outfit';
 import { cleanPilot } from '../../src/game/keep';
 import { WEAPONS, W_CANNON } from '../../src/game/weapons';
-import { CLASSES, C_FREIGHTER, C_FRIGATE } from '../../src/game/races';
+import { CLASSES, C_FREIGHTER, C_FRIGATE, C_TRANSPORT } from '../../src/game/races';
 import { FIN_CHROME, FIN_GOLD, FIN_STOCK } from '../../src/render/metal';
 import { SECTORS } from '../../src/world/sector';
 
@@ -1262,6 +1262,33 @@ console.log('Single-player saves:');
   }
 }
 
+console.log('Auto turret prices and fittings:');
+{
+  const table: Array<[number, string, number[]]> = [
+    [C_TRANSPORT, 'transport', [300, 1320, 2400]], [C_FREIGHTER, 'freighter', [460, 1380, 3220]],
+    [C_FRIGATE, 'frigate', [700, 2100, 4900]], [C_DESTROYER, 'destroyer', [1400, 4200, 9800]], [C_CRUISER, 'cruiser', [2600, 7800, 18200]],
+  ];
+  for (const [cls, name, prices] of table)
+    check([1, 2, 3].every((mk) => upgradePrice(cls, mk, U_TURRETS) === prices[mk - 1]), `auto_turret_prices: a ${name}'s turrets cost ${prices.join(' / ')}`);
+  const hull = C_DESTROYER;
+  const lines = [3, 2, 1, 0, 2] as const;
+  const paid = lines.reduce((t, level, line) => { let sum = 0; for (let k = 1; k <= level; k++) sum += upgradePrice(hull, k, line); return t + sum; }, 0);
+  check(upgradeResale(hull, [...lines]) === Math.round(paid / 2) && paid > 0
+    && upgradeResale(hull, [0, 0, 0, 0, 2]) === Math.round((upgradePrice(hull, 1, U_TURRETS) + upgradePrice(hull, 2, U_TURRETS)) / 2),
+    'auto_turret_resale: half the sum of all five lines, each at its own ladder');
+  const exact = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+  check(exact(cleanUpgrades([1, 2, 2]), [1, 2, 2, 2, 0]) && exact(cleanUpgrades([1, 2, 2, 3]), [1, 2, 2, 3, 0]),
+    'upgrades_legacy: 3- and 4-line arrays load with turrets 0');
+  check(exact(cleanUpgrades([1, 2, 3, 0, 1, 1]), [0, 0, 0, 0, 0]) && exact(cleanUpgrades([9, 9, 9, 9, 9]), [3, 3, 3, 3, 3]) && exact(cleanUpgrades('x'), [0, 0, 0, 0, 0]),
+    'upgrades_legacy: a 6-line array is five zeros and five lines clamp to MK III');
+  const w = new World(models, stacks);
+  quiet(w);
+  const fighter = w.host.ship, trans = w.addPilot({ name: 'HAULER', race: fighter.race, cls: C_TRANSPORT }).ship;
+  fighter.setUpgrades([0, 0, 0, 0, 3]);
+  trans.setUpgrades([0, 0, 0, 0, 3]);
+  check(fighter.upgrades[U_TURRETS] === 0 && trans.upgrades[U_TURRETS] === 3, 'auto_turret_clamp: a fighter keeps no turrets, a transport keeps MK III');
+}
+
 console.log('Hull upgrades:');
 {
   const yard = new World(models, stacks);
@@ -1277,7 +1304,7 @@ console.log('Hull upgrades:');
   p.credits = upgradePrice(ship.cls, 1) - 1;
   const broke = p.credits;
   const refusal = buy(0, 1);
-  check(!refusal.ok && !!refusal.text && p.credits === broke && same(ship.upgrades, [0, 0, 0, 0]), 'one credit short gets a refusal and keeps the purse and hull untouched');
+  check(!refusal.ok && !!refusal.text && p.credits === broke && same(ship.upgrades, [0, 0, 0, 0, 0]), 'one credit short gets a refusal and keeps the purse and hull untouched');
   p.credits = 1e6;
   check(!yard.portDo(p, 'upgradeHull', [0, 1, C_DESTROYER]).ok && p.credits === 1e6, 'a quote for another hull class cannot charge the pilot');
   for (let level = 1; level <= 3; level++) {
@@ -1291,7 +1318,7 @@ console.log('Hull upgrades:');
       check(!buy(line, level).ok && p.credits === purse - price, 'a repeated order cannot charge for the following level');
     }
   }
-  check(!buy(1, 4).ok && same(ship.upgrades, [3, 3, 3, 3]), 'MK III is the last fitting');
+  check(!buy(1, 4).ok && same(ship.upgrades, [3, 3, 3, 3, 0]), 'MK III is the last fitting');
   const scales = (a: number, b: number, factor: number) => Math.abs(a - b * factor) < 1e-8;
   check(ship.shieldMax === Math.round(stock.shieldMax * 1.6) && scales(ship.shieldRegen, stock.shieldRegen, 1.6),
     'MK III shields have 60% more capacity and recharge');
@@ -1318,14 +1345,14 @@ console.log('Hull upgrades:');
     loaded.buyShip(lp, restored.race, C_FRIGATE);
     check(lp.credits === purse - (CLASSES[C_FRIGATE].price - offer), 'the new hull costs its price less that whole offer');
   }
-  check(loaded.host.ship.cls === C_FRIGATE && same(loaded.host.ship.upgrades, [0, 0, 0, 0]) && !('upgrades' in loaded.saveState()),
+  check(loaded.host.ship.cls === C_FRIGATE && same(loaded.host.ship.upgrades, [0, 0, 0, 0, 0]) && !('upgrades' in loaded.saveState()),
     'trading the hull leaves the new one stock and omits upgrades from its save');
   loaded.loadState({ ...saved, upgrades: [1, 2, 3] });
-  check(loaded.host.ship.cls === ship.cls && loaded.host.ship.race === ship.race && same(loaded.host.ship.upgrades, [1, 2, 2, 3]),
+  check(loaded.host.ship.cls === ship.cls && loaded.host.ship.race === ship.race && same(loaded.host.ship.upgrades, [1, 2, 2, 3, 0]),
     'a legacy save keeps its hull and copies its engine level into thrusters');
-  check(same(cleanPilot({ ...saved, upgrades: [-2, 9, 2] })?.upgrades, [0, 3, 3, 2]),
+  check(same(cleanPilot({ ...saved, upgrades: [-2, 9, 2] })?.upgrades, [0, 3, 3, 2, 0]),
     'a legacy guest fitting clamps levels and shares the engine Mk with thrusters');
-  check(same(cleanPilot({ ...saved, upgrades: [9, -2, 1, 9] })?.upgrades, [3, 0, 1, 3]),
+  check(same(cleanPilot({ ...saved, upgrades: [9, -2, 1, 9] })?.upgrades, [3, 0, 1, 3, 0]),
     'a current guest fitting clamps all four levels independently');
   p.docked = null;
   const [x, y] = openSpace(yard);

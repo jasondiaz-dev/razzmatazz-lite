@@ -52,7 +52,7 @@ import { Tutorial, type Lesson } from './tutorial';
 import { MANEUVER_COST, MANEUVER_DUR, MANEUVER_NAME, type ManeuverKind } from './maneuvers';
 import { SPECIALS, Specials, makeDrone, specialOf, type SpecialDef } from './specials';
 import { ARMORY_MAX, FIXED, MAX_TIER, SIZE_NAMES, TIER_DMG, arcOf, fits, gunName, gunPrice, mountSize, paintPrice, resale, stockAt, type Fit } from './outfit';
-import { BOOST_PULSE, TIER_NAMES, UPGRADE_NAMES, cleanUpgrades, shieldRegenOf, upgradePrice, upgradeStats, type Upgrades } from './outfit';
+import { BOOST_PULSE, TIER_NAMES, UPGRADE_NAMES, cleanUpgrades, shieldRegenOf, upgradeFits, upgradePrice, upgradeStats, U_TURRETS, type Upgrades } from './outfit';
 import { loadoutOf, rating } from './rating';
 import { battCap, cleanGear, isDefault, rechargeGear, sellsArms, shopGear, type Gear } from './gear';
 import { PILOT_COLORS, Pilot, SCAN_TIME, noseArcFor, type Controls, type Maneuver } from './pilot';
@@ -207,7 +207,7 @@ export class Ship {
   /** Light hulls: what is fitted in each nose hardpoint (null: empty). Only the pilot's are used; others fire their class guns. */
   fixed: (Fit | null)[] = [];
   alive = true;
-  upgrades: Upgrades = [0, 0, 0, 0];
+  upgrades: Upgrades = [0, 0, 0, 0, 0];
   boostMax = 1;
   boostPulse = BOOST_PULSE;
   private fittedShieldRegen = 0;
@@ -394,6 +394,7 @@ export class Ship {
   /** Rebuild from stock so a saved fitting or repeated host update never compounds a bonus. */
   setUpgrades(levels: unknown): void {
     const next = cleanUpgrades(levels);
+    if (!upgradeFits(this.cls, U_TURRETS)) next[U_TURRETS] = 0;
     if (next.every((v, i) => v === this.upgrades[i])) return;
     const stats = upgradeStats(this.cls, next), stock = CLASSES[this.cls];
     this.upgrades = next;
@@ -5537,7 +5538,7 @@ export class World implements StoryHost {
     if (!name) return '';
     if (p.upgrades[line] === MAX_TIER) return `${name} ALREADY AT ${TIER_NAMES[MAX_TIER]}`;
     if (next !== p.upgrades[line] + 1) return 'PLEASE CHECK THE CURRENT FITTING';
-    const cost = upgradePrice(p.cls, next);
+    const cost = upgradePrice(p.cls, next, line);
     if (pilot.credits < cost) return `NEED ${cost - pilot.credits} MORE CR`;
     const levels: Upgrades = [...p.upgrades];
     levels[line] = next;

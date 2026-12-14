@@ -2050,7 +2050,7 @@ console.log('Keeping pilots through a lost session');
     'the host fits the four Mk I systems, charges for each once and declines the stale order');
   const other = watcher.world.mirrorShipOf(p.ship.inst.id);
   check(p.ship.shieldMax > stockShield && p.ship.def.turn > stockTurn && p.ship.boostMax > stockBoost
-    && [p.ship, buyer.world.local.ship, other].every((s) => s && s.upgrades.every((mk) => mk === 1) && s.shieldMax === p.ship.shieldMax
+    && [p.ship, buyer.world.local.ship, other].every((s) => s && s.upgrades.slice(0, 4).every((mk) => mk === 1) && s.shieldMax === p.ship.shieldMax
       && s.def.accel === p.ship.def.accel && s.def.turn === p.ship.def.turn && s.def.turnResp === p.ship.def.turnResp && s.boostMax === p.ship.boostMax)
     && buyer.world.local.credits === p.credits, 'the host, the buyer and the other guest all see the upgraded flight stats');
   const hull = portDo(buyer, 'buyShip', hostWorld.stations[YARD].def.yard[0], 2);
