@@ -680,6 +680,12 @@ function crewGate(w: World): { coop: CoopStory; guest: Pilot } {
   return { coop: new CoopStory(w), guest };
 }
 
+/** The written gate line of an interlude, up to its {missing} token (what a gate check-in opens with). */
+function gateLead(id: string): string {
+  const g = INTERLUDES[id].gate[0];
+  const t = typeof g === 'string' ? g : g.say;
+  return t.slice(0, t.indexOf('{'));
+}
 check('gate_no_bypass', () => inWorld('off', (w) => {
   const { coop, guest } = crewGate(w);
   enterGate(w.story);
@@ -701,7 +707,7 @@ check('gate_no_bypass', () => inWorld('off', (w) => {
   ok(!coop.vote(w.host, 0) && !coop.vote(guest, 0));
   for (let i = 0; i < 3; i++) {
     w.story.update(w.story.interlude!.checkIn);
-    ok(st.text.startsWith('[GATE deacon_price]'));
+    ok(st.text.startsWith(gateLead('deacon_price')));
     ok(st.text.includes(st.missing()[0]), 'the check-in says what is missing');
     const mirror = new Story(KEY_HOST);
     mirror.fromRecord(st.record());
@@ -742,7 +748,7 @@ check('gate_busy_call_loses_goal', () => inWorld('off', (w) => {
   hearGate(st);
   ok(st.interlude && !st.talking && !st.current);
   st.update(st.interlude.checkIn - INTERLUDE_MIN);
-  ok(st.text.startsWith('[GATE deacon_price]'));
+  ok(st.text.startsWith(gateLead('deacon_price')));
 }));
 
 check('gate_old_hush_ready', () => inWorld('off', (w) => {
@@ -767,7 +773,7 @@ check('gate_old_hush_ready', () => inWorld('off', (w) => {
   equal(st.choose(0), null);
   ok(!coop.vote(w.host, 0) && !coop.vote(guest, 0));
   st.update(0);
-  ok(st.text.startsWith('[GATE deacon_price]') && !st.choosing);
+  ok(st.text.startsWith(gateLead('deacon_price')) && !st.choosing);
   hearGate(st);
 
   w.storyRating = () => met;
