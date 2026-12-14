@@ -13,7 +13,7 @@ import { MemoryNet } from '../../src/net/memory';
 import { GuestSession, HostSession } from '../../src/net/session';
 import { isEditableText, lineFields, openingDialogue, storyStructure } from './structure';
 
-export const WRITTEN_CHAPTERS: number[] = [0, 1, 2, 3, 4, 5];
+export const WRITTEN_CHAPTERS: number[] = [0, 1, 2, 3, 4, 5, 6];
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
@@ -585,10 +585,33 @@ check('ch6_complete', () => {
     equal(w.story.complete, true, id);
     equal(w.story.ending, id);
     equal(w.story.endingTitle, BEAT[id].ending);
-    equal(w.story.epilogue.includes(`[CH6 ${id}]`), true);
+    // The epilogue is written (no placeholder) and says something on a plain route.
+    equal(w.story.epilogue.length > 0 && !w.story.epilogue.includes('[CH6'), true, `${id} epilogue`);
     w.story.resume(w.story.snapshot());
     equal(w.story.complete, true);
     equal(w.story.id, id);
+  }
+});
+
+check('ch6_shard_lines', () => {
+  // Every way chapters 4-5 can end leaves the shard and the cache core somewhere: each ending says where, exactly once.
+  const SHARD = /shard|cache/i;
+  const routes: string[][] = [];
+  for (const took of [[], ['hunted:fail'], ['sold_out']]) {
+    for (const end of [['ashgrave:ok'], ['ashgrave:captured'], ['ashgrave:fail'], ['trench_run:fail']]) routes.push([...took, ...end]);
+  }
+  routes.push(['sold_out', 'double_cross:fail', 'end_pawn:ok']);
+  // Brightline took the cache core at Graxis (chapter 4): every route again, with the core lost.
+  for (const r of [...routes]) routes.push([...r, 'cache_lost:fail']);
+  for (const id of ['end_open', 'end_dark', 'end_sold', 'end_quiet']) {
+    for (const field of ['lines', 'epilogue'] as const) {
+      for (const flags of routes) {
+        const w = new World(models, stacks);
+        for (const f of flags) w.story.flags.add(f);
+        const said = (BEAT[id][field] ?? []).filter((l) => typeof l !== 'string' && SHARD.test(l.say) && w.story.test(l.if));
+        equal(said.length, 1, `${id}.${field} with ${flags.join(' ')}: ${said.map((l) => typeof l === 'string' ? l : l.say).join(' | ')}`);
+      }
+    }
   }
 });
 

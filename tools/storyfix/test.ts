@@ -112,7 +112,7 @@ console.log('Decisive fights: warned, READY, a death is a retry, the fight comes
 const decisive = BEATS.filter((b) => b.decisive).map((b) => b.id);
 check(['hunted', 'double_cross', 'trench_run', 'ashgrave', 'last_stand'].every((id) => decisive.includes(id)), `the decisive beats: ${decisive.join(', ')}`);
 for (const b of BEATS.filter((q) => q.decisive)) {
-  check(!!b.fail && !!b.decisive!.concede && (b.id === 'last_stand' ? b.decisive!.rec.startsWith('[CH6 last_stand]') : /RECOMMENDED: /.test(b.decisive!.rec)), `${b.id}: a recommendation, and a concession that takes its fail way (${b.fail})`);
+  check(!!b.fail && !!b.decisive!.concede && /RECOMMENDED: /.test(b.decisive!.rec), `${b.id}: a recommendation, and a concession that takes its fail way (${b.fail})`);
   const said = linesOf(b.id, b.id === 'ashgrave' ? ['hunted:fail', 'trench_run:ok'] : []);
   check(said.some((l) => (b.id === 'last_stand' ? /take Corwin/ : /Lose|lose|ward is up|only way to him/).test(l)), `${b.id}: the contact says plainly what is at stake`);
 }
@@ -307,7 +307,7 @@ console.log("The trench_run interlude's why, by route:");
 console.log('Chapter 6 endings:');
 for (const id of ['end_open', 'end_dark', 'end_sold', 'end_quiet']) {
   const text = epilogue(id, ['hive:proof']);
-  check(text.includes(`[CH6 ${id}]`) && BEAT[id].proof?.some((line) => typeof line === 'string' && text.includes(line)) === true,
+  check(!text.includes('[CH6') && BEAT[id].proof?.some((line) => typeof line === 'string' && text.includes(line)) === true,
     `${id}: the epilogue includes the recorder's proof`);
 }
 check(linesOf('end_legacy', ['mara:alone']).some((l) => /on my own/.test(l)) && !linesOf('end_legacy', ['mara:alone']).some((l) => /pod foam/.test(l)), 'Mara left behind is not in a pod');
