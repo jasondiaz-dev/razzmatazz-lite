@@ -1,5 +1,6 @@
 import { deepEqual, equal, notEqual, ok } from 'node:assert/strict';
 import { fight, type Fight, type Finale } from '../balance/fight';
+import { scenario, storySetup } from '../balance/storyfights';
 import { DIFFICULTIES, D_EASY, D_HARD, D_NORMAL } from '../../src/game/difficulty';
 import { GATE_BARS, GATE_RUNGS, gateBar, type GateId } from '../../src/game/gateBars';
 import { ALLY_FLAGS, GATE_FIGHTS, allyCounts, buyableHulls, purchaseLadder, runTrial, storyScenario, type Rung } from './calibrate';
@@ -21,10 +22,6 @@ let failures = 0;
 function check(name: string, test: () => void): void {
   try { test(); console.log(`  ok  ${name}`); }
   catch (error) { failures++; console.error(`FAIL: ${name}`, error); }
-}
-
-function scenario(cls: number, key: string, limit: number): Scenario {
-  return { key, name: key, a: [{ cls, pilot: true }], b: [], limit };
 }
 
 function stock(cls: number): Loadout {
@@ -99,16 +96,6 @@ function spearman(a: number[], b: number[]): number {
   const covariance = x.reduce((sum, v, i) => sum + v * y[i], 0);
   const norm = (r: number[]): number => Math.hypot(...r);
   return covariance / (norm(x) * norm(y));
-}
-
-function storySetup(kind: 'tail' | 'enforcers'): (w: World, st: Staged) => void {
-  return (w, st) => {
-    const first = w.ships.length;
-    ok(w.spawnStoryShips(kind), kind);
-    const enemies = w.ships.slice(first);
-    deepEqual(enemies.map((s) => s.cls), [C_FIGHTER], kind);
-    st.b.push(...enemies);
-  };
 }
 
 check('rating_rank', () => {

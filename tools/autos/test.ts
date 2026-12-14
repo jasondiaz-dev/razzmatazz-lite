@@ -5,102 +5,14 @@
  *
  *   npm run test:autos
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { FrameBuffer } from '../../src/render/framebuffer';
-import { Camera } from '../../src/render/camera';
-import { StackRenderer } from '../../src/render/stack';
-import { addVoxelFile } from '../../src/game/shipModels';
-import { buildModels } from '../../src/game/models';
 import { C_DESTROYER, C_FIGHTER, C_FREIGHTER, C_FRIGATE, C_TRANSPORT, R_HELIOS } from '../../src/game/races';
-import { K_AUTO, ROLE_MERCHANT, ROLE_PATROL, ROLE_PIRATE, World, seatOf, type Controls, type Pilot, type Ship } from '../../src/game/world';
+import { K_AUTO, ROLE_MERCHANT, ROLE_PATROL, World, seatOf } from '../../src/game/world';
 import { fight } from '../balance/fight';
 import type { Scenario } from '../../src/game/scenarios';
-
-class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
-(globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
-for (const f of readdirSync('public/models')) if (f.endsWith('.json')) addVoxelFile(readFileSync(`public/models/${f}`, 'utf8'));
+import { Rig, crossing, heal, hid, hold, put } from './rig';
 
 let failures = 0;
 const check = (ok: boolean, msg: string): void => { if (!ok) { failures++; console.error(`FAIL: ${msg}`); } else console.log(`  ok  ${msg}`); };
-
-const fb = new FrameBuffer();
-fb.resize(320, 180);
-const models = buildModels();
-const stacks = new StackRenderer(fb, new Camera());
-type Hidden = {
-  raidTimer: number; distressTimer: number;
-  spawnPirates(n: number, x: number, y: number, prey: Ship | null, classes?: number[]): Ship[];
-  makeShip(race: number, cls: number, role: number): Ship;
-  placeShip(s: Ship, x: number, y: number, heading: number): Ship;
-  fireAuto(...a: unknown[]): void;
-  damage(s: Ship, dmg: number, x: number, y: number, z: number, attacker: Ship | null, pen?: number, gunner?: Pilot | null, kind?: number): void;
-  hear(pilot: Pilot, name: string, o?: unknown): void;
-  tell(pilot: Pilot, text: string, color: number, from?: unknown): void;
-};
-const hid = (w: World): Hidden => w as unknown as Hidden;
-const IDLE: Controls = { steer: 0, thrust: 0, boost: false, fire: false, missile: false, aimX: 0, aimY: 0, aimValid: false };
-const DT = 1 / 60;
-
-function openSpace(w: World): [number, number] {
-  for (let y = 1500; y < 15000; y += 500)
-    for (let x = 1500; x < 15000; x += 500) {
-      if (w.sector.nebulaAt(x, y) > 20 || Math.hypot(x - w.gate.x, y - w.gate.y) < 3000) continue;
-      if (w.stations.some((s) => Math.hypot(x - s.x, y - s.y) < 3000) || w.rocks.some((r) => Math.hypot(x - r.x, y - r.y) < 900)) continue;
-      return [x, y];
-    }
-  throw new Error('no open space');
-}
-const put = (s: Ship, x: number, y: number): void => { s.x = x; s.y = y; s.vx = s.vy = 0; s.angVel = 0; };
-
-/** A pilot in a hull with auto turrets at a level, in open space, with every hook counting. */
-class Rig {
-  readonly w = new World(models, stacks);
-  readonly p: Pilot;
-  readonly x: number; readonly y: number;
-  shots = 0; ticks = 0;
-  hits: { to: Ship; kind: number; by: Ship | null }[] = [];
-  told: string[] = [];
-  constructor(cls: number, level: number, public fixedPlayer = true) {
-    const w = this.w, h = hid(w);
-    h.raidTimer = h.distressTimer = 1e9;
-    for (const s of w.ships) if (!s.pilot) s.alive = false;
-    this.p = w.host;
-    this.p.credits = 1e9;
-    w.buyShip(this.p, this.p.ship.race, cls);
-    [this.x, this.y] = openSpace(w);
-    this.s.heading = 0;
-    put(this.s, this.x, this.y);
-    this.s.setUpgrades([0, 0, 0, 0, level]);
-    const fire = h.fireAuto, dmg = h.damage, hear = h.hear, tell = h.tell;
-    h.fireAuto = (...a) => { this.shots++; return fire.apply(w, a); };
-    h.damage = (s, d, x, y, z, att, pen, g, kind) => { this.hits.push({ to: s, kind: kind ?? 0, by: att }); return dmg.call(w, s, d, x, y, z, att, pen, g, kind); };
-    h.hear = (pilot, name, o) => { if (name === 'hitTick') this.ticks++; return hear.call(w, pilot, name, o); };
-    h.tell = (pilot, text, c, from) => { this.told.push(text); return tell.call(w, pilot, text, c, from); };
-  }
-  get s(): Ship { return this.p.ship; }
-  autoHits(): number { return this.hits.filter((e) => e.kind === K_AUTO).length; }
-  /** Run `seconds`, the player healed and held where they were, and `each` called before every step. */
-  run(seconds: number, each?: (t: number) => void, fly: Partial<Controls> = {}, until?: () => boolean): void {
-    const w = this.w;
-    for (let i = 0; i < seconds * 60; i++) {
-      w.beginFrame();
-      if (this.fixedPlayer) { this.s.hull = this.s.hullMax; this.s.shield = this.s.shieldMax; put(this.s, this.x, this.y); }
-      each?.(i * DT);
-      for (const p of w.pilots) if (!p.auto) w.control(p, { ...IDLE, ...fly });
-      w.update(DT);
-      if (until?.()) return;
-    }
-  }
-  /** An enemy of the pilot: a pirate of this class, fighting them, held at (dx, dy) from the ship. */
-  foe(cls: number, dx: number, dy: number, race = R_HELIOS): Ship {
-    const f = hid(this.w).makeShip(race, cls, ROLE_PIRATE);
-    hid(this.w).placeShip(f, this.x + dx, this.y + dy, 0);
-    f.target = this.s;
-    return f;
-  }
-}
-const heal = (f: Ship): void => { f.hull = f.hullMax; f.shield = f.shieldMax; };
-const hold = (f: Ship, x: number, y: number): void => { put(f, x, y); heal(f); };
 
 // ---------------------------------------------------------------------------------------------
 console.log('Who they shoot:');
@@ -181,15 +93,16 @@ console.log('Who they shoot:');
   // capitals: MK I and II never shoot a capital; MK III does, but only when nothing small is in reach; a frigate is shot at MK I.
   for (const level of [1, 2, 3]) {
     const r = new Rig(C_FREIGHTER, level);
-    const d = r.foe(C_DESTROYER, 0, -300);
-    r.run(15, () => { hold(d, r.x, r.y - 300); d.target = r.s; });
-    check(level < 3 ? r.shots === 0 : r.shots > 0, `capitals: a destroyer alone at MK ${'I'.repeat(level)}: ${level < 3 ? 'never shot' : 'shot'} (${r.shots} shots)`);
+    const d = r.foe(C_DESTROYER, 0, -300), close = d.rad + 70;
+    // (A capital is only answered close in, at a third of the reach: well inside the turrets' own reach to small craft.)
+    r.run(15, () => { hold(d, r.x, r.y - close); d.target = r.s; });
+    check(level < 3 ? r.shots === 0 : r.shots > 0, `capitals: a destroyer alone and close at MK ${'I'.repeat(level)}: ${level < 3 ? 'never shot' : 'shot'} (${r.shots} shots)`);
   }
   {
     const r = new Rig(C_FREIGHTER, 3);
-    const d = r.foe(C_DESTROYER, 0, -300), small = r.foe(C_FIGHTER, 100, -250);
+    const d = r.foe(C_DESTROYER, 0, -300), small = r.foe(C_FIGHTER, 100, -250), close = d.rad + 70;
     let capShots = 0;
-    r.run(15, () => { hold(d, r.x, r.y - 300); hold(small, r.x + 100, r.y - 250); d.target = small.target = r.s; for (const m of r.s.autos) if (m.target === d) capShots++; });
+    r.run(15, () => { hold(d, r.x, r.y - close); hold(small, r.x + 100, r.y - 250); d.target = small.target = r.s; for (const m of r.s.autos) if (m.target === d) capShots++; });
     check(r.shots > 0 && capShots === 0, `capitals: at MK III a fighter in reach is shot, the destroyer beside it is not aimed at (${r.shots} shots)`);
   }
   {
@@ -206,19 +119,7 @@ console.log('Aim and sound:');
   // aim_by_level: a fighter on a fixed crossing path at mid range; the hit rate rises with the level.
   const rate: number[] = [];
   for (const level of [1, 2, 3]) {
-    let shots = 0, hits = 0;
-    for (let seed = 1; seed <= 32; seed++) {
-      const r = new Rig(C_FREIGHTER, level);
-      for (let i = 0; i < seed * 7; i++) r.w.rnd();
-      const f = r.foe(C_FIGHTER, -250, -300);
-      const SPEED = 140;
-      r.run(24, (t) => {
-        // (Out and back along a line 300 astern, 500 wide, at a steady 140 a second: the same path every seed.)
-        const span = 500 / SPEED, u = (t % (2 * span)) / span, k = u < 1 ? u : 2 - u, dir = u < 1 ? 1 : -1;
-        put(f, r.x - 250 + 500 * k, r.y - 300); f.vx = dir * SPEED; f.vy = 0; heal(f); f.target = r.s;
-      });
-      shots += r.shots; hits += r.autoHits();
-    }
+    const { shots, hits } = crossing(level, 32);
     rate.push(hits / Math.max(1, shots));
     console.log(`      MK ${level}: ${hits} of ${shots} bolts hit (${(100 * hits / Math.max(1, shots)).toFixed(1)}%)`);
   }

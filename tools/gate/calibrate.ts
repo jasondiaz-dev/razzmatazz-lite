@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { isMainThread, parentPort, Worker } from 'node:worker_threads';
-import { fight } from '../balance/fight';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { fight, type Fight } from '../balance/fight';
 import { DIFFICULTIES, D_NORMAL } from '../../src/game/difficulty';
 import { KEYS } from '../../src/game/keys';
 import { BEAT } from '../../src/game/story';
@@ -116,7 +116,7 @@ export function purchaseLadder(gate: GateId): Rung[] {
   return rungs.sort((a, b) => a.cost - b.cost);
 }
 
-interface Trial {
+export interface Trial {
   key: string;
   loadout: Loadout;
   diff: number;
@@ -130,7 +130,8 @@ export function storyScenario(key: string): StoryScenario {
   return scenario;
 }
 
-export function runTrial({ key, loadout, diff, allies, seed }: Trial): boolean {
+/** One trial's fight, in full (the turret tuning reads its length and damage as well as who won). */
+export function runTrialFight({ key, loadout, diff, allies, seed }: Trial): Fight {
   const sc = storyScenario(key);
   return fight({ ...sc, a: [{ cls: loadout.cls, pilot: true }] }, seed, {
     diff,
@@ -143,7 +144,11 @@ export function runTrial({ key, loadout, diff, allies, seed }: Trial): boolean {
         w.loadFits(pilot, loadout.guns);
       }
     },
-  }).winner === 'A';
+  });
+}
+
+export function runTrial(trial: Trial): boolean {
+  return runTrialFight(trial).winner === 'A';
 }
 
 interface Pending {
@@ -330,7 +335,8 @@ async function calibrate(): Promise<void> {
   }
 }
 
-if (!isMainThread) {
+// (The turret tuning, tools/autos/tune.ts, imports this module for its trials and runs workers of its own.)
+if (!isMainThread && !(workerData as { tune?: boolean } | null)?.tune) {
   parentPort!.on('message', (trial: Trial) => parentPort!.postMessage(runTrial(trial)));
 } else if (basename(process.argv[1] ?? '') === 'gates.mjs' && process.argv.includes('--restep')) {
   // Re-apply STEP_TO to the current table without fighting (after changing a share or a ladder's costs).

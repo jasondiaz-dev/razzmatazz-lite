@@ -51,7 +51,7 @@ import { CoopStory } from './coopStory';
 import { Tutorial, type Lesson } from './tutorial';
 import { MANEUVER_COST, MANEUVER_DUR, MANEUVER_NAME, type ManeuverKind } from './maneuvers';
 import { SPECIALS, Specials, makeDrone, specialOf, type SpecialDef } from './specials';
-import { ARMORY_MAX, FIXED, MAX_TIER, SIZE_NAMES, SZ_MEDIUM, autoTurrets, type AutoLevel, TIER_DMG, arcOf, fits, gunName, gunPrice, mountSize, paintPrice, resale, stockAt, type Fit } from './outfit';
+import { ARMORY_MAX, FIXED, MAX_TIER, SIZE_NAMES, SZ_MEDIUM, AUTO_CAPITAL_REACH, autoTurrets, type AutoLevel, TIER_DMG, arcOf, fits, gunName, gunPrice, mountSize, paintPrice, resale, stockAt, type Fit } from './outfit';
 import { BOOST_PULSE, TIER_NAMES, UPGRADE_NAMES, cleanUpgrades, shieldRegenOf, upgradeFits, upgradePrice, upgradeStats, U_TURRETS, type Upgrades } from './outfit';
 import { loadoutOf, rating } from './rating';
 import { battCap, cleanGear, isDefault, rechargeGear, sellsArms, shopGear, type Gear } from './gear';
@@ -2801,7 +2801,7 @@ export class World implements StoryHost {
       const big = o.length >= CAPITAL_LEN;
       if (big && !capitals) continue;
       const d = Math.hypot(o.x - mx, o.y - my) - o.rad;
-      if (d >= reach) continue;
+      if (d >= (big ? reach * AUTO_CAPITAL_REACH.v : reach)) continue;
       if (Math.abs(wrapAngle(Math.atan2(o.x - mx, o.y - my) - s.heading - m.hp.arc)) > m.hp.half + 0.02) continue;
       // (Ranked: whoever is on a pilot's ship or wing first, else the nearest small craft; a capital last.)
       const score = (big ? 2e5 : o.target && (o.target.pilot || o.target.mother?.pilot) ? 0 : 1e5) + d;
@@ -2866,7 +2866,7 @@ export class World implements StoryHost {
       if (!tgt || m.cd > 0 || Math.abs(off) > half) continue;
       const mshot = this.gridShot();
       if (!mshot || Math.abs(wrapAngle(rel - m.yaw)) >= 0.06) continue;
-      if (Math.hypot(tgt.x - mx, tgt.y - my) - tgt.rad >= reach) continue;
+      if (Math.hypot(tgt.x - mx, tgt.y - my) - tgt.rad >= (tgt.length >= CAPITAL_LEN ? reach * AUTO_CAPITAL_REACH.v : reach)) continue;
       if (this.autoBlocked(s, tgt, mx, my, ax, ay)) continue;
       m.cd = t.interval;
       this.sfxAt = mshot.at;

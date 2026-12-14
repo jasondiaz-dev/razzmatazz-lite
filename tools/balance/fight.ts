@@ -176,7 +176,7 @@ export interface Fight {
   /** Seconds the ships that died spent with their shields down (median over them), -1 = none died. */
   down: number;
   /** What the auto turrets did, per side: shots fired (also counted in `shots`) and shield + hull damage dealt to the other side. */
-  autoShots: [number, number]; autoDmg: [number, number];
+  autoShots: [number, number]; autoHits: [number, number]; autoDmg: [number, number];
 }
 
 /** Extra staging used by the story finale matchups. */
@@ -253,7 +253,7 @@ function runFight(sc: Scenario, seed: number, assets: ReturnType<typeof buildAss
   if (story) addStoryShips();
   opts?.setup?.(w, st);
 
-  const f: Fight = { len: 0, winner: '-', survivors: 0, hullLeft: 0, shieldLeft: 0, shots: [0, 0], hits: [0, 0], dmgS: [0, 0], dmgH: [0, 0], down: -1, autoShots: [0, 0], autoDmg: [0, 0] };
+  const f: Fight = { len: 0, winner: '-', survivors: 0, hullLeft: 0, shieldLeft: 0, shots: [0, 0], hits: [0, 0], dmgS: [0, 0], dmgH: [0, 0], down: -1, autoShots: [0, 0], autoHits: [0, 0], autoDmg: [0, 0] };
   let first = -1, lastKill = -1;
   const downAt = new Map<Ship, number>(), downs: number[] = [];
   const side = (s: Ship | null): number => (s ? sideOf(st, s) : -1);
@@ -272,6 +272,7 @@ function runFight(sc: Scenario, seed: number, assets: ReturnType<typeof buildAss
       f.dmgS[vs] += Math.max(0, sh - s.shield);
       f.dmgH[vs] += Math.max(0, hu - Math.max(0, s.hull));
       // (An auto turret's hit: its damage is credited to the turret's own side.)
+      if (rest[2] === 8 && as >= 0 && as !== vs) f.autoHits[as]++;
       if (rest[2] === 8 && as >= 0 && as !== vs) f.autoDmg[as] += Math.max(0, sh - s.shield) + Math.max(0, hu - Math.max(0, s.hull));
       if (s.shield <= 0 && !downAt.has(s)) downAt.set(s, w.time);
       if (!s.alive || s.hull <= 0) { if (downAt.has(s)) downs.push(w.time - downAt.get(s)!); }

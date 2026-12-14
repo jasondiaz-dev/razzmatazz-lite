@@ -103,22 +103,39 @@ export function upgradeResale(cls: number, levels: readonly number[]): number {
 export interface AutoLevel { count: number; lead: number; wobble: number; traverse: number; reach: number; interval: number; dmg: number }
 
 const DEG = Math.PI / 180;
-/** Half what a crewed flak pellet does: an automatic gun does half the damage (world.ts CREW_DMG is 2). */
-const AUTO_DMG = WEAPONS[W_FLAK].dmg / 2;
 /** Cruisers and bigger carry twice the turrets. */
 export const AUTO_DOUBLE = C_CRUISER;
-/** MK I-III (index 0 is level 1). Tuning moves these numbers, never the prices. */
+/**
+ * MK I-III (index 0 is level 1), as tuned in tools/autos/tune.ts against the spec's balance table (docs/turrets.md):
+ * a single bolt of 8.3 (a flak shell is 6 pellets of 4: this is about a third of one), the same at every level,
+ * on the flak's own cooldown. Reach is short (305, MK III +20%): a fighter circles a warship at about 400 and a
+ * warship holds well off a capital, so the turrets are for what closes in. MK III's wobble is 4.5 degrees where the
+ * design said about 2: at 2 it won the tail fight 98% of the time on a frigate against MK II's 25%.
+ */
 export const AUTO_LEVELS: readonly AutoLevel[] = [
-  { count: 1, lead: 0, wobble: 10 * DEG, traverse: 1.5, reach: WEAPONS[W_FLAK].range, interval: WEAPONS[W_FLAK].cd, dmg: AUTO_DMG },
-  { count: 2, lead: 0.5, wobble: 5 * DEG, traverse: 2.5, reach: WEAPONS[W_FLAK].range, interval: WEAPONS[W_FLAK].cd, dmg: AUTO_DMG },
-  { count: 2, lead: 1, wobble: 2 * DEG, traverse: 3.5, reach: WEAPONS[W_FLAK].range * 1.2, interval: WEAPONS[W_FLAK].cd, dmg: AUTO_DMG },
+  { count: 1, lead: 0, wobble: 10 * DEG, traverse: 1.5, reach: 305, interval: WEAPONS[W_FLAK].cd, dmg: 8.3 },
+  { count: 2, lead: 0.5, wobble: 5 * DEG, traverse: 2.5, reach: 305, interval: WEAPONS[W_FLAK].cd, dmg: 8.3 },
+  { count: 2, lead: 1, wobble: 4.5 * DEG, traverse: 2.5, reach: 366, interval: WEAPONS[W_FLAK].cd, dmg: 8.3 },
 ];
+
+/**
+ * What a hull class's turrets do of a level's damage: the light hulls (transport, freighter) fly like fighters and
+ * keep their hunters close, so the same turrets did far more for them than for a frigate (measured, tools/autos/tune.ts);
+ * their turrets are lighter. Set by the tuning, like AUTO_LEVELS.
+ */
+export const AUTO_CLASS_DMG: number[] = [0, 0, 0.25, 0.25, 1, 1, 1, 1, 1, 1];
+
+/**
+ * MK III's reach on a capital ship, as a fraction of its reach on small craft: the flak is a short-range gun and a
+ * capital's own standoff keeps it out of range, so the turrets only answer one that comes in close. Set by the tuning.
+ */
+export const AUTO_CAPITAL_REACH = { v: 0.3 };
 
 /** The turret numbers for a hull class at a level; null at level 0 or on a hull with no room for the ring. */
 export function autoTurrets(cls: number, level: number): AutoLevel | null {
   if (level < 1 || !upgradeFits(cls, U_TURRETS)) return null;
-  const base = AUTO_LEVELS[Math.min(MAX_TIER, level) - 1];
-  return cls >= AUTO_DOUBLE ? { ...base, count: base.count * 2 } : base;
+  const base = AUTO_LEVELS[Math.min(MAX_TIER, level) - 1], dmg = base.dmg * (AUTO_CLASS_DMG[cls] ?? 1);
+  return { ...base, dmg, count: cls >= AUTO_DOUBLE ? base.count * 2 : base.count };
 }
 
 export const BOOST_PULSE = 0.12;
