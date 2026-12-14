@@ -10,6 +10,8 @@ import { C_BATTLECRUISER, C_CRUISER, C_DESTROYER, C_DREADNOUGHT, C_FIGHTER, C_FR
 import { ROLE_PATROL, ROLE_PIRATE, type Pilot, type Ship, type World } from './world';
 import { hex } from '../render/color';
 import { SECTOR, SPREAD } from '../world/sector';
+import { surfaceDefOf, surfaceIndexOf } from '../world/surface';
+import { BEATS } from './story';
 
 export interface Scenario {
   key: string;
@@ -54,8 +56,64 @@ export const SCENARIOS: Scenario[] = [
   { key: 'trench', name: 'THE SEAM: TRENCH RUN PRACTICE', a: [{ cls: F, pilot: true }], b: [], trench: true, limit: 600 },
 ];
 
+/** Story scenarios start the actual beat so its spawns, waves and outcome stay in sync with the campaign. */
+export interface StoryScenario extends Scenario {
+  beat: string;
+  sector: number;
+  flags?: readonly string[];
+}
+
+function storyScenario(key: string, beat: string, sector: number, cap: number, flags?: readonly string[]): StoryScenario {
+  const entry = BEATS.find((b) => b.id === beat)!;
+  return { key: `story-${key}`, name: entry.title, beat, sector, flags, a: [{ cls: F, pilot: true }], b: [], limit: entry.limit ?? cap };
+}
+
+export const STORY_SCENARIOS: StoryScenario[] = [
+  storyScenario('tail', 'tail', 0, 100),
+  storyScenario('hauler', 'cache_lost', 0, 120),
+  storyScenario('brood', 'hive_descent', surfaceIndexOf(2, 'LUMEN SHARD'), 600),
+  storyScenario('hunted', 'hunted', 0, 600),
+  storyScenario('double-cross', 'double_cross', 0, 600, ['sold_out']),
+  storyScenario('escort', 'mara_run', 0, 900, ['hunted:ok']),
+  storyScenario('ashgrave', 'ashgrave', 0, 900, ['trench_run:ok']),
+  storyScenario('last-stand', 'last_stand', 4, 900, ['ashgrave:ok']),
+];
+
 export function scenarioByKey(key: string): Scenario | undefined {
-  return SCENARIOS.find((s) => s.key === key);
+  return SCENARIOS.find((s) => s.key === key) ?? STORY_SCENARIOS.find((s) => s.key === key);
+}
+
+/** Start a fresh fight attempt, advancing the briefing and choosing READY where the beat asks for it. */
+export function stageStoryFight(w: World, sc: StoryScenario, flags: readonly string[] = sc.flags ?? []): void {
+  const story = w.story;
+  story.resume({ id: sc.beat, flags: [...flags], timer: -1, log: [], complete: false, ending: '' });
+  for (let i = 0; story.talking && i < 200; i++) {
+    if (story.choosing) {
+      const ready = story.choices.findIndex((c) => c.act === 'ready');
+      w.storyPick(w.host, Math.max(0, ready));
+    } else {
+      story.chars = 999;
+      story.advance();
+    }
+  }
+  story.update(0);
+  if (story.id !== sc.beat || !story.fighting) throw new Error(`Could not start ${sc.key} in sector ${w.sectorIndex}`);
+  const vip = w.ships.find((s) => s.alive && s.tag === 'vip');
+  if (vip) {
+    const p = w.host.ship;
+    const angle = vip.heading + Math.PI * 0.3;
+    p.x = vip.x + Math.sin(angle) * 500;
+    p.y = vip.y + Math.cos(angle) * 500;
+    p.heading = vip.heading;
+  }
+  // The brood fight starts where the party comes down (world.ts enterSurface), 2,800-3,600 from the hive,
+  // so the hive's guard swarm and spitters spawn as they do in the game.
+  const sd = surfaceDefOf(w.sectorIndex);
+  if (sd?.hive) {
+    const p = w.host.ship;
+    p.x = sd.descent.x; p.y = sd.descent.y; p.heading = sd.descent.heading;
+    p.vx = p.vy = 0; p.angVel = 0;
+  }
 }
 
 export interface Staged {
@@ -90,7 +148,7 @@ export function stageScenario(w: World, sc: Scenario, cx: number, cy: number, pi
   const st: Staged = { a: [], b: [], pilots: [] };
   // A patrol fights only near her home: give side A's lawful ships a home here (the nearest base, moved).
   const base = w.stations.reduce((m, s) => (Math.hypot(s.x - cx, s.y - cy) < Math.hypot(m.x - cx, m.y - cy) ? s : m), w.stations[0]);
-  const home = Object.create(base, { x: { value: cx }, y: { value: cy } }) as typeof base;
+  const home = base ? Object.create(base, { x: { value: cx }, y: { value: cy } }) as typeof base : null;
   const spot = (k: number, n: number, cls: number): number => (k - (n - 1) / 2) * (big(cls) + 90);
   let seat = 0;
   sc.a.forEach((e, k) => {
@@ -178,6 +236,8 @@ export function startCombatTest(w: World, sc: Scenario): Staged {
     if (story.choosing) w.chooseReply(0);
   }
   w.combatTest = true;
+  const storyFight = 'beat' in sc ? sc as StoryScenario : undefined;
+  if (storyFight && w.sectorIndex !== storyFight.sector) w.loadSector(storyFight.sector, false);
   for (const s of w.ships) if (!s.pilot) s.alive = false;
   if (sc.trench) {
     // The Seam: side A's first hull, straight down at its mouth (the run's own clock, guns and fighters).
@@ -191,6 +251,13 @@ export function startCombatTest(w: World, sc: Scenario): Staged {
   }
   const [cx, cy] = openSpace(w);
   const st = stageScenario(w, sc, cx, cy, [w.host], true);
+  if (storyFight) {
+    stageStoryFight(w, storyFight);
+    for (const s of w.ships) {
+      if (!s.alive || s.pilot || s.tag === 'vip') continue;
+      (s.tag === 'ally' ? st.a : st.b).push(s);
+    }
+  }
   // The opening story is advanced to put the pilot in flight. Its messages belong to the campaign.
   w.host.messages.length = 0;
   w.say(`COMBAT TEST - ${sc.name}`, hex(0xf2d36b));

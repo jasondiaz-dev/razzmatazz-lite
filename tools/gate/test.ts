@@ -1,10 +1,14 @@
 import { deepEqual, ok } from 'node:assert/strict';
 import { fight, type Fight, type Finale } from '../balance/fight';
-import { D_NORMAL } from '../../src/game/difficulty';
+import { DIFFICULTIES, D_HARD, D_NORMAL } from '../../src/game/difficulty';
+import { GATE_BARS, GATE_RUNGS, gateBar, type GateId } from '../../src/game/gateBars';
+import { ALLY_FLAGS, GATE_FIGHTS, allyCounts, buyableHulls, purchaseLadder, runTrial, storyScenario, type Rung } from './calibrate';
 import { MAX_TIER, UPGRADE_NAMES } from '../../src/game/outfit';
 import { C_DESTROYER, C_FIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, CLASSES } from '../../src/game/races';
 import { loadoutOf, rating, type Loadout } from '../../src/game/rating';
 import { scenarioByKey, upgrade, type Scenario, type Staged } from '../../src/game/scenarios';
+import { surfaceDefOf } from '../../src/world/surface';
+import { K_SPITTER } from '../../src/game/bugs';
 import type { Ship, World } from '../../src/game/world';
 
 let failures = 0;
@@ -137,6 +141,151 @@ check('rating_rank', () => {
   console.log(`  Spearman: tail ${tail.toFixed(4)}, enforcers ${enforcers.toFixed(4)}`);
   ok(tail >= 0.8 && enforcers >= 0.8, 'Spearman must be at least 0.8 in both fights');
 });
+
+function validateBars(reachable: boolean): void {
+  const problems: string[] = [];
+  for (const gate of Object.keys(GATE_FIGHTS) as GateId[]) {
+    const entry = GATE_BARS[gate];
+    deepEqual(entry?.fights, GATE_FIGHTS[gate], gate);
+    const ladder = reachable ? purchaseLadder(gate) : [];
+    for (const diff of DIFFICULTIES.keys()) {
+      for (const allies of allyCounts(gate)) {
+        const label = `${gate}, difficulty ${diff}, allies ${allies}`;
+        const bar = entry.bars[diff]?.[allies];
+        if (reachable) {
+          // The soft-lock guard: the player must be able to reach every bar by buying a hull on sale at that gate.
+          if (typeof bar !== 'number' || !Number.isFinite(bar)) { problems.push(`bar is not a finite number: ${label}`); continue; }
+          const index = GATE_RUNGS[gate][diff]?.[allies];
+          const rung = Number.isInteger(index) ? ladder[index] : undefined;
+          if (!rung) { problems.push(`no rung of the ${gate} ladder at index ${index}: ${label}`); continue; }
+          if (rung.score !== bar) problems.push(`rung ${index} is rated ${rung.score}, not the bar ${bar}: ${label}`);
+          if (!buyableHulls(gate).has(rung.loadout.cls)) problems.push(`${CLASSES[rung.loadout.cls].name} cannot be bought at the ${gate} gate: ${label}`);
+        } else if (!Number.isInteger(bar) || bar < 1) {
+          problems.push(`missing bar: ${label}`);
+        } else {
+          deepEqual(gateBar(gate, diff, allies), bar, label);
+          if (allies === 0) deepEqual(gateBar(gate, diff, -1), bar, label);
+          if (allies === allyCounts(gate).length - 1) deepEqual(gateBar(gate, diff, 99), bar, label);
+        }
+      }
+    }
+  }
+  ok(!problems.length, problems.join('\n'));
+}
+
+function spotBars(): void {
+  const spots = [
+    { gate: 'deacon_price', diff: D_NORMAL, allies: 0 },
+    { gate: 'offer', diff: D_NORMAL, allies: 0 },
+    { gate: 'ghost_signal', diff: D_HARD, allies: 2 },
+  ] as const;
+  for (const { gate, diff, allies } of spots) {
+    const label = `${gate}, difficulty ${diff}, allies ${allies}`;
+    const index = GATE_RUNGS[gate][diff]?.[allies];
+    if (!Number.isInteger(index)) {
+      console.log(`  skipped uncalibrated spot: ${label}`);
+      continue;
+    }
+    const ladder = purchaseLadder(gate);
+    const seeds = 12;
+    const wins = (rung: Rung, key: string): number => Array.from({ length: seeds }, (_, i) =>
+      runTrial({ key, loadout: rung.loadout, diff, allies, seed: 33 + i })).filter(Boolean).length;
+    const fights = GATE_FIGHTS[gate];
+    for (const key of fights) {
+      const count = wins(ladder[index], key);
+      ok(count / seeds >= 0.60, `${label} ${key}: selected rung won ${count}/${seeds}`);
+    }
+    // The highest-rated cheaper rung that fails the gate (win rate under 70% in some fight) must really fail.
+    const bar = ladder[index].score;
+    // (The search only accepts a bar above every failing rung's rating, so the best-rated cheaper rung is a failing one.)
+    const failing = ladder.slice(0, index).sort((x, y) => y.score - x.score)[0];
+    if (failing) {
+      const rate = Math.min(...fights.map((key) => wins(failing, key) / seeds));
+      ok(rate < 0.70, `${label}: the best-rated cheaper rung (${CLASSES[failing.loadout.cls].name} ${failing.step}, rating ${failing.score}) won ${rate * 100}% of its worst fight`);
+    }
+  }
+}
+
+function matchStoryScenarios(): void {
+  const expected = {
+    'story-tail': ['tail', 'tail'],
+    'story-hauler': ['cache_lost', 'hauler'],
+    'story-brood': ['hive_descent', 'brood'],
+    'story-hunted': ['hunted', 'enforcers'],
+    'story-double-cross': ['double_cross', 'enforcers'],
+    'story-escort': ['mara_run', 'vip'],
+    'story-ashgrave': ['ashgrave', 'boss'],
+    'story-last-stand': ['last_stand', 'flagship'],
+  } as const;
+  const roster = (w: World): string[] => w.ships.filter((s) => s.alive && !s.pilot)
+    .map((s) => `${s.tag}/${s.cls}`).sort();
+  for (const [key, [beat, spawn]] of Object.entries(expected)) {
+    const sc = storyScenario(key);
+    deepEqual(sc.beat, beat, key);
+    for (const diff of DIFFICULTIES.keys()) {
+      const allied = spawn === 'boss' || spawn === 'flagship';
+      const variants = allied ? ALLY_FLAGS.map((flags, allies) => ({ flags: [...(sc.flags ?? []), ...flags], allies, spawn })) :
+        [{ flags: [...(sc.flags ?? [])], allies: 0, spawn }];
+      if (spawn === 'flagship') variants.push({ flags: ['ashgrave:fail'], allies: 0, spawn: 'boss' });
+      for (const v of variants) {
+        const label = `${key}, difficulty ${diff}, allies ${v.allies}, ${v.spawn}`;
+        let native: string[] = [];
+        fight(scenario(C_FIGHTER, 'spawn-probe', 0), 1, {
+          diff,
+          setup: (w) => {
+            if (w.sectorIndex !== sc.sector) w.loadSector(sc.sector, false);
+            for (const s of w.ships) if (!s.pilot) s.alive = false;
+            w.story.resume({ id: beat, flags: v.flags, timer: -1, log: [], complete: false, ending: '' });
+            const kind = w.story.currentSpawn;
+            deepEqual(kind, v.spawn, label);
+            ok(kind && w.spawnStoryShips(kind), label);
+            native = roster(w);
+          },
+        });
+        fight({ ...sc, limit: 0 }, 1, {
+          diff, storyFlags: v.flags,
+          setup: (w) => {
+            ok(w.story.fighting, label);
+            deepEqual(w.story.id, beat, label);
+            deepEqual(roster(w), native, label);
+            deepEqual(w.ships.filter((s) => s.alive && s.tag === 'ally').length, v.allies, label);
+          },
+        });
+      }
+    }
+  }
+}
+
+check('brood_staging', () => {
+  const sc = storyScenario('story-brood'), sd = surfaceDefOf(sc.sector)!;
+  ok(sd.hive, 'hive surface');
+  const hive = sd.hive!;
+  let world!: World;
+  let start = 0;
+  fight({ ...sc, limit: 8 }, 1, {
+    setup: (w) => {
+      world = w;
+      const p = w.host.ship;
+      start = Math.hypot(p.x - hive.x, p.y - hive.y);
+      ok(Math.hypot(p.x - sd.descent.x, p.y - sd.descent.y) < 1, 'pilot starts at the descent point');
+    },
+  });
+  console.log(`  pilot starts ${Math.round(start)} from the hive`);
+  ok(start >= 2800 && start <= 3600, `pilot is ${start} from the hive`);
+  const guard = world.bugs.swarms.find((s) => s.guard);
+  ok(guard, 'the hive guard swarm exists');
+  ok(Math.hypot(guard.hx - hive.x, guard.hy - hive.y) <= 500, 'the guard swarm is posted at the hive mouth');
+  ok(guard.members.filter((m) => m.alive).length >= 8, 'the guard swarm has at least 8 skitters');
+  ok(world.ships.some((m) => m.alive && m.fauna?.kind === K_SPITTER), 'a spitter has spawned');
+});
+
+check('bars_table', () => validateBars(false));
+check('bar_reachable', () => validateBars(true));
+check('bars_spot', () => {
+  if (process.env.GATE_SPOT === '0') { console.log('  skipped GATE_SPOT=0'); return; }
+  spotBars();
+});
+check('story_scenarios_match', matchStoryScenarios);
 
 console.log(failures ? `${failures} FAILED` : 'OK');
 if (failures) process.exitCode = 1;

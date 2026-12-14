@@ -6,7 +6,7 @@ import { StackRenderer } from '../../src/render/stack';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
 import { World, ROLE_PIRATE, type Controls, type Pilot, type Ship } from '../../src/game/world';
-import { openSpace, sideOf, stageScenario, upgrade, type Scenario, type Staged } from '../../src/game/scenarios';
+import { openSpace, sideOf, stageScenario, stageStoryFight, upgrade, type Scenario, type Staged, type StoryScenario } from '../../src/game/scenarios';
 import { mulberry32 } from '../../src/core/noise';
 import { C_FIGHTER, C_FRIGATE, R_HELIOS } from '../../src/game/races';
 import { DIFFICULTIES, D_NORMAL } from '../../src/game/difficulty';
@@ -34,6 +34,7 @@ interface FightOptions {
   fit?: (s: Ship) => void;
   /** Adjust the staged world and teams before the fight starts. */
   setup?: (w: World, st: Staged) => void;
+  storyFlags?: readonly string[];
 }
 
 export function fight(sc: Scenario, seed: number, opts?: FightOptions): Fight {
@@ -150,6 +151,21 @@ export function bot(w: World, pilot: Pilot, foes: Ship[], b: BotState): Controls
   return c;
 }
 
+/** Stay on the freighter's wing when there is no attacker for the combat bot to engage. */
+function followConvoy(pilot: Pilot, vip: Ship): Controls {
+  const p = pilot.ship;
+  const heading = vip.dest ? Math.atan2(vip.dest.x - vip.x, vip.dest.y - vip.y) : vip.heading;
+  const ahead = 360, across = Math.max(260, p.half + vip.half + 60);
+  const dx = vip.x + Math.sin(heading) * ahead + Math.cos(heading) * across - p.x;
+  const dy = vip.y + Math.cos(heading) * ahead - Math.sin(heading) * across - p.y;
+  const vx = vip.vx + dx * 0.2, vy = vip.vy + dy * 0.2;
+  const desired = Math.hypot(vx, vy);
+  const off = wrap(Math.atan2(vx, vy) - p.heading);
+  const speed = p.vx * Math.sin(p.heading) + p.vy * Math.cos(p.heading);
+  const thrust = Math.abs(off) < 0.7 ? clamp((desired - speed) / 25, -1, 1) : 0;
+  return { ...IDLE, steer: clamp(off * 2.6, -1, 1), thrust };
+}
+
 // ---- one fight ------------------------------------------------------------------------------
 
 export interface Fight {
@@ -167,6 +183,7 @@ const F = C_FIGHTER;
 
 function runFight(sc: Scenario, seed: number, assets: ReturnType<typeof buildAssets>, opts?: FightOptions): Fight {
   const diff = opts?.diff ?? D_NORMAL;
+  const story = 'beat' in sc ? sc as StoryScenario : undefined;
   // The enforcers' waves at this level (world.ts spawnStoryShips): the fighters one or two at a time, then the frigate.
   if ((sc as Finale).enforcers) {
     const pack = DIFFICULTIES[diff].pack;
@@ -183,8 +200,9 @@ function runFight(sc: Scenario, seed: number, assets: ReturnType<typeof buildAss
   // Light hulls fight without their race specials: the player bot never uses its own, and with them on, a duel
   // measured Helios's Solar Veil (a hurt Helios cloaks and her foe loses her) more than the numbers being tuned:
   // the AI v AI mirror match went to side A (Helios) 11 seeds in 12, and 6 in 12 without. Warships keep theirs.
+  if (story && story.sector !== w.sectorIndex) w.loadSector(story.sector, false);
   const npcSpecial = w.specials.npc.bind(w.specials);
-  w.specials.npc = (s: Ship, mode: 'go' | 'fight' | 'flee', dt: number): void => { if (s.cls >= C_FRIGATE) npcSpecial(s, mode, dt); };
+  if (!story) w.specials.npc = (s: Ship, mode: 'go' | 'fight' | 'flee', dt: number): void => { if (s.cls >= C_FRIGATE) npcSpecial(s, mode, dt); };
   for (const s of w.ships) if (!s.pilot) s.alive = false;
   w.update(DT);
   const [cx, cy] = openSpace(w);
@@ -222,6 +240,15 @@ function runFight(sc: Scenario, seed: number, assets: ReturnType<typeof buildAss
   // she runs, as she would in the game.
   if (!st.pilots.length && [...st.a, ...st.b].every((s) => s.cls < C_FRIGATE)) for (const s of st.b) s.tag = 'test';
 
+  if (story) stageStoryFight(w, story, opts?.storyFlags);
+  const addStoryShips = (): void => {
+    for (const s of w.ships) {
+      if (!s.alive || s.pilot || s.mother || s.tag === 'vip') continue;
+      const team = s.tag === 'ally' ? st.a : st.b;
+      if (!team.includes(s)) team.push(s);
+    }
+  };
+  if (story) addStoryShips();
   opts?.setup?.(w, st);
 
   const f: Fight = { len: 0, winner: '-', survivors: 0, hullLeft: 0, shieldLeft: 0, shots: [0, 0], hits: [0, 0], dmgS: [0, 0], dmgH: [0, 0], down: -1 };
@@ -251,16 +278,34 @@ function runFight(sc: Scenario, seed: number, assets: ReturnType<typeof buildAss
   const bots = new Map<Pilot, BotState>();
   const bear = { n: 0, a: 0, b: 0, o: 0, e: 0, j: 0 };
   for (const p of st.pilots) bots.set(p, { jinkT: 0, jink: 1, missileT: 0, out: false, pass: false, manT: 0 });
-  const alive = (k: number): Ship[] => (k ? st.b : st.a).filter((s) => s.alive && Math.hypot(s.x - cx, s.y - cy) < OUT);
+  const alive = (k: number): Ship[] => (k ? st.b : st.a).filter((s) => s.alive && (story || Math.hypot(s.x - cx, s.y - cy) < OUT));
   const t0 = w.time;
   let wasA = alive(0).length, wasB = alive(1).length;
+  let storyWinner: Fight['winner'] = '-';
   while (w.time - t0 < sc.limit) {
     const foes = w.ships.filter((s) => s.alive && side(s) === 1);
+    const vip = story?.beat === 'mara_run' ? w.ships.find((s) => s.alive && s.tag === 'vip') : undefined;
+    const priority = vip ? foes.filter((s) => s.target === vip)
+      : story?.beat === 'hive_descent' ? foes.filter((s) => s.tag === 'brood') : [];
     for (const p of w.pilots) {
       const mine = st.pilots.includes(p) && st.a.includes(p.ship) && p.ship.alive;
-      w.control(p, mine ? bot(w, p, foes, bots.get(p)!) : IDLE);
+      const controls = mine ? bot(w, p, priority.length ? priority : foes, bots.get(p)!) : IDLE;
+      if (mine && vip && (!foes.length || p.ship.mounts.length)) {
+        // Turrets can keep firing at the attackers while the helm keeps station on the convoy.
+        const nav = followConvoy(p, vip);
+        controls.steer = nav.steer; controls.thrust = nav.thrust; controls.boost = false;
+      }
+      w.control(p, controls);
     }
     w.update(DT);
+    if (story) {
+      addStoryShips();
+      if (w.story.flags.has(`${story.beat}:ok`) || w.story.flags.has(`${story.beat}:captured`)) {
+        storyWinner = 'A'; break;
+      }
+      if (!w.host.ship.alive || w.story.retries || w.story.id !== story.beat) { storyWinner = 'B'; break; }
+      continue;
+    }
     if (process.env.BEAR && st.a[0]?.alive && st.b[0]?.alive) { const a = st.a[0], q = st.b[0], dd = Math.hypot(a.x - q.x, a.y - q.y); const ang = (s: Ship, o: Ship): number => Math.abs(wrap(Math.atan2(o.x - s.x, o.y - s.y) - s.heading)); bear.n++; if (dd < 400 && ang(a, q) < 0.3) bear.a++; if (dd < 400 && ang(q, a) < 0.3) bear.b++; if (q.opening > 0) bear.o++; if (q.extending) bear.e++; if (q.jinkT > 0) bear.j++; }
     if (process.env.TRACE2 && Math.floor(w.time * 60) % 30 === 0 && st.a[0] && st.b[0]) { const a = st.a[0], q = st.b[0]; const ang = (s: Ship, o: Ship): number => Math.abs(wrap(Math.atan2(o.x - s.x, o.y - s.y) - s.heading)); console.log((w.time - t0).toFixed(1), 'd', Math.round(Math.hypot(a.x - q.x, a.y - q.y)), 'offA', ang(a, q).toFixed(2), 'offB', ang(q, a).toFixed(2), 'vA', Math.round(a.speed), 'vB', Math.round(q.speed), 'hp', a.hull | 0, a.shield | 0, q.hull | 0, q.shield | 0, q.extending ? 'EXT' : '', q.jinkT > 0 ? 'J' : ''); }
     if (process.env.TRACE && Math.floor(w.time * 60) % 600 === 0) console.log((w.time - t0).toFixed(0), [...st.a, ...st.b].map((s) => `${s.alive ? "" : "X"}${s.hull | 0}/${s.shield | 0} d${Math.round(Math.hypot(s.x - cx, s.y - cy))} t${s.target ? sideOf(st, s.target) : "-"} fl${s.fleeing > 0 ? 1 : 0}${s.fleeFrom ? "F" : ""}`).join("  "), f.shots.join(","), f.hits.join(","));
@@ -290,12 +335,12 @@ function runFight(sc: Scenario, seed: number, assets: ReturnType<typeof buildAss
   const na = alive(0), nb = alive(1);
   if (process.env.BEAR) console.log('bear A', (bear.a / bear.n).toFixed(2), 'B', (bear.b / bear.n).toFixed(2), 'open', (bear.o / bear.n).toFixed(2), 'ext', (bear.e / bear.n).toFixed(2), 'jink', (bear.j / bear.n).toFixed(2));
   if (process.env.DEBUG) console.log(sc.key, seed, (w.time - t0).toFixed(1), st.a.map((s) => `${s.alive} ${Math.round(Math.hypot(s.x - cx, s.y - cy))} ${s.hull | 0}`).join(" "), "/", st.b.map((s) => `${s.alive} ${Math.round(Math.hypot(s.x - cx, s.y - cy))} ${s.hull | 0}`).join(" "));
-  f.winner = pilotDown ? 'B' : !nb.length && na.length ? 'A' : !na.length && nb.length ? 'B' : '-';
+  f.winner = story ? storyWinner : pilotDown ? 'B' : !nb.length && na.length ? 'A' : !na.length && nb.length ? 'B' : '-';
   const win = f.winner === 'A' ? na : f.winner === 'B' ? nb : [];
   f.survivors = win.length;
   f.hullLeft = win.length ? win.reduce((a, s) => a + s.hull / s.hullMax, 0) / win.length : 0;
   f.shieldLeft = win.length ? win.reduce((a, s) => a + (s.shieldMax ? s.shield / s.shieldMax : 0), 0) / win.length : 0;
-  f.len = first < 0 ? 0 : (f.winner === '-' ? w.time : lastKill) - first;
+  f.len = story ? w.time - t0 : first < 0 ? 0 : (f.winner === '-' ? w.time : lastKill) - first;
   downs.sort((a, b) => a - b);
   f.down = downs.length ? downs[downs.length >> 1] : -1;
   return f;
