@@ -1741,7 +1741,7 @@ export class World implements StoryHost {
 
   /** The party's ships carry the cloud-skimmer field's shield bonus while the campaign runs and the key is held. */
   private syncSkimmer(): void {
-    const k = this.campaignRuns() && this.story.hasKey('skimmer') ? SKIMMER_SHIELD : 1;
+    const k = this.storySkimmer() ? SKIMMER_SHIELD : 1;
     const party = k === 1 ? null : this.storyParty();
     for (const q of this.pilots) q.ship.setShieldK(party?.includes(q) ? k : 1);
   }
@@ -3864,7 +3864,7 @@ export class World implements StoryHost {
     }
     // Refresh restores the port and its boards without awarding another arrival.
     if (!restoring) {
-      this.interludeOffers(st);
+      this.interludeOffers(st.missions);
       // Deliveries due here (short ones are told what they lack: it can be bought at the counter, and then counts at once).
       this.deliverDue(pilot, st, true);
       // Side jobs that end here: the black box or the cargo pods handed over.
@@ -6280,8 +6280,13 @@ export class World implements StoryHost {
     return this.coopStory ? this.pilots.filter((q) => !q.auto) : [this.host];
   }
 
+  /** Whether the campaign's cloud-skimmer field contributes to ship rating. */
+  storySkimmer(): boolean {
+    return this.campaignRuns() && this.story.hasKey('skimmer');
+  }
+
   storyRating(): number {
-    const skimmer = this.campaignRuns() && this.story.hasKey('skimmer');
+    const skimmer = this.storySkimmer();
     return this.storyParty().reduce((sum, pilot) => sum + rating(loadoutOf(pilot.ship, skimmer)), 0);
   }
 
@@ -6736,13 +6741,13 @@ export class World implements StoryHost {
    * (the existing kinds, as generated) are put up by the next contact's people, and pay half again. Only
    * offers not yet taken; a board is marked once per interlude (its words name who put them up).
    */
-  private interludeOffers(st: Station): void {
+  interludeOffers(missions: Mission[]): void {
     const d = this.story.interlude;
     if (!d || this.mirror) return;
     const tag = `${d.offer.who}: `;
-    if (st.missions.some((m) => m.title.startsWith(tag))) return;
+    if (missions.some((m) => m.title.startsWith(tag))) return;
     for (const kind of ['deliver', 'bounty'] as const) {
-      const m = st.missions.find((q) => q.kind === kind && !q.brief && !this.missionTargetBarred(q));
+      const m = missions.find((q) => q.kind === kind && !q.brief && !this.missionTargetBarred(q));
       if (!m) continue;
       m.reward = Math.round((m.reward * INTERLUDE_PAY) / 10) * 10;
       m.title = tag + m.title;

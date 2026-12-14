@@ -11,8 +11,14 @@
  *
  *   npx rolldown tools/pacing/test.ts --file .gallery/pacing.mjs --platform node && node .gallery/pacing.mjs
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { FrameBuffer } from '../../src/render/framebuffer';
+import { DockMenu } from '../../src/ui/menus';
+import { drawText, textWidth } from '../../src/ui/font';
+import { hex, PAL } from '../../src/render/color';
+import { loadoutOf, rating } from '../../src/game/rating';
+import { C_FIGHTER, C_SHUTTLE, CLASSES, starterCredits } from '../../src/game/races';
+import { gunPrice, resale, stockAt, upgradeResale } from '../../src/game/outfit';
 import { Camera } from '../../src/render/camera';
 import { StackRenderer } from '../../src/render/stack';
 import { addVoxelFile } from '../../src/game/shipModels';
@@ -21,8 +27,11 @@ import { World } from '../../src/game/world';
 import type { SaveData } from '../../src/game/save';
 import { BEAT, BEATS, CONTACTS, INTERLUDES, INTERLUDE_MIN, INTERLUDE_PAY, START, Story, type Outcome, type StoryHost } from '../../src/game/story';
 import { interludeLine, journalEntries } from '../../src/game/quests';
-import { D_NORMAL } from '../../src/game/difficulty';
-import { GATE_BARS, gateBar, type GateId } from '../../src/game/gateBars';
+import { D_HARD, D_NORMAL, DIFFICULTY_NAMES } from '../../src/game/difficulty';
+import { GATE_BARS, GATE_RUNGS, gateBar, type GateId } from '../../src/game/gateBars';
+import { generateMissions } from '../../src/game/economy';
+import { SECTORS } from '../../src/world/sector';
+import { purchaseLadder, type Rung } from '../gate/calibrate';
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
@@ -447,6 +456,241 @@ function launch(w: World): void {
   check(INTERLUDES.archivist.goals.some((x) => x.kind === 'rating' && x.gate === 'archivist'), 'a rating required before chapter 4');
   check(INTERLUDES.trench_run.goals.some((x) => x.kind === 'rating' && x.gate === 'trench_run'), 'a rating required before the Ashgrave arc');
   check(START === 'call', '(the story starts where it did)');
+}
+
+
+console.log('Ship rating on port screens:');
+{
+  const w = worldAt('deacon_meet');
+  wTalk(w);
+  goTo(w, 'TRADINGPOST ALPHA');
+  const bar = w.story.goals.find((g) => g.n !== undefined)?.n;
+  check(bar !== undefined, 'rating_shown: the live gate supplies a bar');
+  const st = w.stations.find((s) => s.def.yard.length)!;
+  const menu = new DockMenu();
+  const target = new FrameBuffer(), mask = new FrameBuffer();
+  target.resize(320, 220);
+  mask.resize(target.width, target.height);
+  const gold = hex(PAL.gold);
+  function shows(label: string, x: number, y: number, color = gold): boolean {
+    mask.color.fill(0);
+    drawText(mask, label, x, y, color);
+    return mask.color.every((pixel, i) => !pixel || target.color[i] === pixel);
+  }
+  const score = (w: World, pilot = w.local): number => rating(loadoutOf(pilot.ship, w.storySkimmer()));
+  const delta = (before: number, after: number): string => `${after >= before ? '+' : ''}${after - before}`;
+  const label = `SHIP RATING ${w.storyRating()} / ${bar}`;
+  const x = 304 - textWidth(label);
+  const tabs = [
+    () => menu['drawYard'](target, w, st, 4, 12, 308, 210, stacks),
+    () => menu['drawUpgrades'](target, w, 4, 12, 308, 210),
+    () => menu['drawOutfit'](target, w, st, 4, 12, 308, 210),
+    () => menu['drawRepair'](target, w, st, 4, 12, 308, 210, stacks),
+  ];
+  for (const [i, draw] of tabs.entries()) {
+    target.color.fill(0);
+    draw();
+    check(shows(label, i === 2 ? 12 : x, 12), `rating_shown: ${['yard', 'upgrades', 'outfit', 'repair bay'][i]} shows the pilot rating and live bar`);
+  }
+  const startingKit = loadoutOf(w.local.ship, false);
+  check(startingKit.cls === C_SHUTTLE && startingKit.upgrades.every((level) => level === 0), 'rating_shown: the system preview starts from a stock shuttle');
+  target.color.fill(0);
+  tabs[1]();
+  w.host.credits += 20000;
+  const shield = w['upgradeHull'](w.host, 0, 1);
+  const shieldChange = delta(rating(startingKit), score(w));
+  check(shield.endsWith('FITTED') && shows(shieldChange, 298 - textWidth(shieldChange), 33), 'rating_shown: SHIELDS Mk I shows the actual rating delta');
+
+  const hw = new World(models, stacks, { multiplayer: true, story: true });
+  hw.difficulty = D_HARD;
+  hw.story.resume(w.story.snapshot());
+  const pilot = hw.addPilot({ cls: C_FIGHTER });
+  hw.host.credits += 20000;
+  hw.buyShip(hw.host, hw.host.ship.race, C_FIGHTER);
+  pilot.ship.setUpgrades([1, 0, 0, 0]);
+  const wire = hw.storyWire()!;
+  const guest = new World(models, stacks, { mirror: true });
+  guest.story.fromRecord(wire.rec);
+  guest.story.fromChannel(JSON.parse(JSON.stringify(wire.chan)));
+  guest.chooseStarter(guest.local, pilot.ship.race, pilot.ship.cls);
+  guest.local.ship.setUpgrades([...pilot.ship.upgrades]);
+  const coopBar = gateBar('deacon_price', D_HARD, 0);
+  const have = score(hw) + score(hw, pilot), crewTarget = Math.ceil(coopBar * hw.storyScale);
+  check(score(hw) < coopBar && score(hw, pilot) < coopBar && have >= crewTarget, 'rating_shown: both pilots need the crew to pass the gate');
+  for (const [side, world] of [['host', hw], ['guest', guest]] as const) {
+    const crewLabel = `SHIP RATING ${score(world)}  CREW ${have} / ${crewTarget}`;
+    target.color.fill(0);
+    menu['drawUpgrades'](target, world, 4, 12, 308, 210);
+    const journal = journalEntries(world, world.local)[0];
+    check(shows(crewLabel, 304 - textWidth(crewLabel), 12) && journal.lines.includes(`[X] SHIP RATING ${have} / ${crewTarget}`),
+      `rating_shown: the co-op ${side} shows the crew passing the same bar as the journal`);
+  }
+
+  const free = new World(models, stacks);
+  free.story.off();
+  const freeLabel = `SHIP RATING ${score(free)}`;
+  target.color.fill(0);
+  menu['drawUpgrades'](target, free, 4, 12, 308, 210);
+  check(shows(freeLabel, 304 - textWidth(freeLabel), 12), 'rating_shown: the free-play rating ends without a gate bar');
+
+  const yard = free.stations.find((s) => s.def.yard.some((r) => r !== free.local.ship.race))!;
+  menu.yardRace = yard.def.yard.findIndex((r) => r !== free.local.ship.race);
+  const race = yard.def.yard[menu.yardRace];
+  free.local.credits = 1e9;
+  for (const [cls, hull] of CLASSES.entries()) {
+    const before = score(free);
+    menu.sel = cls;
+    target.color.fill(0);
+    menu['drawYard'](target, free, yard, 4, 12, 308, 210, stacks);
+    const bought = free.buyShip(free.host, race, cls);
+    const row = `${hull.price}  ${delta(before, score(free))}`;
+    check(bought.startsWith('PURCHASED') && shows(row, 4 + Math.floor(308 * 0.52) - textWidth(row), 23 + cls * 8, hex(PAL.white)),
+      `rating_shown: the ${hull.name} yard row matches buying the hull`);
+  }
+
+  free.chooseStarter(free.host, free.host.ship.race, C_SHUTTLE);
+  menu.sel = 0;
+  const port = free.stations.find((s) => s.def.name === 'TRADINGPOST ALPHA')!;
+  const stock = menu['outfitStock'](free, port);
+  const fitted = free.host.hardpoints()[0].fit!;
+  const next = stock.find((f) => f.weapon === fitted.weapon && f.tier === fitted.tier + 1)!;
+  const beforeGun = score(free);
+  target.color.fill(0);
+  menu['drawOutfit'](target, free, port, 4, 12, 308, 210);
+  const bought = free.fitGun(free.host, 0, next);
+  const gunChange = delta(beforeGun, score(free));
+  const gunRow = `${gunPrice(next.weapon, next.tier)} CR  ${gunChange}`;
+  check(bought.startsWith('FITTED') && shows(gunRow, 300 - textWidth(gunRow), 21 + stock.indexOf(next) * 9),
+    'rating_shown: the gun row matches fitting the gun');
+  free.fitGun(free.host, 0, fitted);
+  target.color.fill(0);
+  menu['drawOutfit'](target, free, port, 4, 12, 308, 210);
+  const upgraded = free.upgradeGun(free.host, 0, stockAt(port.def.type));
+  const upgradeLabel = `SHIP RATING ${delta(beforeGun, score(free))}`;
+  check(upgraded.startsWith('UPGRADED') && Array.from({ length: 80 }, (_, y) => y + 30).some((y) => shows(upgradeLabel, 12, y)),
+    'rating_shown: the U upgrade preview matches upgrading the fitted gun');
+}
+
+const PACING_GATES: GateId[] = ['deacon_price', 'archivist', 'offer', 'trench_run', 'ghost_signal'];
+const PACING_HEADING = '## Chapter gate pacing';
+const STARTING_PURSE = starterCredits(C_SHUTTLE);
+
+/** Walk the Reyes route, skipping the hive and refusing Halvarn. Record actual beat rewards at each gate. */
+function gatePacing(): { payouts: number; meanPay: number }[] {
+  const w = new World(models, stacks);
+  let payouts = 0;
+  const st = new Story({ ...host, funds: () => Infinity, storyReward: (c) => { payouts += c; } });
+  st.start(START);
+  const pacing: { payouts: number; meanPay: number }[] = [];
+  const replies: Record<string, string> = { reyes: 'I WANT JUSTICE', hive_call: 'NOT NOW.', offer: 'YOU KILLED HIM.' };
+  for (let i = 0; i < BEATS.length && !st.complete && pacing.length < PACING_GATES.length; i++) {
+    if (st.interlude) {
+      if (st.id === PACING_GATES[pacing.length]) {
+        w.story.resume(st.snapshot());
+        let pay = 0, jobs = 0;
+        for (const { id } of SECTORS) {
+          if (!w.unlocked(id)) continue;
+          w.loadSector(id, false);
+          const stations = w.stations.map((q) => ({
+            name: q.def.name, x: q.x, y: q.y, type: q.def.type, barred: w.dockBarred(q),
+          }));
+          for (const [giver, station] of stations.entries()) {
+            if (station.barred) continue;
+            // Average 32 refreshes of every open board using the seed convention in World.dock.
+            for (let sample = 0; sample < 32; sample++) {
+              const board = generateMissions(giver, stations, 777 + giver * 13 + sample * 91 + id * 1000, id);
+              w.interludeOffers(board);
+              for (const { reward } of board) {
+                pay += reward;
+                jobs++;
+              }
+            }
+          }
+        }
+        pacing.push({ payouts, meanPay: pay / jobs });
+      }
+      st.skipInterlude();
+    } else finish(st, 'ok', replies[st.id]);
+  }
+  return pacing;
+}
+
+function rungTradeIn({ cls, upgrades, guns }: Rung['loadout']): number {
+  return Math.round(CLASSES[cls].price * 0.6) + upgradeResale(cls, upgrades)
+    + guns.reduce((total, gun) => total + resale(gun.weapon, gun.tier), 0);
+}
+
+function pacingReport(): string {
+  const pacing = gatePacing();
+  const ladders = PACING_GATES.map(purchaseLadder);
+  const shuttle = ladders[0].find((rung) => rung.loadout.cls === C_SHUTTLE && rung.step === 'stock')!;
+  const shuttleTradeIn = rungTradeIn(shuttle.loadout);
+  const tracks = DIFFICULTY_NAMES.map(() => [0, 1].map(() => ({
+    bar: -Infinity, cost: 0, loss: 0, earned: 0, rung: shuttle,
+  })));
+  const rows = PACING_GATES.flatMap((gate, i) => DIFFICULTY_NAMES.flatMap((name, diff) => {
+    const rungs = GATE_RUNGS[gate][diff];
+    const last = rungs.length - 1;
+    return tracks[diff].map((track, column) => {
+      const allies = column === 0 ? 0 : last;
+      const rung = ladders[i][rungs[allies]];
+      const bar = gateBar(gate, diff, allies);
+      const priorBar = track.bar;
+      if (bar > priorBar && rung) {
+        if (rung.loadout.cls !== track.rung.loadout.cls) {
+          track.loss += Math.max(0, track.rung.cost + shuttleTradeIn - rungTradeIn(track.rung.loadout));
+        }
+        track.rung = rung;
+        track.bar = bar;
+        track.cost = Math.max(track.cost, rung.cost);
+      }
+      const purse = STARTING_PURSE + (pacing[i]?.payouts ?? NaN);
+      const earned = Math.max(track.earned, track.cost + track.loss - purse);
+      const credits = rung ? earned - track.earned : NaN;
+      track.earned = earned;
+      const jobs = credits / (pacing[i]?.meanPay ?? NaN);
+      return { gate, name, allies, credits, jobs, bar, priorBar };
+    }).slice(0, last > 0 ? 2 : 1);
+  }));
+  const complete = PACING_GATES.every((gate) => DIFFICULTY_NAMES.every((name) =>
+    rows.some((row) => row.gate === gate && row.name === name)));
+  const finite = pacing.every(({ meanPay }) => Number.isFinite(meanPay) && meanPay > 0)
+    && rows.every(({ credits, jobs }) => Number.isFinite(credits) && Number.isFinite(jobs));
+  check(complete && finite, 'pacing_report: all five gates and four difficulties have finite credits and jobs');
+  check(rows.every(({ bar, priorBar, credits }) => bar > priorBar || credits === 0),
+    'pacing_report: bars at or below a previous bar require no new credits');
+  if (!complete || !finite) return '';
+
+  return [
+    PACING_HEADING,
+    '',
+    'Each difficulty and ally column keeps the highest rating bar and its running maximum calibrated purchase',
+    'cost. A bar already covered by an earlier gate needs no new purchase. Ladder hull prices deduct the',
+    'stock shuttle trade-in. When a higher bar calls for another hull, the estimate adds the unrecovered',
+    'cost of the outgoing fit, using the yard’s 60% hull value and half-price equipment resale.',
+    'Credits show the increase in the largest funding shortfall so far after the shuttle’s starting purse',
+    'and cumulative story payouts on the Reyes route (skip the hive, refuse Halvarn). Job equivalents use',
+    'mean board pay in the sectors open at the gate, including the interlude boost on the first eligible',
+    'delivery and bounty per board. Each interlude can also have its own goals.',
+    '',
+    '| Gate | Difficulty | Allies | Credits | Jobs |',
+    '|---|---|---:|---:|---:|',
+    ...rows.map(({ gate, name, allies, credits, jobs }) => `| ${gate} | ${name} | ${allies} | ${credits} | ${jobs.toFixed(1)} |`),
+    '',
+  ].join('\n');
+}
+
+const report = pacingReport();
+if (report) {
+  console.log(report);
+  if (!failures) {
+    const file = 'docs/pacing.md';
+    const docs = readFileSync(file, 'utf8');
+    const existing = docs.indexOf(PACING_HEADING);
+    const next = existing < 0 ? -1 : docs.indexOf('\n## ', existing + PACING_HEADING.length);
+    const updated = `${(existing < 0 ? docs : docs.slice(0, existing)).trimEnd()}\n\n${report}${next < 0 ? '' : docs.slice(next)}`;
+    if (updated !== docs) writeFileSync(file, updated);
+  }
 }
 
 if (failures) { console.error(`${failures} check(s) failed.`); process.exit(1); }

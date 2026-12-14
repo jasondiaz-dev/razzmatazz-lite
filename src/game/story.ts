@@ -1399,7 +1399,7 @@ export interface StoryChannel {
   kills: number;
   /** The objective flash: its count (a new one shows), whether it was a success, what it says. */
   flash: [number, number, string];
-  goals: { text: string; done: boolean; progress: string }[];
+  goals: { text: string; done: boolean; progress: string; n?: number; have?: number; target?: number }[];
   /** The party's votes (game/coopStory.ts). */
   vote: CoopVotes | null;
   /** The story's ships here: [ship id on the host, tag]. */
@@ -1514,7 +1514,7 @@ export class Story {
   /** In a session: the party's votes on the replies, the ready check and CONTINUE (null in single player). */
   coop: CoopVotes | null = null;
   /** A guest's: the goals as the host reads them for the party, and the story's ships' tags. */
-  private wiredGoals: { text: string; done: boolean; progress: string }[] = [];
+  private wiredGoals: StoryChannel['goals'] = [];
   wiredTags: [number, string][] = [];
   /** A guest's copy has had the host's channel at least once. */
   private heard = false;
@@ -1561,7 +1561,7 @@ export class Story {
   }
 
   /** An interlude's goals, live: what each asks, whether it is done, and how far along ('420/600', or ''). */
-  get goals(): (StoryChannel['goals'][number] & { n?: number })[] {
+  get goals(): StoryChannel['goals'] {
     if (this.mirror) return this.interlude ? this.wiredGoals : [];
     const d = this.interlude, il = this.il;
     if (!d || !il) return [];
@@ -1576,9 +1576,9 @@ export class Story {
         if (!Number.isFinite(n)) {
           return { text: 'SHIP RATING BAR UNAVAILABLE', done: false, progress: '' };
         }
-        const target = n * (this.host.storyScale ?? 1);
+        const target = Math.ceil(n * (this.host.storyScale ?? 1));
         const have = this.host.storyRating?.() ?? 0;
-        return { n, text: `SHIP RATING ${have} / ${Math.ceil(target)}`, done: have >= target, progress: '' };
+        return { n, have, target, text: `SHIP RATING ${have} / ${target}`, done: have >= target, progress: '' };
       }
       const r = g.kind === 'earn' ? of(il.earned, g.n) : g.kind === 'contract' ? of(il.jobs, g.n) : g.kind === 'upgrade' ? of(k?.upgrades ?? 0, g.n)
         : { done: g.kind === 'key' ? this.hasKey(g.key) : !!k?.repaired, progress: '' };
@@ -2294,7 +2294,7 @@ export class Story {
       line: this.line, script: this.line >= 0 ? this.script.slice() : [], mode: this.mode, said: this.said, offered: this.offered.map((c) => c.text),
       serial: this.serial, ready: this.ready, asking: this.asking, live: this.live, ilPhase: this.ilPhase === 'gate' ? 'check' : this.ilPhase,
       timer: this.timer < 0 ? -1 : Math.ceil(this.timer), kills: this.kills, flash: [this.flashSeq, this.flashOk ? 1 : 0, this.flashText],
-      goals: this.goals.map(({ text, done, progress }) => ({ text, done, progress })), vote: this.coop, tags,
+      goals: this.goals, vote: this.coop, tags,
     };
   }
 
@@ -2349,7 +2349,12 @@ export class Story {
       this.flashOk = c.flash[1] === 1;
       this.flashText = str(c.flash[2], 80);
     }
-    this.wiredGoals = Array.isArray(c.goals) ? c.goals.slice(0, 8).map((g) => ({ text: str(g?.text, 80), done: !!g?.done, progress: str(g?.progress, 20) })) : [];
+    this.wiredGoals = Array.isArray(c.goals) ? c.goals.slice(0, 8).map((g) => ({
+      text: str(g?.text, 80), done: !!g?.done, progress: str(g?.progress, 20),
+      n: Number.isFinite(g?.n) ? g.n : undefined,
+      have: Number.isFinite(g?.have) ? g.have : undefined,
+      target: Number.isFinite(g?.target) ? g.target : undefined,
+    })) : [];
     const v = c.vote;
     this.coop = v && typeof v === 'object' && Array.isArray(v.votes) ? {
       votes: v.votes.slice(0, 8).filter((x) => Array.isArray(x)).map((x) => [num(x[0]) | 0, num(x[1]) | 0] as [number, number]),

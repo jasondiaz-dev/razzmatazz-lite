@@ -35,7 +35,7 @@ trade, take jobs and upgrade. Never a gate: CONTINUE THE STORY is always there.
 | broker | Ch 2 -> 3 (back door) | Tallow never sees anyone the week they were shot at (Deacon) | earn 1200, 1 job, repair | 360 s |
 | archivist | Ch 3 -> 4 | the fragment goes to an archivist; days to decode (Reyes / Tallow) | earn 2000, 1 job, a frigate | 420 s |
 | offer | Ch 4 -> 5 | the Combine regroups after Graxis (Locke / Mara) | earn 2500, 1 job, 1 upgrade, repair | 480 s |
-| trench_run | Ch 5, before the Ashgrave arc (not after ONE LAST CALL) | Locke works out a way past the Spindle's ward (Mara) | a destroyer, 2 upgrade levels, repair | 480 s |
+| trench_run | Ch 5, before the Ashgrave arc, including after ONE LAST CALL | Locke works out a way past the Spindle's ward (Mara) | a destroyer, 2 upgrade levels, repair | 480 s |
 | long_call | after THE LONG GAME | Locke keeps the array listening | earn 2000, 1 job | 120 s |
 | reckoning | Ch 6, before the reckoning | the Maw takes days to reach unseen (Locke) | a destroyer, 4 upgrade levels, repair | 480 s |
 
@@ -52,3 +52,45 @@ trade, take jobs and upgrade. Never a gate: CONTINUE THE STORY is always there.
 
 Note: "earned" counts any rise in credits on hand (sales count gross). It is a soft goal: gaming it only
 brings the call sooner.
+
+## Chapter gate pacing
+
+Each difficulty and ally column keeps the highest rating bar and its running maximum calibrated purchase
+cost. A bar already covered by an earlier gate needs no new purchase. Ladder hull prices deduct the
+stock shuttle trade-in. When a higher bar calls for another hull, the estimate adds the unrecovered
+cost of the outgoing fit, using the yard’s 60% hull value and half-price equipment resale.
+Credits show the increase in the largest funding shortfall so far after the shuttle’s starting purse
+and cumulative story payouts on the Reyes route (skip the hive, refuse Halvarn). Job equivalents use
+mean board pay in the sectors open at the gate, including the interlude boost on the first eligible
+delivery and bounty per board. Each interlude can also have its own goals.
+
+| Gate | Difficulty | Allies | Credits | Jobs |
+|---|---|---:|---:|---:|
+| deacon_price | EASY | 0 | 0 | 0.0 |
+| deacon_price | NORMAL | 0 | 0 | 0.0 |
+| deacon_price | HARD | 0 | 0 | 0.0 |
+| deacon_price | ACE | 0 | 22520 | 15.4 |
+| archivist | EASY | 0 | 15520 | 10.5 |
+| archivist | NORMAL | 0 | 31520 | 21.3 |
+| archivist | HARD | 0 | 49797 | 33.6 |
+| archivist | ACE | 0 | 43430 | 29.3 |
+| offer | EASY | 0 | 0 | 0.0 |
+| offer | NORMAL | 0 | 0 | 0.0 |
+| offer | HARD | 0 | 0 | 0.0 |
+| offer | ACE | 0 | 0 | 0.0 |
+| trench_run | EASY | 0 | 0 | 0.0 |
+| trench_run | EASY | 5 | 0 | 0.0 |
+| trench_run | NORMAL | 0 | 0 | 0.0 |
+| trench_run | NORMAL | 5 | 0 | 0.0 |
+| trench_run | HARD | 0 | 0 | 0.0 |
+| trench_run | HARD | 5 | 0 | 0.0 |
+| trench_run | ACE | 0 | 0 | 0.0 |
+| trench_run | ACE | 5 | 0 | 0.0 |
+| ghost_signal | EASY | 0 | 0 | 0.0 |
+| ghost_signal | EASY | 5 | 0 | 0.0 |
+| ghost_signal | NORMAL | 0 | 0 | 0.0 |
+| ghost_signal | NORMAL | 5 | 0 | 0.0 |
+| ghost_signal | HARD | 0 | 0 | 0.0 |
+| ghost_signal | HARD | 5 | 0 | 0.0 |
+| ghost_signal | ACE | 0 | 0 | 0.0 |
+| ghost_signal | ACE | 5 | 0 | 0.0 |

@@ -29,6 +29,7 @@ import { GOODS, STATION_TYPE_NAMES, ST_MILITARY } from '../game/economy';
 import { CLASSES, RACES, modelId, topSpeed } from '../game/races';
 import { ARMORY_MAX, MAX_TIER, SIZE_NAMES, W_RAIL, fits, gunLine, gunName, gunPrice, paintPrice, resale, stockAt, type Fit } from '../game/outfit';
 import { mountCount } from '../game/weapons';
+import { loadoutOf, rating, stockLoadout } from '../game/rating';
 import { specialOf } from '../game/specials';
 import { voxelModelFinish } from '../game/shipModels';
 import { FINISH_NAMES, FIN_CHROME, FIN_GOLD, FIN_STOCK } from '../render/metal';
@@ -192,6 +193,21 @@ export function drawCursor(fb: FrameBuffer, ptr: Pointer): void {
 // Shared helpers
 // --------------------------------------------------------------------------------------------
 
+
+function ratingLine(world: World, score: number): string {
+  const label = `SHIP RATING ${score}`;
+  const goal = world.campaignRuns() ? world.story.goals.find((g) => g.n !== undefined) : undefined;
+  if (!goal) return label;
+  if (world.story.mirror || world.storyParty().length > 1) {
+    return goal.have !== undefined && goal.target !== undefined ? `${label}  CREW ${goal.have} / ${goal.target}` : label;
+  }
+  return `${label} / ${goal.n}`;
+}
+
+function ratingDelta(before: number, after: number): string {
+  const delta = after - before;
+  return `${delta >= 0 ? '+' : ''}${delta}`;
+}
 
 /** Text with a one-pixel ink shadow (every menu's body text). */
 export function text(fb: FrameBuffer, t: string, x: number, y: number, c: number): void {
@@ -902,7 +918,7 @@ export class DockMenu {
     else if (this.tab === TAB_CONTRACTS) this.drawContracts(fb, world, st, px, cy, pw);
     else if (this.tab === TAB_REPAIR) this.drawRepair(fb, world, st, px, cy, pw, ph, stacks);
     else if (this.tab === TAB_OUTFIT) this.drawOutfit(fb, world, st, px, cy, pw, ph);
-    else if (this.tab === TAB_UPGRADES) this.drawUpgrades(fb, world.local.ship, world.local.credits, px, cy, pw, ph);
+    else if (this.tab === TAB_UPGRADES) this.drawUpgrades(fb, world, px, cy, pw, ph);
     else if (this.tab === TAB_ARMS) this.drawArms(fb, world, st, px, cy, pw);
     else this.drawInfo(fb, world, st, px, cy, pw);
     // Footer.
@@ -1008,6 +1024,9 @@ export class DockMenu {
   }
 
   private drawYard(fb: FrameBuffer, world: World, st: Station, px: number, y: number, pw: number, ph: number, stacks: StackRenderer): void {
+    const skimmer = world.storySkimmer(), score = rating(loadoutOf(world.local.ship, skimmer));
+    const label = ratingLine(world, score);
+    text(fb, label, px + pw - 8 - textWidth(label), y, GOLD);
     if (!st.def.yard.length) {
       text(fb, st.planet ? 'NO SHIPYARD AT THIS PORT.' : 'NO SHIPYARD AT THIS STATION.', px + 8, y + 4, DIM);
       const yards = world.stations.filter((s) => s.def.yard.length).map((s) => s.def.name);
@@ -1030,7 +1049,7 @@ export class DockMenu {
       const cost = c.price - world.local.tradeIn();
       const col = owned ? GREEN : cost > world.local.credits ? DIM : sel ? WHITE : hex(0xb8c0d8);
       text(fb, c.name, px + 8, ry, col);
-      const pr = owned ? 'OWNED' : `${c.price}`;
+      const pr = owned ? 'OWNED' : `${c.price}  ${ratingDelta(score, rating(stockLoadout(race, i, world.models.player, skimmer)))}`;
       text(fb, pr, px + listW - textWidth(pr), ry, col);
     }
     // What every hull of this maker carries: the race's special.
@@ -1073,7 +1092,11 @@ export class DockMenu {
     text(fb, price, bx, py + 11, DIM);
   }
 
-  private drawUpgrades(fb: FrameBuffer, ship: Ship, credits: number, px: number, y: number, pw: number, ph: number): void {
+  private drawUpgrades(fb: FrameBuffer, world: World, px: number, y: number, pw: number, ph: number): void {
+    const { ship, credits } = world.local;
+    const kit = loadoutOf(ship, world.storySkimmer()), score = rating(kit);
+    const label = ratingLine(world, score);
+    text(fb, label, px + pw - 8 - textWidth(label), y, GOLD);
     text(fb, `YOUR ${ship.def.name}`, px + 8, y, GOLD);
     const here = upgradeStats(ship.cls, ship.upgrades);
     const step = Math.min(34, Math.floor((ph - 69) / UPGRADE_NAMES.length));
@@ -1093,6 +1116,8 @@ export class DockMenu {
         : `TANK ${change(here.boostMax * 100, after.boostMax * 100)}  RECHARGE ${change(here.boostPulse * 100, after.boostPulse * 100, 1)}/BEAT`;
       text(fb, figures, px + 8, ry + 9, hex(0xb8c0d8));
       if (!top) {
+        const delta = ratingDelta(score, rating({ ...kit, upgrades: levels }));
+        text(fb, delta, px + pw - 14 - textWidth(delta), ry + 9, GOLD);
         const cost = upgradePrice(ship.cls, next), buy = `BUY ${cost} CR`;
         button(fb, buy, px + pw - textWidth(buy) - 14, ry - 1, `buy:${i}`, GOLD, credits >= cost);
       }
@@ -1216,6 +1241,8 @@ export class DockMenu {
       fillRect(fb, px + 8, yy + 7, Math.round(bw * Math.max(0, Math.min(1, max > 0 ? v / max : 0))), 4, c);
     };
     text(fb, p.label, px + 8, y, WHITE);
+    const label = ratingLine(world, rating(loadoutOf(p, world.storySkimmer())));
+    text(fb, label, px + pw - 8 - textWidth(label), y, GOLD);
     bar('HULL', p.hull, p.hullMax, p.hull < p.hullMax * 0.4 ? ALERT : p.hull < p.hullMax ? GOLD : GREEN, y + 12);
     bar('SHIELDS', p.shield, p.shieldMax, CYAN, y + 28);
     const cost = world.repairCost(world.local);
@@ -1236,7 +1263,7 @@ export class DockMenu {
     const full = world.local.fuel >= world.local.fuelMax;
     button(fb, full ? 'TANK FULL' : keys(`REFUEL - ${world.refuelCost(world.local)} CR  (F)`), px + 8, ly + 16, 'refuel', hex(0xc890ff), !full && world.local.credits > 0);
     const bx = px + listW + 10, tw = pw - listW - 16, bh = Math.min(ph - 70, 96);
-    this.turntable(fb, stacks, modelId(p.race, p.cls), bx, y, tw, bh, p.finish);
+    this.turntable(fb, stacks, modelId(p.race, p.cls), bx, y + 9, tw, bh - 9, p.finish);
   }
 
   /** What this port sells that fits the chosen hardpoint. */
@@ -1251,7 +1278,10 @@ export class DockMenu {
     if (this.hpSel >= hps.length) this.hpSel = 0;
     const lw = Math.floor(pw * 0.42), rx = px + lw + 8, rw = pw - lw - 14;
     const INFO = hex(0xbfe8ff), BAD = hex(0x8a6a6a), RED = hex(0xff9a5a);
-    text(fb, 'HARDPOINTS', px + 8, y, DIM);
+    const kit = loadoutOf(world.local.ship, world.storySkimmer());
+    const score = rating(kit);
+    const label = ratingLine(world, score);
+    text(fb, label, px + 8, y, GOLD);
     let yy = y + 9;
     const maxRows = Math.max(3, Math.floor((ph - 110) / 9));
     const first = Math.max(0, Math.min(this.hpSel - Math.floor(maxRows / 2), hps.length - maxRows));
@@ -1269,6 +1299,13 @@ export class DockMenu {
     if (hps.length > maxRows) text(fb, `${hps.length} IN ALL`, px + 8, yy, DIM);
     // The selected hardpoint, spelled out, and what can be done with its gun.
     const h = hps[this.hpSel];
+    const gunDelta = (f: Fit): string => {
+      const guns = hps.flatMap((point, i) => {
+        const fit = i === this.hpSel ? f : point.fit;
+        return fit ? [{ ...fit, fixed: point.fixed }] : [];
+      });
+      return ratingDelta(score, rating({ ...kit, guns }));
+    };
     yy = y + 12 + Math.min(hps.length, maxRows) * 9 + 6;
     if (h) {
       const lines = wrap(h.fit ? `${gunName(h.fit)}: ${gunLine(h.fit, h.fixed, world.local.arcOn(this.hpSel, h.fit.weapon))}` : 'EMPTY HARDPOINT: IT DOES NOT FIRE.', lw - 12);
@@ -1279,7 +1316,11 @@ export class DockMenu {
         if (f.tier < MAX_TIER) {
           const next = { weapon: f.weapon, tier: f.tier + 1 }, cost = world.upgradeCost(f);
           const here = stockAt(st.def.type, world.keyHeld('clearance')).some((g) => g.weapon === next.weapon && g.tier === next.tier);
-          if (here) button(fb, keys(`UPGRADE TO ${gunName(next).split(' ').slice(1).join(' ')} - ${cost} CR (U)`), px + 8, yy, 'upgrade', GOLD, cost <= world.local.credits);
+          if (here) {
+            text(fb, `SHIP RATING ${gunDelta(next)}`, px + 8, yy, GOLD);
+            yy += 8;
+            button(fb, keys(`UPGRADE TO ${gunName(next).split(' ').slice(1).join(' ')} - ${cost} CR (U)`), px + 8, yy, 'upgrade', GOLD, cost <= world.local.credits);
+          }
           else text(fb, `NO ${gunName(next)} PARTS HERE`, px + 8, yy + 2, DIM);
         } else text(fb, 'MK III: THE BEST THERE IS', px + 8, yy + 2, DIM);
         yy += 12;
@@ -1292,7 +1333,7 @@ export class DockMenu {
     const n = stock.length + spares.length;
     const show = Math.max(4, Math.floor((ph - 118) / 9));
     const top = Math.max(0, Math.min(this.sel - Math.floor(show / 2), n - show));
-    let sy = y;
+    let sy = textWidth(label) > lw - 4 ? y + 9 : y;
     text(fb, 'FOR SALE HERE', rx, sy, DIM);
     if (all > stock.length && h) { const more = `${all - stock.length} TOO BIG`; text(fb, more, rx + rw - 6 - textWidth(more), sy, hex(0x8a8098)); }
     sy += 9;
@@ -1308,7 +1349,7 @@ export class DockMenu {
       if (i >= stock.length && !armoryHead) head();
       const { sel } = this.row(fb, i, rx - 2, sy - 2, rw, 9);
       if (i < stock.length) {
-        const f = stock[i], price = gunPrice(f.weapon, f.tier), tag = `${price} CR`;
+        const f = stock[i], price = gunPrice(f.weapon, f.tier), tag = `${price} CR  ${gunDelta(f)}`;
         text(fb, gunName(f), rx, sy, sel ? WHITE : hex(0xd8dcec));
         text(fb, tag, rx + rw - 6 - textWidth(tag), sy, price <= world.local.credits ? GOLD : RED);
       } else {

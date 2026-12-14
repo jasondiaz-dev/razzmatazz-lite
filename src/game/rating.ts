@@ -1,7 +1,9 @@
 import { FIXED, TIER_DMG, upgradeStats, type Upgrades } from './outfit';
-import { CLASSES } from './races';
+import { CLASSES, modelId } from './races';
+import { voxelModel } from './shipModels';
+import type { StackModel } from '../render/stack';
 import { WEAPONS } from './weapons';
-import type { Ship } from './world';
+import { ROLE_PLAYER, Ship } from './world';
 
 export interface Loadout {
   cls: number;
@@ -17,6 +19,19 @@ export function loadoutOf(s: Ship, skimmer: boolean): Loadout {
   for (const g of s.fixed) if (g && g.weapon >= 0) guns.push({ weapon: g.weapon, tier: g.tier, fixed: true });
   for (const g of s.mounts) if (g && g.weapon >= 0) guns.push({ weapon: g.weapon, tier: g.tier });
   return { cls: s.cls, upgrades: [...s.upgrades], guns, skimmer };
+}
+
+const stockCache = new Map<string, Loadout>();
+
+/** The equipment supplied with a new hull from the yard (built once per race and class, on that hull's own model). */
+export function stockLoadout(race: number, cls: number, model: StackModel, skimmer: boolean): Loadout {
+  const key = `${race}:${cls}`;
+  let stock = stockCache.get(key);
+  if (!stock) {
+    stock = loadoutOf(new Ship(race, cls, ROLE_PLAYER, voxelModel(modelId(race, cls)) ?? model, 0), false);
+    stockCache.set(key, stock);
+  }
+  return { ...stock, upgrades: [...stock.upgrades] as Loadout['upgrades'], guns: stock.guns.map((g) => ({ ...g })), skimmer };
 }
 
 export function rating(l: Loadout): number {
