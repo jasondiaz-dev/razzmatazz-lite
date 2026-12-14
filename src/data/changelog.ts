@@ -29,13 +29,13 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-14',
-    name: 'The Inheritance, retold',
+    name: 'The story, retold',
     added: [
       'The whole story is rewritten: new scenes and dialogue, from the lawyer\'s call to the very last choice.',
       'Mara Jane and Captain Jax Strand both flirt with Razz. Your replies decide who Razz leans toward.',
       'In co-op the characters talk to your crew by name, and tease them.',
       'Five story keys to find: jump codes, a Navy clearance, a cloud-skimmer field, a boarding clamp and Corwin\'s chart.',
-      'Each chapter opens behind a gate: earn, finish a job, hold its keys and reach a ship rating. The journal (J) lists what is left.',
+      'Chapters open behind gates: earn, do a job, hold the keys and reach a ship rating. The journal (J) lists what is left.',
       'Docks show your ship rating.',
       'A second gate on the way to the hive, so the work before the hive fight comes in two shorter halves.',
       'Optional side stories while you wait between chapters. Take the call now, or later.',
