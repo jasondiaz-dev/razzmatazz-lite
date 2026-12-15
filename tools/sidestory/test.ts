@@ -613,7 +613,7 @@ test('korrex_both_routes_and_main_payoffs', () => {
   ok(!linesOf('mara_run', []).some((l) => l.includes('brought his jacket')));
   ok(linesOf('mara_run', ['side:locker']).some((l) => l.includes('I brought his jacket')));
   ok(!linesOf('hive_mara', []).some((l) => l.includes('Ida Pell')));
-  ok(linesOf('hive_mara', ['side:korrex']).some((l) => l.includes('And Ida Pell says he paid the whole night shift')));
+  ok(linesOf('hive_mara', ['side:korrex']).some((l) => l.includes('And you heard Ida Pell. He walked the whole night shift')));
   ok(!linesOf('confession', []).some((l) => l.includes('Ida Pell')));
   ok(linesOf('confession', ['side:korrex']).some((l) => l.includes('Ida Pell was right. I paid the night shift to forget.')));
 });
