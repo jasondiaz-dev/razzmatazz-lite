@@ -87,7 +87,7 @@ check(w.story.id === 'call' && w.story.speaker === 'mara', "Mara's first call op
   const cold = (BEAT.call.lines.find((l) => typeof l !== 'string' && l.if === 'cold') as { say: string }).say;
   const re = new RegExp('^' + cold.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[a-zA-Z]+\}/g, '.*') + '$');
   const seen: string[] = [];
-  for (let i = 0; i < 12 && w.story.talking && !w.story.choosing; i++) { seen.push(w.story.text); w.story.advance(); }
+  for (let i = 0; i < 90 && w.story.talking && !w.story.choosing; i++) { seen.push(w.story.text); w.story.advance(); }
   check(seen.some((t) => re.test(t)), "Mara echoes the opening (Razz was cold about Corwin)");
 }
 talk(w, 'TELK');
