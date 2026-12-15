@@ -233,7 +233,8 @@ function textLimitErrors(): string[] {
     if (!prose) continue;
     // A journal paragraph (an interlude's why) is wrapped by the journal, so it may run longer than a spoken line.
     // 116 is what the comms box fits (tools/story/routes.ts checks the same).
-    const limit = reply ? 32 : path.endsWith('.why') ? 200 : 116;
+    // The opening's own talking box (OpeningScene.drawPanel) wraps and grows to fit, so its lines may run to 220.
+    const limit = reply ? 32 : path.endsWith('.why') ? 200 : path.startsWith('opening.') ? 220 : 116;
     // The existing story exceeds both length limits in chapters awaiting a rewrite.
     if (WRITTEN_CHAPTERS.includes(chapter) && text.length > limit) {
       errors.push(describe(`${text.length} characters, limit ${limit}`));

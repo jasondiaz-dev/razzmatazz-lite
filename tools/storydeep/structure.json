@@ -1833,8 +1833,8 @@
       "choices": [
         {
           "text": "",
-          "reply": "<lines>",
-          "go": "ep_korrex_deacon"
+          "go": "ep_korrex_deacon",
+          "reply": "<lines>"
         }
       ]
     },
@@ -1980,7 +1980,27 @@
           "text": ""
         },
         {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
           "who": "razz",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "razz",
+          "text": ""
+        },
+        {
+          "who": "telk",
           "text": ""
         },
         {
@@ -2023,6 +2043,22 @@
         },
         {
           "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "razz",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "razz",
           "text": ""
         },
         {
@@ -2056,7 +2092,27 @@
           "text": ""
         },
         {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
           "who": "razz",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "razz",
+          "text": ""
+        },
+        {
+          "who": "telk",
           "text": ""
         },
         {
@@ -2099,6 +2155,22 @@
         },
         {
           "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "razz",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "telk",
+          "text": ""
+        },
+        {
+          "who": "razz",
           "text": ""
         },
         {
