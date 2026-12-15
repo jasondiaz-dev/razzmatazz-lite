@@ -73,5 +73,12 @@ export function rating(l: Loadout, perMk: readonly number[] = AUTO_RATING): numb
   const level = l.upgrades[U_TURRETS] ?? 0;
   const turrets = upgradeFits(l.cls, U_TURRETS) && level > 0
     ? perMk[Math.min(level, perMk.length - 1)] * (hull.length >= CAPITAL_LEN ? AUTO_CAPITAL_RATING : 1) : 0;
-  return Math.max(1, Math.round(hullPoints + shield / 18 + guns + agility + 3 * hull.missiles + turrets));
+  // On a capital ship the armour (hull and shields) and the guns combine as 2√(armour × guns) rather than adding: the
+  // same for a ship as well armed as it is armoured, lower for one that is mostly armour. Armour only wins the fights its
+  // guns can finish, and a capital fight lasts as long as its guns take. On the sum the stock carrier (a carrier's hull,
+  // about a destroyer's guns) rated 771, over a battlecruiser with its guns upgraded at 527, and lost the last stand on
+  // ACE that the battlecruiser wins (the over-bar audit, 2026-12-15). Lighter hulls keep the sum: agility decides theirs.
+  const armour = hullPoints + shield / 18;
+  const core = hull.length >= CAPITAL_LEN ? 2 * Math.sqrt(armour * guns) : armour + guns;
+  return Math.max(1, Math.round(core + agility + 3 * hull.missiles + turrets));
 }

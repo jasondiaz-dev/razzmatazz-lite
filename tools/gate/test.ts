@@ -6,7 +6,7 @@ import { GATE_BARS, GATE_RUNGS, gateBar, type GateId } from '../../src/game/gate
 import { ALLY_FLAGS, GATE_FIGHTS, allyCounts, buyableHulls, purchaseLadder, runTrial, storyScenario, type Rung } from './calibrate';
 import { generateMissions } from '../../src/game/economy';
 import { MAX_TIER, UPGRADE_NAMES, stockAt } from '../../src/game/outfit';
-import { C_DESTROYER, C_FIGHTER, C_FREIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, CLASSES } from '../../src/game/races';
+import { C_BATTLECRUISER, C_CARRIER, C_DESTROYER, C_FIGHTER, C_FREIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, CLASSES } from '../../src/game/races';
 import { loadoutOf, rating, type Loadout } from '../../src/game/rating';
 import { scenarioByKey, upgrade, type Scenario, type Staged } from '../../src/game/scenarios';
 import { TRENCH_SURFACE, surfaceDefOf, surfaceIndexOf } from '../../src/world/surface';
@@ -20,6 +20,8 @@ import { SECTORS } from '../../src/world/sector';
 
 let failures = 0;
 function check(name: string, test: () => void): void {
+  // (GATE_CHECK=a,b runs only the named checks.)
+  if (process.env.GATE_CHECK && !process.env.GATE_CHECK.split(',').includes(name)) return;
   try { test(); console.log(`  ok  ${name}`); }
   catch (error) { failures++; console.error(`FAIL: ${name}`, error); }
 }
@@ -79,6 +81,16 @@ check('rating_monotonic', () => {
 check('rating_skimmer', () => {
   const live = stock(C_FIGHTER);
   ok(rating({ ...live, skimmer: true }) > rating(live));
+});
+
+check('rating_capital_balance', () => {
+  // A capital ship's armour wins only the fights its guns can finish. The stock carrier has a carrier's hull and about a
+  // destroyer's guns, and loses the last stand on ACE (2 of 12 with no allies) that a battlecruiser with its guns upgraded
+  // wins, so it must rate below it (the over-bar audit, 2026-12-15).
+  const ladder = purchaseLadder('ghost_signal');
+  const at = (cls: number, step: string): number => ladder.find((r) => r.loadout.cls === cls && r.step === step)!.score;
+  const carrier = at(C_CARRIER, 'stock'), battlecruiser = at(C_BATTLECRUISER, 'guns');
+  ok(carrier < battlecruiser, `stock CARRIER rated ${carrier}, BATTLECRUISER guns ${battlecruiser}`);
 });
 
 function ranks(values: number[]): number[] {
