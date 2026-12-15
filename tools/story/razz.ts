@@ -101,11 +101,13 @@ console.log("The opening's call:");
     }
     op.advance();
     op.advance();
+    // The call is longer than it was: step on until Telk reads the name, then until Razz answers.
+    const step = (): void => { op.update(DT); op.advance(); };
+    for (let i = 0; i < 400 && op['cur']?.text !== name; i++) step();
     const telk = op['cur'];
-    op.advance();
-    op.advance();
+    for (let i = 0; i < 400 && !(op['cur']?.who === 'razz' && op['cur'] !== telk); i++) step();
     const razz = op['cur'];
-    check(telk?.who === 'telk' && telk.text === name && razz?.who === 'razz' && razz.text === 'Razz.',
+    check(telk?.who === 'telk' && telk.text === name && razz?.who === 'razz' && razz.text.startsWith('Razz.'),
       'fullname_in_call: Telk reads ' + name + ' and Razz answers with look ' + look);
   }
   setRazzLook('m');

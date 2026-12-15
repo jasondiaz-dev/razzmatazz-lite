@@ -340,17 +340,17 @@ sameCall(r, `the replies are on every screen (${hw.story.choices.map((c) => c.te
   {
     let recs = 0, apart = 0, lines = 0, last = -1;
     r.run(3, () => hw.story.talking);
-    for (let i = 0; i < 40 && hw.story.id === 'call' && hw.story.talking && !hw.story.choosing; i++) {
+    for (let i = 0; i < 80 && hw.story.id === 'call' && hw.story.talking && !hw.story.choosing; i++) {
       r.run(0.4);
       const host = `${hw.story.speaker}/${hw.story.recording}/${hw.story.text}`;
       for (const g of [ada, ben]) if (`${g.w.story.speaker}/${g.w.story.recording}/${g.w.story.text}` !== host) apart++;
-      if (hw.story.recording) { if (hw.story.speaker !== 'corwin') apart++; } else if (hw.story.speaker !== 'mara') apart++;
+      if (hw.story.recording) { if (hw.story.speaker !== 'corwin') apart++; } else if (hw.story.speaker !== 'mara' && hw.story.speaker !== 'razz') apart++;
       // (The first press finishes the typing, the next moves on: count each line once.)
       if (hw.story.line !== last) { lines++; if (hw.story.recording) recs++; last = hw.story.line; }
       hw.storyNext(hw.host);
     }
-    check(lines > 3 && recs === 2 && apart === 0,
-      `Corwin's two recorded lines show as his recording on every screen, Mara's as hers (${recs} recordings in ${lines} lines, ${apart} differences)`);
+    check(lines > 3 && recs === 10 && apart === 0,
+      `Corwin's ten recorded lines show as his recording on every screen, Mara's as hers (${recs} recordings in ${lines} lines, ${apart} differences)`);
     const wire = hw.story.channel([]);
     check(!wire.script.some((t) => t.includes('corwin') || t.startsWith("'")), 'the wire script carries the words only');
     // A guest takes what the wire says, cleaned: unknown contacts and non-boolean flags are dropped, extra entries ignored.
