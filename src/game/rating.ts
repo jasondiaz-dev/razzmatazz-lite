@@ -87,7 +87,7 @@ export function rating(l: Loadout, perMk: readonly number[] = AUTO_RATING): numb
   // CAPITAL_CORE): it ranks a ship as well armed as it is armoured above one that is mostly armour. Armour only wins the
   // fights its guns can finish, and a capital fight lasts as long as its guns take. On the sum the stock carrier (a
   // carrier's hull, about a destroyer's guns) rated 771, over a battlecruiser with its guns upgraded at 527, and lost the
-  // last stand on ACE that the battlecruiser wins (the over-bar audit, 2026-12-15); now 451 against 473. A capital with
+  // last stand on ACE that the battlecruiser wins (the over-bar audit, 2026-12-15); now 450 against 473. A capital with
   // no guns rates on its turrets alone: it cannot finish a fight. Lighter hulls keep the sum: agility decides theirs.
   const armour = hullPoints + shield / 18;
   const core = hull.length >= CAPITAL_LEN ? CAPITAL_CORE * 2 * Math.sqrt(armour * guns) : armour + guns;
