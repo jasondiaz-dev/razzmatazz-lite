@@ -19,9 +19,12 @@ import { CoopStory } from '../../src/game/coopStory';
 import { SECTORS } from '../../src/world/sector';
 
 let failures = 0;
+// (GATE_CHECK=a,b runs only the named checks; a name that matches no check fails the run.)
+const only = process.env.GATE_CHECK ? new Set(process.env.GATE_CHECK.split(',').map((n) => n.trim()).filter(Boolean)) : null;
+const ran = new Set<string>();
 function check(name: string, test: () => void): void {
-  // (GATE_CHECK=a,b runs only the named checks.)
-  if (process.env.GATE_CHECK && !process.env.GATE_CHECK.split(',').includes(name)) return;
+  if (only && !only.has(name)) return;
+  ran.add(name);
   try { test(); console.log(`  ok  ${name}`); }
   catch (error) { failures++; console.error(`FAIL: ${name}`, error); }
 }
@@ -937,5 +940,6 @@ check('gate_save', () => inWorld('off', (w) => {
 }));
 
 
+for (const name of only ?? []) if (!ran.has(name)) { failures++; console.error(`FAIL: GATE_CHECK names no check called ${name}`); }
 console.log(failures ? `${failures} FAILED` : 'OK');
 if (failures) process.exitCode = 1;

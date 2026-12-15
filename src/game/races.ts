@@ -153,10 +153,11 @@ export interface ClassDef {
 // capitals turn only a few degrees a second.
 // Cruise speeds (accel / drag): fighter 135, shuttle 115, transport 92, freighter 65,
 // frigate 90, destroyer 58, cruiser 57, battlecruiser 56, carrier 55, dreadnought 54.
-// The ships bigger than a destroyer reach nearly her speed but take longer to get there (1 / drag is the time to two thirds of
-// it: destroyer 2.9 s, cruiser 3.6, battlecruiser 4.2, carrier 5, dreadnought 5.9). At 13.75 accel and 42 to 55 cruise they could
-// not cover Mara's escort from the interceptors: a stock cruiser saved her 0 times in 4 on HARD, 7 in 12 at these figures, and
-// acceleration was what decided it (turning as fast as a destroyer, 2 in 8; accelerating like one, 6 in 8). (2026-12-15)
+// The ships bigger than a destroyer reach nearly her speed but take longer to get there (1 / drag is the time to 63% of it:
+// destroyer 2.9 s, cruiser 3.6, battlecruiser 4.2, carrier 5, dreadnought 5.9). With their old handling (cruise 42 to 55, the
+// cruiser 13.75 accel) they could not cover Mara's escort from the interceptors: a stock cruiser saved her 0 times in 4 on HARD,
+// 7 in 12 at these figures. Acceleration decided it, not turning: turning as fast as a destroyer, 2 in 8; accelerating like
+// one, 6 in 8; accelerating slower than before (11.4, 1 / drag 5 s), 2 in 6. (2026-12-15)
 export const CLASSES: ClassDef[] = [
   { key: 'fighter', name: 'FIGHTER', length: 20, accel: 175, drag: 1.3, latDrag: 3.8, turn: 3.1, turnResp: 9, bankMax: 0.85, hull: 225, shield: 125, guns: 2, gunDmg: 6, gunCd: 0.17, missiles: 1, cargo: 4, price: 1400, repair: 0.2 },
   { key: 'shuttle', name: 'SHUTTLE', length: 22, accel: 135, drag: 1.17, latDrag: 3.4, turn: 2.5, turnResp: 8, bankMax: 0.7, hull: 300, shield: 150, guns: 2, gunDmg: 5, gunCd: 0.22, missiles: 0, cargo: 12, price: 1200, repair: 0.2 },
