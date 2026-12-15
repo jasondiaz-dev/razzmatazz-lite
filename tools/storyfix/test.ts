@@ -115,7 +115,7 @@ check(['hunted', 'double_cross', 'trench_run', 'ashgrave', 'last_stand'].every((
 for (const b of BEATS.filter((q) => q.decisive)) {
   check(!!b.fail && !!b.decisive!.concede && /RECOMMENDED: /.test(b.decisive!.rec), `${b.id}: a recommendation, and a concession that takes its fail way (${b.fail})`);
   const said = linesOf(b.id, b.id === 'ashgrave' ? ['hunted:fail', 'trench_run:ok'] : []);
-  check(said.some((l) => (b.id === 'last_stand' ? /take Corwin/ : /Lose|lose|ward is up|only way to him|take the shard from you|come and object|only way to reach him/).test(l)), `${b.id}: the contact says plainly what is at stake`);
+  check(said.some((l) => (b.id === 'last_stand' ? /Mr Vann comes aboard my ship/ : /Lose|lose|ward is up|only way to him|take the shard from you|come and object|only way to reach him/).test(l)), `${b.id}: the contact says plainly what is at stake`);
 }
 for (const [id, flags, kind] of [
   ['hunted', ['reyes_honest'], 'enforcer'],
@@ -423,6 +423,7 @@ function finishChapterSixGate(w: World): void {
   tick(old);
   check(old.story.id === 'the_choice', 'defeating the boss leads to the final choice');
   talk(old, 'RELEASE IT');
+  talk(old);
   talk(old);
   check(old.story.complete && old.story.ending === 'end_open', 'releasing the plans completes the story');
 }

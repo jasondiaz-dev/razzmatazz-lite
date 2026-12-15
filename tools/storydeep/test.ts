@@ -809,7 +809,9 @@ check('ch6_complete', () => {
 
 check('ch6_shard_lines', () => {
   // Every way chapters 4-5 can end leaves the shard and the cache core somewhere: each ending says where, exactly once.
-  const SHARD = /shard|cache/i;
+  // (The shard travels in Corwin's sealed case: "The sealed case went with the drawings" and "I've still got the case"
+  // say where it went.)
+  const SHARD = /shard|cache|sealed case|the case\b/i;
   const routes: string[][] = [];
   for (const took of [[], ['hunted:fail'], ['sold_out']]) {
     for (const end of [['ashgrave:ok'], ['ashgrave:captured'], ['ashgrave:fail'], ['trench_run:fail']]) routes.push([...took, ...end]);
@@ -822,8 +824,17 @@ check('ch6_shard_lines', () => {
       for (const flags of routes) {
         const w = new World(models, stacks);
         for (const f of flags) w.story.flags.add(f);
-        const said = (BEAT[id][field] ?? []).filter((l) => typeof l !== 'string' && SHARD.test(l.say) && w.story.test(l.if));
-        equal(said.length, 1, `${id}.${field} with ${flags.join(' ')}: ${said.map((l) => typeof l === 'string' ? l : l.say).join(' | ')}`);
+        // One statement: the rows that say it share one condition and sit together, as one speech that may run over
+        // several comms boxes (the 2026-12-15 dialogue says it in two or three rows).
+        const ls = BEAT[id][field] ?? [];
+        const said = ls.map((l, i) => ({ l, i }))
+          .filter(({ l }) => typeof l !== 'string' && SHARD.test(l.say) && w.story.test(l.if));
+        const conds = new Set(said.map(({ l }) => (typeof l === 'string' ? '' : l.if ?? '')));
+        const cond = [...conds][0];
+        const together = said.length > 0 && ls.slice(said[0].i, said[said.length - 1].i + 1)
+          .every((l) => typeof l !== 'string' && (l.if ?? '') === cond);
+        equal(conds.size === 1 && together && cond !== '', true,
+          `${id}.${field} with ${flags.join(' ')}: ${said.map(({ l }) => typeof l === 'string' ? l : `[${l.if ?? ''}] ${l.say}`).join(' | ')}`);
       }
     }
   }
