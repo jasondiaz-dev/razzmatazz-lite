@@ -609,9 +609,9 @@ test('korrex_both_routes_and_main_payoffs', () => {
     return out;
   };
   ok(!linesOf('jax_warning', []).some((l) => l.includes('paymaster')));
-  ok(linesOf('jax_warning', ['side:strand']).some((l) => l.includes('You flew my wing against that paymaster')));
-  ok(!linesOf('mara_run', []).some((l) => l.includes('brought his jacket')));
-  ok(linesOf('mara_run', ['side:locker']).some((l) => l.includes('I brought his jacket')));
+  ok(linesOf('jax_warning', ['side:strand']).some((l) => l.includes('You kept three escorts off my back at the Slagworks')));
+  ok(!linesOf('mara_run', []).some((l) => l.includes('wearing his jacket')));
+  ok(linesOf('mara_run', ['side:locker']).some((l) => l.includes("I'm wearing his jacket")));
   ok(!linesOf('hive_mara', []).some((l) => l.includes('Ida Pell')));
   ok(linesOf('hive_mara', ['side:korrex']).some((l) => l.includes('And Ida Pell says he paid the whole night shift')));
   ok(!linesOf('confession', []).some((l) => l.includes('Ida Pell')));

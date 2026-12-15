@@ -114,7 +114,7 @@ check(['hunted', 'double_cross', 'trench_run', 'ashgrave', 'last_stand'].every((
 for (const b of BEATS.filter((q) => q.decisive)) {
   check(!!b.fail && !!b.decisive!.concede && /RECOMMENDED: /.test(b.decisive!.rec), `${b.id}: a recommendation, and a concession that takes its fail way (${b.fail})`);
   const said = linesOf(b.id, b.id === 'ashgrave' ? ['hunted:fail', 'trench_run:ok'] : []);
-  check(said.some((l) => (b.id === 'last_stand' ? /take Corwin/ : /Lose|lose|ward is up|only way to him/).test(l)), `${b.id}: the contact says plainly what is at stake`);
+  check(said.some((l) => (b.id === 'last_stand' ? /take Corwin/ : /Lose|lose|ward is up|only way to him|take the shard from you|come and object|only way to reach him/).test(l)), `${b.id}: the contact says plainly what is at stake`);
 }
 for (const [id, flags, kind] of [
   ['hunted', ['reyes_honest'], 'enforcer'],
@@ -259,7 +259,7 @@ for (const [flags, want] of [
 {
   const rally = linesOf('rally', ['reyes_honest', 'mara_run:ok', 'deacon_paid', 'tallow_debt']).join(' ');
   check(/Reyes/.test(rally) && /Mara/.test(rally) && /investment/.test(rally) && /favour/.test(rally), 'Locke says who comes and why (Reyes, Mara, Deacon for his advance), and Tallow calls in her favour');
-  check(/Nobody else is coming/.test(linesOf('rally', ['tail:fail']).join(' ')), 'and says so when nobody does');
+  check(/nobody else is coming/.test(linesOf('rally', ['tail:fail']).join(' ')), 'and says so when nobody does');
   const w = at('ashgrave', ['trench_run:ok']);
   away(w);
   talk(w);

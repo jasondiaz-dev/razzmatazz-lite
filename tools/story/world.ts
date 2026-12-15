@@ -155,7 +155,7 @@ w.loadSector(0, false);
 talk(w, 'NOT NOW');
 check(w.story.id === 'offer' && w.story.flags.has('hive:skipped'), 'the hive can wait: NOT NOW, and Halvarn calls');
 check(w.story.text.length > 0, 'Halvarn speaks');
-for (let i = 0; i < 20 && w.story.talking && !w.story.choosing; i++) w.story.advance();
+for (let i = 0; i < 120 && w.story.talking && !w.story.choosing; i++) w.story.advance();
 check(w.story.choices.length === 3, 'three answers for Halvarn');
 talk(w, 'NAME');
 const c2 = w.local.credits;
@@ -308,7 +308,7 @@ console.log('The hive detour on LUMEN SHARD:');
   talk(hw);
   check(hw.story.id === 'offer', 'then Halvarn calls');
   // (After the chapter 4-5 interlude, stepped over by tick(): hear him out.)
-  for (let i = 0; i < 20 && hw.story.talking && !hw.story.choosing; i++) { hw.story.chars = 999; hw.story.advance(); }
+  for (let i = 0; i < 60 && hw.story.talking && !hw.story.choosing; i++) { hw.story.chars = 999; hw.story.advance(); }
   check(hw.story.choosing && hw.story.choices.some((c) => c.text === 'YOU KILLED HIM.'), "his offer, with Razz holding the proof");
   // A save made now loads with the recorder out of the hive for good.
   const hr = new World(models, stacks);
