@@ -615,7 +615,7 @@ test('korrex_both_routes_and_main_payoffs', () => {
   ok(!linesOf('hive_mara', []).some((l) => l.includes('Ida Pell')));
   ok(linesOf('hive_mara', ['side:korrex']).some((l) => l.includes('And you heard Ida Pell. He walked the whole night shift')));
   ok(!linesOf('confession', []).some((l) => l.includes('Ida Pell')));
-  ok(linesOf('confession', ['side:korrex']).some((l) => l.includes('Ida Pell was right. I paid the night shift to forget.')));
+  ok(linesOf('confession', ['side:korrex']).some((l) => l.includes('Ida Pell saw him go. She told you so: a long coat with the hood up, and in no hurry.')));
 });
 
 // ---- 3. Saves & backwards compatibility ----------------------------------------------------------
