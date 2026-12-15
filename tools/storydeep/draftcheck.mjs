@@ -23,7 +23,7 @@ const SPEAKERS = {
   'THE FRAGMENT': 'fragment', FRAGMENT: 'fragment', NINEFOLD: 'ninefold',
 };
 // Fields that hold what is said on the channel (a Choice's `text` is the reply label).
-const SPOKEN = new Set(['lines', 'reply', 'text', 'ask', 'again', 'readyReply', 'waitReply', 'concedeReply', 'close',
+const SPOKEN = new Set(['lines', 'reply', 'text', 'concede', 'ask', 'again', 'readyReply', 'waitReply', 'concedeReply', 'close',
   'offer', 'epilogue', 'proof']);
 
 const norm = (s) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...')
@@ -42,7 +42,7 @@ function readDraft(file) {
     if (speech.buf.trim()) speech.rows.push({ text: speech.buf, line: speech.bufLine });
     for (const r of speech.rows) {
       const text = norm(r.text.replace(/\*\(.*?\)\*/g, ' ').replace(/\*/g, ''));
-      if (text) rows.push({ speaker: speech.speaker, text, line: r.line, speech: speech.no, ids });
+      if (text) rows.push({ speaker: speech.speaker, rec: speech.rec, text, line: r.line, speech: speech.no, ids });
     }
     speech = null;
   };
@@ -60,11 +60,12 @@ function readDraft(file) {
     const quoted = raw.startsWith('>');
     const line = quoted ? raw.replace(/^>\s?/, '') : raw;
     if (!line.trim()) { flush(); continue; }
-    const who = line.match(/^\*\*([A-Z][A-Z .'’-]*?):\*\*\s*(.*)$/);
+    // A speaker, perhaps with a note: **CORWIN (recording):**
+    const who = line.match(/^\*\*([A-Z][A-Z .'’-]*?)(?:\s*\(([a-z ]+)\))?:\*\*\s*(.*)$/);
     if (who) {
       flush();
-      speech = { speaker: SPEAKERS[who[1].trim()] ?? `?${who[1]}`, rows: [], buf: '', bufLine: i + 1, no: ++speechNo };
-      speech.buf = who[2];
+      speech = { speaker: SPEAKERS[who[1].trim()] ?? `?${who[1]}`, rec: /recording/.test(who[2] ?? ''), rows: [], buf: '', bufLine: i + 1, no: ++speechNo };
+      speech.buf = who[3];
       if (/ {2}$/.test(raw)) { speech.rows.push({ text: speech.buf, line: i + 1 }); speech.buf = ''; speech.bufLine = i + 2; }
       continue;
     }
@@ -72,8 +73,13 @@ function readDraft(file) {
     if (label && !/:$/.test(label[1])) {
       flush();
       const text = norm(label[1]);
-      if (text) rows.push({ speaker: 'reply', text, line: i + 1, speech: ++speechNo, ids });
+      // (ready), (not yet): the game's own buttons, named but not worded.
+      if (text && !/^\(.*\)$/.test(text)) rows.push({ speaker: 'reply', text, line: i + 1, speech: ++speechNo, ids });
       continue;
+    }
+    // A quoted paragraph with no speaker is the journal: an ending's summary, a gate's "why".
+    if (!speech && quoted && !/^\*[^(].*\*$/.test(line.trim())) {
+      speech = { speaker: 'journal', rec: false, rows: [], buf: '', bufLine: i + 1, no: ++speechNo };
     }
     if (speech) {
       if (/^\*.*\*$/.test(line.trim()) && !speech.buf) { flush(); continue; }   // a stage direction after a row break
@@ -147,8 +153,10 @@ function describe(node, str, stack, file, lineOf) {
   while (k > 0 && /^(ConditionalExpression|LogicalExpression|ParenthesizedExpression)$/.test(stack[k].type)) k--;
   const holder = stack[k]?.type === 'Property' ? stack[k - 1] : null;
   const who = holder?.type === 'ObjectExpression' ? strProp(holder, 'who') : undefined;
+  const rec = holder?.type === 'ObjectExpression'
+    && holder.properties.some((p) => keyOf(p) === 'rec' && p.value?.type === 'Literal' && p.value.value === true);
   if (file.endsWith('opening.ts')) owner = 'opening';
-  return { text: norm(str), file, line: lineOf(node.start), at: node.start, field, owner, contact, who };
+  return { text: norm(str), file, line: lineOf(node.start), at: node.start, field, owner, contact, who, rec };
 }
 
 // ---- Compare ----
@@ -174,9 +182,13 @@ for (const r of rows) {
   }
   used.add(hit);
   if (r.speaker === 'reply') {
-    if (hit.field !== 'text') speaker.push({ line: r.line, text: r.text, want: 'a reply label', got: `${hit.field} at ${hit.file}:${hit.line}` });
-  } else {
-    const got = hit.who ?? (hit.field === 'text' ? 'a reply label' : hit.contact);
+    if (hit.field !== 'text' && hit.field !== 'concede') speaker.push({ line: r.line, text: r.text, want: 'a reply label', got: `${hit.field} at ${hit.file}:${hit.line}` });
+  } else if (r.speaker !== 'journal') {
+    // Corwin played back (CORWIN (recording)) carries rec: true; Corwin live does not.
+    if (r.speaker === 'corwin' && r.rec !== hit.rec) {
+      speaker.push({ line: r.line, text: r.text, want: r.rec ? 'corwin, a recording' : 'corwin, live', got: `${hit.rec ? 'rec: true' : 'no rec'} at ${hit.file}:${hit.line}` });
+    }
+    const got = hit.who ?? (hit.field === 'text' || hit.field === 'concede' ? 'a reply label' : hit.contact);
     if (got !== undefined && got !== r.speaker) speaker.push({ line: r.line, text: r.text, want: r.speaker, got: `${got} at ${hit.file}:${hit.line}` });
   }
   if (r.speech === lastSpeech && hit.file === lastFile && hit.at < lastAt) order.push({ line: r.line, text: r.text, at: `${hit.file}:${hit.line}` });
