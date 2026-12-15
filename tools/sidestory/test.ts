@@ -581,10 +581,10 @@ test('korrex_both_routes_and_main_payoffs', () => {
     if (callDeacon) {
       pickChoice(st, 'CALL DEACON.');
       equal(st.side?.beat, 'ep_korrex_deacon');
-      equal(st.speaker, 'deacon');
+      equal(st.speaker, 'razz');
       const spoken: string[] = [];
       while (st.talking && !st.choosing) { spoken.push(st.text); st.chars = 999; st.advance(); }
-      ok(spoken.some((l) => l.includes("until the heat's off")), 'tail:fail line spoken by Deacon');
+      ok(spoken.some((l) => l.includes('until the heat is off me')), 'tail:fail line spoken by Deacon');
       st.choose(0);
       while (st.replying) { st.chars = 999; st.advance(); }
       ok(st.log.includes('DEACON DODGED THE QUESTION ABOUT KORREX.'));
@@ -856,7 +856,7 @@ test('world_pirates_dock_journal_and_hud', () => {
   equal(w.story.side?.beat, 'ep_locker_open');
   const lockerLines: string[] = [];
   while (w.story.talking && !w.story.choosing) { lockerLines.push(w.story.text); w.story.chars = 999; w.storyNext(w.host); }
-  ok(lockerLines.some((l) => l.includes('Strand tells everyone at the Den')), 'Mara echoes side:strand');
+  ok(lockerLines.some((l) => l.includes('Jax Strand is telling the whole Den')), 'Mara echoes side:strand');
   const beforeLockerPay = w.host.credits;
   w.storyPick(w.host, 0);
   while (w.story.replying) { w.story.chars = 999; w.storyNext(w.host); }
