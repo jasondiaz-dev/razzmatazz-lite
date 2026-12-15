@@ -58,15 +58,16 @@ function quiet(w: World): void {
   for (const q of w.ships) if (!q.pilot && !q.tag) q.alive = false;
 }
 /** Play the channel out: answer `pick` (or the first), then on a READY prompt answer `ready` ('' leaves it open). */
+// (300: the 2026-12-15 dialogue runs to about 70 boxes before a choice in `corwin` and `the_choice`.)
 function talk(w: World, pick = '', ready = 'READY.'): void {
   const s = w.story;
-  for (let i = 0; i < 100 && s.talking && !s.choosing; i++) s.advance();
+  for (let i = 0; i < 300 && s.talking && !s.choosing; i++) s.advance();
   const asking = (): boolean => s.choosing && s.choices.some((c) => !!c.act);
   if (s.choosing && !asking()) w.chooseReply(Math.max(0, s.choices.findIndex((c) => c.text.startsWith(pick))));
-  for (let i = 0; i < 100 && s.talking && !s.choosing; i++) s.advance();
+  for (let i = 0; i < 300 && s.talking && !s.choosing; i++) s.advance();
   if (asking() && ready) {
     w.chooseReply(Math.max(0, s.choices.findIndex((c) => c.text === ready)));
-    for (let i = 0; i < 100 && s.talking && !s.choosing; i++) s.advance();
+    for (let i = 0; i < 300 && s.talking && !s.choosing; i++) s.advance();
   }
   tick(w);
 }

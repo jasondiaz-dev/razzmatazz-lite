@@ -1619,6 +1619,16 @@
       "contact": "razz",
       "checkIn": 300,
       "why": "",
+      "whyAlt": [
+        {
+          "if": "end_escape:ok",
+          "why": ""
+        },
+        {
+          "if": "end_pawn:ok",
+          "why": ""
+        }
+      ],
       "close": "<lines>",
       "goals": [
         {
