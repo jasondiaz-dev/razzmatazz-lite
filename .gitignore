@@ -22,3 +22,6 @@ dist/
 # The itch.io build and its upload (npm run build:itch)
 /dist-itch/
 /razzmatazz-itch.zip
+
+# Trailer captures and renders (tools/trailer)
+clips/

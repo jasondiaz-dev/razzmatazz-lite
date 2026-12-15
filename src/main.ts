@@ -107,6 +107,8 @@ import type { SceneContext } from './ui/baseScene';
 import type { DockPose, Ship, Station } from './game/world';
 import { SCENARIOS, scenarioByKey, startCombatTest, type Scenario } from './game/scenarios';
 
+const attachCapture = import.meta.env.DEV && new URLSearchParams(location.search).get('capture') === '1'
+  ? (await import('./dev/capture')).attach : null;
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d', { alpha: false })!;
@@ -948,8 +950,7 @@ async function boot(): Promise<void> {
   /** The world time she last left port (or came back from a loss): the mission clock. */
   let missionFrom = 0;
 
-  function tick(now: number): void {
-    const dtRaw = Math.max(0, Math.min(0.05, (now - last) / 1000));
+  function tick(now: number, dtRaw = Math.max(0, Math.min(0.05, (now - last) / 1000))): void {
     if (dtRaw > 0) frameAhead = Math.min(0.04, frameAhead * 0.9 + dtRaw * 0.1);
     last = now;
     const tFrame = performance.now();
@@ -2395,6 +2396,7 @@ async function boot(): Promise<void> {
   // (Some tabs are starved of frames while still reporting themselves visible: a background tab in
   // an embedded browser gets about one a second. The worker steps those too.)
   function hiddenTick(): void {
+    if (import.meta.env.DEV && window.__cap?.locked) return;
     if (!hostS && !guestS) return;
     if (!document.hidden && performance.now() - rafLast < 200) return;
     const now = performance.now();
@@ -2445,6 +2447,12 @@ async function boot(): Promise<void> {
   const gaps = new Float32Array(90);
   function loop(now: number): void {
     requestAnimationFrame(loop);
+    if (import.meta.env.DEV && window.__cap?.locked) {
+      rafLast = now;
+      tick(now, 1 / 30);
+      frameNo++;
+      return;
+    }
     // The display's refresh period: the shortest gaps between callbacks lately, averaged
     // (single timestamps wobble by a few tenths of a millisecond).
     gaps[vsN++] = now - rafLast;
@@ -2477,6 +2485,7 @@ async function boot(): Promise<void> {
   (window as unknown as Record<string, unknown>).razzStep = (n = 1, dtMs = 16.7) => {
     for (let i = 0; i < n; i++) tick(last + dtMs);
   };
+  if (import.meta.env.DEV) attachCapture?.(() => world, rig, canvas, textCanvas);
   requestAnimationFrame(loop);
   // Play reports (net/pulse.ts): ready now, and what the game is doing at each beat.
   startPulse(() => ({
