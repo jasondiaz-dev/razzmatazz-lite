@@ -29,7 +29,22 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-15',
+    name: 'The story, rewritten',
+    added: [
+      'Ninefold, Orm Tchakk and the Ixara fragment now speak for themselves, each with a face on the comms.',
+      'When one of Corwin\'s old recordings plays, his face shows on the comms as a fuzzy, flickering recording.',
+    ],
+    changed: [
+      'Every conversation in the story has been rewritten, from the first call to all four endings, side stories included.',
+      'Conversations run longer, with more back and forth between Razz and whoever is on the comms.',
+      'People bring up more of what you said and did: how you took the news about Corwin, whose side you took.',
+      'After the fight at Graxis, the journal says what happened on your route.',
+    ],
+  },
+  {
+    date: '2026-12-15',
     name: 'Big ships',
+    build: 'B86SlX2m',
     changed: [
       'Cruisers, battlecruisers, carriers and dreadnoughts now reach nearly a destroyer\'s top speed, and turn faster.',
       'They still take longer than a destroyer to get up to speed.',
