@@ -112,6 +112,8 @@ export function factionName(race: number, type: FactionType): string {
 // Hull classes
 // --------------------------------------------------------------------------------------------
 
+/** Hulls at least this long are capital ships (destroyer and up): solid to smaller craft, shove rocks aside. */
+export const CAPITAL_LEN = 120;
 export const C_FIGHTER = 0, C_SHUTTLE = 1, C_TRANSPORT = 2, C_FREIGHTER = 3, C_FRIGATE = 4, C_DESTROYER = 5, C_CRUISER = 6, C_BATTLECRUISER = 7, C_CARRIER = 8, C_DREADNOUGHT = 9;
 /**
  * What a new game's pilot starts with, by her starting hull's class (the opening lets her start in any): Corwin's
@@ -148,9 +150,14 @@ export interface ClassDef {
 
 // Sizes follow the original game's hull ladder (its ModelScale runs 0.5 to 24, a 48x span):
 // a 20-unit fighter up to a 960-unit dreadnought. Handling follows its weight curve: light hulls are nimble, and
-// capitals take tens of seconds to come up to speed and turn only a few degrees a second.
+// capitals turn only a few degrees a second.
 // Cruise speeds (accel / drag): fighter 135, shuttle 115, transport 92, freighter 65,
-// frigate 90, destroyer 58, cruiser 42, battlecruiser 32, carrier 24, dreadnought 18.
+// frigate 90, destroyer 58, cruiser 57, battlecruiser 56, carrier 55, dreadnought 54.
+// The ships bigger than a destroyer reach nearly her speed but take longer to get there (1 / drag is the time to 63% of it:
+// destroyer 2.9 s, cruiser 3.6, battlecruiser 4.2, carrier 5, dreadnought 5.9). With their old handling (cruise 42 to 55, the
+// cruiser 13.75 accel) they could not cover Mara's escort from the interceptors: a stock cruiser saved her 0 times in 4 on HARD,
+// 7 in 12 at these figures. Acceleration decided it, not turning: turning as fast as a destroyer, 2 in 8; accelerating like
+// one, 6 in 8; accelerating slower than before (11.4, 1 / drag 5 s), 2 in 6. (2026-12-15)
 export const CLASSES: ClassDef[] = [
   { key: 'fighter', name: 'FIGHTER', length: 20, accel: 175, drag: 1.3, latDrag: 3.8, turn: 3.1, turnResp: 9, bankMax: 0.85, hull: 225, shield: 125, guns: 2, gunDmg: 6, gunCd: 0.17, missiles: 1, cargo: 4, price: 1400, repair: 0.2 },
   { key: 'shuttle', name: 'SHUTTLE', length: 22, accel: 135, drag: 1.17, latDrag: 3.4, turn: 2.5, turnResp: 8, bankMax: 0.7, hull: 300, shield: 150, guns: 2, gunDmg: 5, gunCd: 0.22, missiles: 0, cargo: 12, price: 1200, repair: 0.2 },
@@ -158,10 +165,10 @@ export const CLASSES: ClassDef[] = [
   { key: 'freighter', name: 'FREIGHTER', length: 56, accel: 40, drag: 0.62, latDrag: 2.2, turn: 0.75, turnResp: 3, bankMax: 0.35, hull: 800, shield: 240, guns: 2, gunDmg: 7, gunCd: 0.28, missiles: 0, cargo: 70, price: 4600, repair: 0.25 },
   { key: 'frigate', name: 'FRIGATE', length: 90, accel: 72, drag: 0.8, latDrag: 2.6, turn: 1.0, turnResp: 4, bankMax: 0.42, hull: 900, shield: 480, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 16, price: 7000, repair: 0.33 },
   { key: 'destroyer', name: 'DESTROYER', length: 150, accel: 20.3, drag: 0.35, latDrag: 1.2, turn: 0.5, turnResp: 2.5, bankMax: 0.3, hull: 2240, shield: 1120, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 20, price: 14000, repair: 0.25 },
-  { key: 'cruiser', name: 'CRUISER', length: 250, accel: 13.75, drag: 0.25, latDrag: 0.9, turn: 0.38, turnResp: 1.8, bankMax: 0.22, hull: 3300, shield: 1560, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 30, price: 26000, repair: 0.33 },
-  { key: 'battlecruiser', name: 'BATTLECRUISER', length: 400, accel: 10, drag: 0.2, latDrag: 0.8, turn: 0.32, turnResp: 1.5, bankMax: 0.16, hull: 6000, shield: 2700, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 36, price: 42000, repair: 0.33 },
-  { key: 'carrier', name: 'CARRIER', length: 640, accel: 7.8, drag: 0.17, latDrag: 0.7, turn: 0.26, turnResp: 1.2, bankMax: 0.12, hull: 8400, shield: 3600, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 50, price: 60000, repair: 0.33 },
-  { key: 'dreadnought', name: 'DREADNOUGHT', length: 960, accel: 6.3, drag: 0.15, latDrag: 0.6, turn: 0.22, turnResp: 1, bankMax: 0.08, hull: 12600, shield: 5400, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 40, price: 85000, repair: 0.33 },
+  { key: 'cruiser', name: 'CRUISER', length: 250, accel: 16, drag: 0.28, latDrag: 0.9, turn: 0.47, turnResp: 1.8, bankMax: 0.22, hull: 3300, shield: 1560, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 30, price: 26000, repair: 0.33 },
+  { key: 'battlecruiser', name: 'BATTLECRUISER', length: 400, accel: 13.4, drag: 0.24, latDrag: 0.8, turn: 0.4, turnResp: 1.5, bankMax: 0.16, hull: 6000, shield: 2700, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 36, price: 42000, repair: 0.33 },
+  { key: 'carrier', name: 'CARRIER', length: 640, accel: 11, drag: 0.2, latDrag: 0.7, turn: 0.33, turnResp: 1.2, bankMax: 0.12, hull: 8400, shield: 3600, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 50, price: 60000, repair: 0.33 },
+  { key: 'dreadnought', name: 'DREADNOUGHT', length: 960, accel: 9.2, drag: 0.17, latDrag: 0.6, turn: 0.28, turnResp: 1, bankMax: 0.08, hull: 12600, shield: 5400, guns: 0, gunDmg: 0, gunCd: 1, missiles: 0, cargo: 40, price: 85000, repair: 0.33 },
 ];
 
 /** Cruise speed (u/s) a hull settles at under full thrust. */

@@ -17,7 +17,7 @@ export interface Scenario {
   key: string;
   name: string;
   /** Side A: classes, and which of them pilots fly (in the simulator, the scripted player bot). */
-  a: { cls: number; pilot?: boolean; up?: boolean }[];
+  a: { cls: number; pilot?: boolean; up?: boolean; turrets?: number }[];
   /** Side B (raiders): classes; or a titan of this class with her escorts and wing; or the Ashgrave (the story's last boss). */
   b: number[];
   titan?: number;
@@ -52,6 +52,9 @@ export const SCENARIOS: Scenario[] = [
   { key: 'dread-ashgrave', name: 'UPGRADED DREADNOUGHT V ASHGRAVE', a: [{ cls: C_DREADNOUGHT, pilot: true, up: true }], b: [], ashgrave: true, limit: 900 },
   { key: 'party-ashgrave', name: '3 UPGRADED CRUISERS V ASHGRAVE', a: [{ cls: C_CRUISER, pilot: true, up: true }, { cls: C_CRUISER, pilot: true, up: true }, { cls: C_CRUISER, pilot: true, up: true }], b: [], ashgrave: true, limit: 900 },
   { key: 'player-dread-titan', name: 'PLAYER DREADNOUGHT V TITAN', a: [{ cls: C_DREADNOUGHT, pilot: true }], b: [], titan: C_DREADNOUGHT, limit: 900 },
+  // The auto turrets' controls (docs/turrets.md): a pilot's frigate, and two, against an NPC destroyer, which the turrets must not change much.
+  { key: 'player-frigate-destroyer', name: 'PLAYER FRIGATE V DESTROYER', a: [{ cls: C_FRIGATE, pilot: true }], b: [C_DESTROYER], limit: 500 },
+  { key: 'player-2frigates-destroyer', name: '2 PLAYER FRIGATES V DESTROYER', a: [{ cls: C_FRIGATE, pilot: true }, { cls: C_FRIGATE, pilot: true }], b: [C_DESTROYER], limit: 500 },
   // (The balance simulator skips it: it is a run, not a matchup.)
   { key: 'trench', name: 'THE SEAM: TRENCH RUN PRACTICE', a: [{ cls: F, pilot: true }], b: [], trench: true, limit: 600 },
 ];
@@ -159,7 +162,9 @@ export function stageScenario(w: World, sc: Scenario, cx: number, cy: number, pi
       w.chooseStarter(pilot, RACE_A, e.cls);
       s = pilot.ship;
       s.x = x; s.y = y; s.heading = Math.PI / 2; s.vx = s.vy = 0; s.angVel = 0;
-      if (e.up) upgrade(s);
+      // (`turrets`: the AUTO TURRETS level; `up` fits everything else.)
+      if (e.up) upgrade(s, e.turrets ?? 0);
+      else if (e.turrets) s.setUpgrades([0, 0, 0, 0, e.turrets]);
       s.hull = s.hullMax; s.shield = s.shieldMax;
       st.pilots.push(pilot);
     } else {
@@ -200,9 +205,9 @@ export function stageScenario(w: World, sc: Scenario, cx: number, cy: number, pi
   return st;
 }
 
-/** A well-kept ship: Mk III guns; shields Mk III, engines Mk II, thrusters Mk III, boost Mk II. */
-export function upgrade(s: Ship): void {
-  s.setUpgrades([3, 2, 3, 2]);
+/** A well-kept ship: Mk III guns; shields Mk III, engines Mk II, thrusters Mk III, boost Mk II; auto turrets as asked (none by default). */
+export function upgrade(s: Ship, turrets = 0): void {
+  s.setUpgrades([3, 2, 3, 2, turrets]);
   for (const f of s.fixed) if (f) f.tier = 3;
   for (const m of s.mounts) m.tier = 3;
 }

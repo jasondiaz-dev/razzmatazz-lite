@@ -27,7 +27,7 @@ import { BAND_Z, CITY_BAND, Surface, TRENCH_SURFACE, isTrench, parentSector, sec
 import { TRENCH_X, TR_RUN, Trench, WELL_Y, type TrenchWire } from './trench';
 import { overSpindle, spindleFrame } from '../world/spindle';
 import { TOWER_SCALE, cityScenery, towerModel, towerPoints } from './cityModels';
-import { LAYOUTS, TURRET_SIZE, WEAPONS, W_CANNON, W_FLAK, W_LASER, W_MISSILE, W_RAIL, mountPoints, titanLayout, turretFor, type Hardpoint, type WeaponSpec } from './weapons';
+import { AUTO_TURRET_SIZE, LAYOUTS, TURRET_SIZE, WEAPONS, W_CANNON, W_FLAK, W_LASER, W_MISSILE, W_RAIL, autoLayout, autoTurretFor, mountPoints, titanLayout, turretFor, type Hardpoint, type WeaponSpec } from './weapons';
 import { MASSIVE_KEY, MASSIVE_WRECKS, TITAN, TITAN_NAMES, WING, massiveWreckSpot, titanLawful, titanRoll, wingSize } from './titans';
 import { ROCK_CRYSTAL, type Models, type RockModel } from './models';
 import { makeInstance, type StackInstance, type StackModel, type StackRenderer } from '../render/stack';
@@ -38,7 +38,7 @@ import { mulberry32 } from '../core/noise';
 import { TAU, clamp, damp, wrapAngle } from '../core/math';
 import {
   C_DESTROYER, C_FIGHTER, C_FREIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, C_CRUISER, C_DREADNOUGHT, C_BATTLECRUISER, C_CARRIER,
-  CLASSES, RACES, R_HELIOS, R_MORVAK, R_OSSAR, factionName, modelId, topSpeed, type ClassDef,
+  CAPITAL_LEN, CLASSES, RACES, R_HELIOS, R_MORVAK, R_OSSAR, factionName, modelId, topSpeed, type ClassDef,
 } from './races';
 import { voxelEngines, voxelModel, voxelModelFinish, voxelModelTinted, voxelModelWreck, voxelSize } from './shipModels';
 import { FINISH_NAMES, FIN_CHROME, FIN_GOLD, FIN_STOCK } from '../render/metal';
@@ -51,8 +51,8 @@ import { CoopStory } from './coopStory';
 import { Tutorial, type Lesson } from './tutorial';
 import { MANEUVER_COST, MANEUVER_DUR, MANEUVER_NAME, type ManeuverKind } from './maneuvers';
 import { SPECIALS, Specials, makeDrone, specialOf, type SpecialDef } from './specials';
-import { ARMORY_MAX, FIXED, MAX_TIER, SIZE_NAMES, TIER_DMG, arcOf, fits, gunName, gunPrice, mountSize, paintPrice, resale, stockAt, type Fit } from './outfit';
-import { BOOST_PULSE, TIER_NAMES, UPGRADE_NAMES, cleanUpgrades, shieldRegenOf, upgradePrice, upgradeStats, type Upgrades } from './outfit';
+import { ARMORY_MAX, FIXED, MAX_TIER, SIZE_NAMES, SZ_MEDIUM, AUTO_CAPITAL_REACH, autoTurrets, type AutoLevel, TIER_DMG, arcOf, fits, gunName, gunPrice, mountSize, paintPrice, resale, stockAt, type Fit } from './outfit';
+import { BOOST_PULSE, TIER_NAMES, UPGRADE_NAMES, cleanUpgrades, shieldRegenOf, upgradeFits, upgradePrice, upgradeStats, U_TURRETS, type Upgrades } from './outfit';
 import { loadoutOf, rating } from './rating';
 import { battCap, cleanGear, isDefault, rechargeGear, sellsArms, shopGear, type Gear } from './gear';
 import { PILOT_COLORS, Pilot, SCAN_TIME, noseArcFor, type Controls, type Maneuver } from './pilot';
@@ -160,6 +160,8 @@ export class Ship {
   texLen: number;
   /** Turret battery (frigates and up). */
   mounts: Mount[];
+  /** The paid auto turrets (the AUTO TURRETS upgrade): never in `mounts`, whose length means a warship. Empty at level 0. */
+  autos: Mount[] = [];
   /** Seconds since this ship last took damage (shows its health bar). */
   hitT = 99;
   /**
@@ -207,7 +209,7 @@ export class Ship {
   /** Light hulls: what is fitted in each nose hardpoint (null: empty). Only the pilot's are used; others fire their class guns. */
   fixed: (Fit | null)[] = [];
   alive = true;
-  upgrades: Upgrades = [0, 0, 0, 0];
+  upgrades: Upgrades = [0, 0, 0, 0, 0];
   boostMax = 1;
   boostPulse = BOOST_PULSE;
   private fittedShieldRegen = 0;
@@ -389,11 +391,26 @@ export class Ship {
     this.half *= k;
     this.rad *= k;
     for (const m of this.mounts) if (m.inst) m.inst.scale = this.scale * TURRET_SIZE[this.cls];
+    for (const m of this.autos) if (m.inst) m.inst.scale = this.scale * AUTO_TURRET_SIZE[this.cls];
+  }
+
+  /** Seat the auto turrets for the fitted level (none at level 0), aft of the helm on the hull's top surface. */
+  private buildAutos(): void {
+    const level = this.upgrades[U_TURRETS], t = autoTurrets(this.cls, level);
+    this.autos = [];
+    if (!t) return;
+    const layout = autoLayout(t.count), pts = mountPoints(this.inst.model, layout, 'auto:');
+    layout.forEach((hp, k) => {
+      const inst = makeInstance(autoTurretFor(), this.inst.id);
+      inst.scale = this.scale * AUTO_TURRET_SIZE[this.cls];
+      this.autos.push({ hp, weapon: W_FLAK, tier: level, size: SZ_MEDIUM, lx: pts[k * 3], ly: pts[k * 3 + 1], lz: pts[k * 3 + 2], yaw: hp.arc, cd: k * 0.37, target: null, retarget: 0, inst });
+    });
   }
 
   /** Rebuild from stock so a saved fitting or repeated host update never compounds a bonus. */
   setUpgrades(levels: unknown): void {
     const next = cleanUpgrades(levels);
+    if (!upgradeFits(this.cls, U_TURRETS)) next[U_TURRETS] = 0;
     if (next.every((v, i) => v === this.upgrades[i])) return;
     const stats = upgradeStats(this.cls, next), stock = CLASSES[this.cls];
     this.upgrades = next;
@@ -405,6 +422,7 @@ export class Ship {
     this.boost = clamp(this.boost + (stats.boostMax - this.boostMax), 0, stats.boostMax);
     this.boostMax = stats.boostMax;
     this.boostPulse = stats.boostPulse;
+    this.buildAutos();
   }
 
   /** A multiplier on the fitted shield (the story's cloud-skimmer field); 1 for every other ship. */
@@ -618,6 +636,9 @@ export interface Rock {
   alive: boolean;
 }
 
+/** An auto turret's shot (Bolt.k): it passes through everything but ships the turrets may shoot. */
+export const K_AUTO = 8;
+
 export interface Bolt {
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
@@ -633,7 +654,7 @@ export interface Bolt {
   glow: number;
   missile: StackInstance | null;
   target: Ship | null;
-  /** What fired it: 0 a class gun, 1 a nose laser, 2 a nose cannon, 3 a turret, 4 a turret's further pellets (silent), 5 a missile, 6 a shot a prism ward turned back. */
+  /** What fired it: 0 a class gun, 1 a nose laser, 2 a nose cannon, 3 a turret, 4 a turret's further pellets (silent), 5 a missile, 6 a shot a prism ward turned back, 7 an acid glob (bugs.ts), 8 an auto turret's shot (K_AUTO: it can only hurt a valid auto target). */
   k: number;
   /** A shot turned back by a prism ward: the ship that first fired it (it can hit her whatever she is to the ward's ship), and how often it has bounced. */
   back?: Ship | null;
@@ -779,8 +800,6 @@ export const CONVOY_RANGE = 1500;
  * the layout, as it did, so the run there is no shorter in time than the call allows.
  */
 const DISTRESS_TIME = 170, DISTRESS_RUN = 100;
-/** Hulls at least this long are capital ships: solid to smaller craft, shove rocks aside. */
-const CAPITAL_LEN = 120;
 /**
  * The widest hull a station's pad takes (world units): the pads were laid out for a frigate of beam 0.4
  * of her 90 (tools/models/stations/check.mjs). A wider light hull (a crescent, a sickle, a fork) would
@@ -984,6 +1003,9 @@ export interface MirrorInput { seq: number; steer: number; thrust: number; boost
 const BOLT_COLORS: number[] = [0];
 for (const c of [...LASER_PLAYER, ...LASER_LAWFUL, ...LASER_PIRATE, ACID_CORE, ACID_GLOW, ...WEAPONS.flatMap((w) => [w.core, w.glow]).filter((v): v is number => v !== null).map(hex)])
   if (!BOLT_COLORS.includes(c)) BOLT_COLORS.push(c);
+/** An auto turret's bolt: pale teal, appended after the rest so every older colour keeps its wire number. */
+const AUTO_CORE = hex(0xdafff6), AUTO_GLOW = hex(0x38e0c8);
+for (const c of [AUTO_CORE, AUTO_GLOW]) if (!BOLT_COLORS.includes(c)) BOLT_COLORS.push(c);
 
 export class World implements StoryHost {
   readonly rnd = mulberry32(1234);
@@ -1260,6 +1282,7 @@ export class World implements StoryHost {
       if (o.target === s) o.target = null;
       if (o.mother === s) o.mother = null;
       for (const m of o.mounts) if (m.target === s) m.target = null;
+      for (const m of o.autos) if (m.target === s) m.target = null;
     }
     for (const b of this.bolts) if (b.target === s) b.target = null;
     for (const q of this.pilots) {
@@ -2753,10 +2776,137 @@ export class World implements StoryHost {
     }
   }
 
+  /**
+   * Whether an auto turret on `owner` may shoot `o`: only a ship already fighting a pilot (or a pilot's wing),
+   * and so not a merchant or patrol, however angry (firing back at the law is the pilot's own choice), nor a
+   * pilot, a wing, or a pirate that is only passing by or stalking. Fauna that can be hit is always fair game.
+   */
+  private autoValid(owner: Ship, o: Ship): boolean {
+    if (o === owner || !o.alive || o.cloaked || this.sheltered(o)) return false;
+    // (Below MK III a capital is off limits altogether: never a target, and its hull stops the shot, so a stray never lands on one.)
+    if (o.length >= CAPITAL_LEN && owner.upgrades[U_TURRETS] < MAX_TIER) return false;
+    if (o.fauna) return this.bugs.hittable(o) && this.hostile(owner, o);
+    if (o.role < ROLE_PIRATE || o.pilot || o.wing || o.drone || o.captured) return false;
+    // (A mirror does not know whom a pirate is hunting, only that it is one: it shows the host's shots landing.)
+    if (this.mirror) return this.hostile(owner, o);
+    const t = o.target;
+    return !!t && t.alive && (t.pilot !== null || !!t.mother?.pilot) && this.hostile(owner, o);
+  }
+
+  /** The best target for one auto turret: what is fighting a pilot, nearest first; capitals only at MK III, and only if nothing smaller is in reach. */
+  private autoTarget(s: Ship, m: Mount, mx: number, my: number, reach: number, capitals: boolean): Ship | null {
+    let best: Ship | null = null, bs = Infinity;
+    for (const o of this.ships) {
+      if (!this.autoValid(s, o)) continue;
+      const big = o.length >= CAPITAL_LEN;
+      if (big && !capitals) continue;
+      const d = Math.hypot(o.x - mx, o.y - my) - o.rad;
+      if (d >= (big ? reach * AUTO_CAPITAL_REACH.v : reach)) continue;
+      if (Math.abs(wrapAngle(Math.atan2(o.x - mx, o.y - my) - s.heading - m.hp.arc)) > m.hp.half + 0.02) continue;
+      // (Ranked: whoever is on a pilot's ship or wing first, else the nearest small craft; a capital last.)
+      const score = (big ? 2e5 : o.target && (o.target.pilot || o.target.mother?.pilot) ? 0 : 1e5) + d;
+      if (score < bs) { bs = score; best = o; }
+    }
+    return best;
+  }
+
+  /** Whether something the turrets may not shoot stands in the line of fire from (x0, y0) to (x1, y1), nearer than the target. */
+  private autoBlocked(s: Ship, tgt: Ship, x0: number, y0: number, x1: number, y1: number): boolean {
+    const dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy;
+    if (len2 < 1) return false;
+    for (const o of this.ships) {
+      if (o === s || o === tgt || !o.alive || this.autoValid(s, o)) continue;
+      const t = ((o.x - x0) * dx + (o.y - y0) * dy) / len2;
+      if (t < 0 || t > 1) continue;
+      const px = x0 + dx * t - o.x, py = y0 + dy * t - o.y, r = o.rad + 14;
+      if (px * px + py * py < r * r) return true;
+    }
+    return false;
+  }
+
+  /**
+   * A ship's auto turrets (the AUTO TURRETS upgrade): each picks its own target among the ships already
+   * fighting a pilot, swings round at its level's rate and fires single flak-like bolts (K_AUTO) on the music's
+   * sixteenths. Aim improves by level: it leads the target by a fraction of the travel time and wobbles by a
+   * level's angle (drawn only when it fires, so a ship with no turrets draws no random numbers).
+   */
+  private updateAutos(s: Ship, dt: number): void {
+    const pilot = s.pilot;
+    if (!pilot) return;
+    const level = s.upgrades[U_TURRETS], t = autoTurrets(s.cls, level);
+    if (!t) return;
+    const hold = this.autosHeld(s);
+    const spec = WEAPONS[W_FLAK], reach = t.reach * s.rangeMul;
+    let fired = false;
+    for (let k = 0; k < s.autos.length; k++) {
+      const m = s.autos[k];
+      m.cd -= dt;
+      this.stacks.localToWorld(s.inst, m.lx, m.ly, m.lz, this.tmp);
+      const mx = this.tmp.x, my = this.tmp.y, mz = this.tmp.z;
+      m.retarget -= dt;
+      if (m.retarget <= 0 || (m.target && !this.autoValid(s, m.target))) {
+        m.retarget = 0.4 + k * 0.07;
+        m.target = hold ? null : this.autoTarget(s, m, mx, my, reach, level >= MAX_TIER);
+      }
+      const tgt = hold ? null : m.target;
+      let ax = 0, ay = 0, rel = m.hp.arc;
+      if (tgt) {
+        // Laid ahead of the target by a fraction (this level's lead) of the bolt's flight, on its motion against the ship's own.
+        const lead = (Math.hypot(tgt.x - mx, tgt.y - my) / spec.speed) * t.lead;
+        ax = tgt.x + (tgt.vx - s.vx) * lead;
+        ay = tgt.y + (tgt.vy - s.vy) * lead;
+        rel = wrapAngle(Math.atan2(ax - mx, ay - my) - s.heading);
+      }
+      const off = wrapAngle(rel - m.hp.arc), half = m.hp.half;
+      const step = t.traverse * dt;
+      m.yaw += clamp(wrapAngle(m.hp.arc + clamp(off, -half, half) - m.yaw), -step, step);
+      if (!tgt || m.cd > 0 || Math.abs(off) > half) continue;
+      const mshot = this.gridShot();
+      if (!mshot || Math.abs(wrapAngle(rel - m.yaw)) >= 0.06) continue;
+      if (Math.hypot(tgt.x - mx, tgt.y - my) - tgt.rad >= (tgt.length >= CAPITAL_LEN ? reach * AUTO_CAPITAL_REACH.v : reach)) continue;
+      if (this.autoBlocked(s, tgt, mx, my, ax, ay)) continue;
+      m.cd = t.interval;
+      this.sfxAt = mshot.at;
+      this.fireAuto(s, m, t, mx, my, mz);
+      fired = true;
+    }
+    if (fired) this.sfxAt = undefined;
+  }
+
+  /** Whether a pilot ship's auto turrets hold fire now: in port, jumping, warping, cloaked, silenced or fleeing, or in the tutorial (the HUD greys their line by this too). */
+  autosHeld(s: Ship): boolean {
+    const pilot = s.pilot;
+    if (!pilot) return true;
+    const busy = pilot.berthed || this.jumping(pilot) || (pilot.warp.phase > 0 && pilot.warp.phase < 4);
+    const silent = s.captured || s.overloadT >= 0 || s.down.includes('weapons')
+      || ((s.fleeFrom !== null || s.fleeing > 0) && s.target !== null && this.hullGap(s, s.target) > 150);
+    return busy || s.cloaked || silent || this.tutorial !== null;
+  }
+
+  /** One auto-turret shot: a single bolt along the turret's bearing, off by a wobble drawn now. */
+  private fireAuto(s: Ship, m: Mount, t: AutoLevel, mx: number, my: number, mz: number): void {
+    const spec = WEAPONS[W_FLAK];
+    sfx('cannon', { x: mx, y: my, size: s.length, at: this.sfxAt });
+    const a = s.heading + m.yaw + (this.rnd() - 0.5) * 2 * t.wobble;
+    const muzzle = 5 * (m.inst ? m.inst.scale : s.scale);
+    const x0 = mx + Math.sin(a) * muzzle, y0 = my + Math.cos(a) * muzzle;
+    this.bolts.push({
+      x: x0, y: y0, z: mz, vx: Math.sin(a) * spec.speed + s.vx, vy: Math.cos(a) * spec.speed + s.vy, vz: -mz * 0.8,
+      life: (t.reach * s.rangeMul) / spec.speed, dmg: t.dmg * this.gunMul(s), pen: spec.pen, thick: false, len: spec.len,
+      owner: s, core: AUTO_CORE, glow: AUTO_GLOW, missile: null, target: null, k: K_AUTO,
+    });
+    this.particles.spawn(x0, y0, mz, Math.sin(a) * 40, Math.cos(a) * 40, 0, 0.15, 2 + s.scale, SPARK, 0, 6);
+  }
+
   /** Seat the models after flight, docking and sector transitions have finished posing the hull. */
   private poseTurrets(s: Ship): void {
+    this.poseList(s, s.mounts, TURRET_SIZE[s.cls]);
+    if (s.autos.length) this.poseList(s, s.autos, AUTO_TURRET_SIZE[s.cls]);
+  }
+
+  private poseList(s: Ship, list: Mount[], size: number): void {
     const hull = s.inst;
-    for (const m of s.mounts) {
+    for (const m of list) {
       const inst = m.inst;
       if (!inst) continue;
       this.stacks.localToWorld(hull, m.lx, m.ly, m.lz, inst);
@@ -2764,7 +2914,7 @@ export class World implements StoryHost {
       inst.roll = hull.roll;
       inst.pitch = hull.pitch;
       inst.localYaw = m.yaw;
-      inst.scale = hull.scale * TURRET_SIZE[s.cls];
+      inst.scale = hull.scale * size;
       inst.flash = hull.flash;
     }
   }
@@ -5535,9 +5685,10 @@ export class World implements StoryHost {
   private upgradeHull(pilot: Pilot, line: number, next: number): string {
     const p = pilot.ship, name = UPGRADE_NAMES[line];
     if (!name) return '';
+    if (!upgradeFits(p.cls, line)) return `NO TURRET RING ON A ${CLASSES[p.cls].name}`;
     if (p.upgrades[line] === MAX_TIER) return `${name} ALREADY AT ${TIER_NAMES[MAX_TIER]}`;
     if (next !== p.upgrades[line] + 1) return 'PLEASE CHECK THE CURRENT FITTING';
-    const cost = upgradePrice(p.cls, next);
+    const cost = upgradePrice(p.cls, next, line);
     if (pilot.credits < cost) return `NEED ${cost - pilot.credits} MORE CR`;
     const levels: Upgrades = [...p.upgrades];
     levels[line] = next;
@@ -6995,6 +7146,7 @@ export class World implements StoryHost {
         if (s.overloadT >= 0) this.overload(s, dt);
       }
       if (s.alive && s.mounts.length) this.updateMounts(s, dt);
+      if (s.alive && s.autos.length) this.updateAutos(s, dt);
       // (A pilot's carrier launches her wing on command: launchWing.)
       if (s.alive && !pilot && (s.cls === C_CARRIER || s.titan)) this.carrierWing(s, dt);
     }
@@ -7046,7 +7198,7 @@ export class World implements StoryHost {
       for (const m of pilot.missions) if (m.kind === 'bounty' && !m.done && m.progress >= m.count) this.completeMission(m);
       this.pruneMissions(pilot);
     }
-    for (const s of this.ships) if (s.mounts.length) this.poseTurrets(s);
+    for (const s of this.ships) if (s.mounts.length || s.autos.length) this.poseTurrets(s);
   }
 
   /** What one pilot is offered this frame (dock, board, take command) and whether a nebula jams them; or, shot down, the wait to respawn. */
@@ -8165,7 +8317,7 @@ export class World implements StoryHost {
     if (by) this.bolts[this.bolts.length - 1].by = by;
   }
 
-  private canHit(owner: Ship, s: Ship, back: Ship | null = null): boolean {
+  private canHit(owner: Ship, s: Ship, back: Ship | null = null, kind = 0): boolean {
     if (s === owner || !s.alive) return false;
     // (A lancer circling high, the broodmother sunk in the cloud: out of reach.)
     if (s.fauna && !this.bugs.hittable(s)) return false;
@@ -8176,6 +8328,8 @@ export class World implements StoryHost {
     if (this.mirror && s.pilot && s.pilot !== this.local && (Math.abs(s.xRoll) > 0.5 || Math.abs(s.xPitch) > 0.5)) return false;
     // (A shot a prism ward turned back can always hit whoever fired it.)
     if (back === s) return true;
+    // (An auto turret's shot goes through everything it may not shoot.)
+    if (kind === K_AUTO) return this.autoValid(owner, s);
     if (owner.pilot) {
       // A pilot can shoot anyone (and live with it), except another pilot or another pilot's wing: no friendly fire.
       const theirs = s.pilot ?? s.mother?.pilot ?? null;
@@ -8216,7 +8370,7 @@ export class World implements StoryHost {
       if (dead && b.missile) this.explode(b.x, b.y, b.z, 0.6, null);
       // (An acid glob that comes down on nothing still splashes where it lands.)
       if (dead && b.k === K_ACID) this.bugs.splash(b, null);
-      if (!dead) {
+      if (!dead && b.k !== K_AUTO) {
         this.nearRocks(b.x, b.y, (r) => {
           const dx = b.x - r.x, dy = b.y - r.y;
           if (dx * dx + dy * dy > r.r * r.r) return false;
@@ -8230,12 +8384,12 @@ export class World implements StoryHost {
       }
       if (!dead) {
         for (const s of this.ships) {
-          if (!this.canHit(b.owner, s, b.back ?? null)) continue;
+          if (!this.canHit(b.owner, s, b.back ?? null, b.k)) continue;
           if (Math.abs(b.x - s.x) > s.half + s.rad || Math.abs(b.y - s.y) > s.half + s.rad) continue;
           if (this.hullDist(s, b.x, b.y) > 0) continue;
           // A prism ward sends a bolt back where it came from (missiles get through).
           if (s.warded && !b.missile) { this.specials.reflect(b, s); dead = true; break; }
-          this.damage(s, b.dmg, b.x, b.y, b.z, b.owner, b.pen, b.by ?? null);
+          this.damage(s, b.dmg, b.x, b.y, b.z, b.owner, b.pen, b.by ?? null, b.k);
           dead = true;
           if (b.missile) this.explode(b.x, b.y, b.z, 0.7, null);
           if (b.k === K_ACID) this.bugs.splash(b, s);
@@ -8254,7 +8408,7 @@ export class World implements StoryHost {
     s.hullHitN++;
   }
 
-  private damage(s: Ship, dmg: number, x: number, y: number, z: number, attacker: Ship | null, pen = 0, gunner: Pilot | null = null): void {
+  private damage(s: Ship, dmg: number, x: number, y: number, z: number, attacker: Ship | null, pen = 0, gunner: Pilot | null = null, kind = 0): void {
     if (this.mirror) {
       // The host keeps the score; a hit here only shows and sounds.
       if (this.replaying) return;
@@ -8327,9 +8481,10 @@ export class World implements StoryHost {
     if (s.raid && s.hull < 1) s.hull = 1;
     this.sparks(x, y, z, rest > 0 ? 8 : 4, rest > 0 ? SPARK : SHIELD_SPARK);
     // Shooting lawful ships has consequences.
-    if (by) this.grief(s, by, dmg);
+    // (An auto turret's hits hold no grudge and make no tick: it only ever shoots at ships already fighting the pilot.)
+    if (by && kind !== K_AUTO) this.grief(s, by, dmg);
     // The pilot's own shot landing on an enemy: a quiet tick in her ship, a few times a second at most (and not on a wreck already going up).
-    if (by && by.ship !== s && s.overloadT < 0 && this.time - by.tickAt > 0.07 && this.hostile(by.ship, s)) { by.tickAt = this.time; this.hear(by, 'hitTick'); }
+    if (by && kind !== K_AUTO && by.ship !== s && s.overloadT < 0 && this.time - by.tickAt > 0.07 && this.hostile(by.ship, s)) { by.tickAt = this.time; this.hear(by, 'hitTick'); }
     // A raider meeting something far stronger than her gang breaks off, and keeps away from it for a while.
     if (by && s.role === ROLE_PIRATE && !s.tag && !s.committed && !s.captured && s.fleeing <= 0 && !by.ship.cloaked && this.pilotPower(by) > 3 * this.gangPower(s)) {
       s.fleeing = 12;
@@ -9134,11 +9289,21 @@ export class World implements StoryHost {
     if (s && oid === TRENCH_GUN_ID) { s.x = x; s.y = y; }
     // (A gunner's shot from the local pilot's own warship is not one the mirror fired.)
     // (Nor is one its prism ward turned back.)
-    if (!s || (s === this.local.ship && !by && k !== 6)) return;
+    if (!s || (s === this.local.ship && !by && k !== 6 && k !== K_AUTO)) return;
     // (A beam pulse comes as its far end and the way back to the muzzle: isBeam.)
     const beam = len >= 1000, ox = beam ? x - vx : x, oy = beam ? y - vy : y;
     // The mount it came from: reloading now, and (if the host does not say how it is turned) swung onto the shot.
-    if (k >= 3 && k !== 6 && s.mounts.length) {
+    // (An auto turret's shot turns the nearest of her auto turrets onto it; they are never her mounts.)
+    if (k === K_AUTO && s.autos.length) {
+      let best: Mount | null = null, bd = Infinity;
+      for (const m of s.autos) {
+        this.stacks.localToWorld(s.inst, m.lx, m.ly, m.lz, this.tmp);
+        const d = Math.hypot(this.tmp.x - ox, this.tmp.y - oy);
+        if (d < bd) { bd = d; best = m; }
+      }
+      if (best && best.want === undefined) best.yaw = wrapAngle(Math.atan2(vx - s.vx, vy - s.vy) - s.heading);
+    }
+    if (k >= 3 && k !== 6 && k !== K_AUTO && s.mounts.length) {
       let best: Mount | null = null, bd = Infinity;
       for (const m of s.mounts) {
         if (m.weapon < 0 || (m.weapon === W_MISSILE) !== (k === 5) || (beam && m.weapon !== W_LASER)) continue;
@@ -9309,6 +9474,8 @@ export class World implements StoryHost {
     const s = this.mShips.get(id);
     if (!s) return;
     for (let i = 0; i < s.mounts.length && i < yaws.length; i++) s.mounts[i].want = yaws[i] / 100;
+    // (Her auto turrets follow her mounts in the record.)
+    for (let i = 0; i < s.autos.length && s.mounts.length + i < yaws.length; i++) s.autos[i].want = yaws[s.mounts.length + i] / 100;
   }
 
   /**
@@ -9456,6 +9623,8 @@ export class World implements StoryHost {
       if (s === own && s.alive && !this.mirrorAuto) {
         this.fly(s, me.steerCmd.steer, me.steerCmd.thrust, dt);
         if (s.mounts.length) this.updateMounts(s, dt);
+        // (Her own auto turrets only turn here: the host fires them.)
+        for (const m of s.autos) this.mirrorMount(s, m, dt);
         continue;
       }
       if (!s.alive) continue;
@@ -9471,6 +9640,7 @@ export class World implements StoryHost {
         m.cd -= dt;
         this.mirrorMount(s, m, dt);
       }
+      for (const m of s.autos) this.mirrorMount(s, m, dt);
     }
     this.updateBooms(dt);
     // Pilots docking, landing, in port or lifting off: each phase flown here as the host flies it.
@@ -9504,7 +9674,7 @@ export class World implements StoryHost {
     for (let i = this.rocks.length - 1; i >= 0; i--) if (!this.rocks[i].alive) this.rocks.splice(i, 1);
     this.specials.mirrorUpdate(dt);
     this.particles.update(dt, () => -1e9);
-    for (const s of this.ships) if (s.mounts.length) this.poseTurrets(s);
+    for (const s of this.ships) if (s.mounts.length || s.autos.length) this.poseTurrets(s);
     this.hush = false;
   }
 }

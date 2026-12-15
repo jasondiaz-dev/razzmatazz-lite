@@ -26,6 +26,7 @@
  */
 import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES } from '../game/difficulty';
 import { SCENARIOS, type Scenario } from '../game/scenarios';
+import { TIER_NAMES } from '../game/outfit';
 import type { Input } from '../core/input';
 import type { MusicPos } from '../audio/music';
 import { sfx } from '../audio/sound';
@@ -153,7 +154,8 @@ const TEST_PAGES = Math.ceil(SCENARIOS.length / TESTS_PER_PAGE);
 function combatLine(sc: Scenario): string {
   const allies = sc.a.length - 1;
   const wing = allies ? `WITH ${allies} ${allies === 1 ? 'ALLY' : 'ALLIES'}` : 'SOLO';
-  const loadout = sc.a[0].up ? 'UPGRADED LOADOUT' : 'STOCK LOADOUT';
+  const turrets = sc.a[0].turrets ? ` + AUTO TURRETS ${TIER_NAMES[sc.a[0].turrets]}` : '';
+  const loadout = (sc.a[0].up ? 'UPGRADED LOADOUT' : 'STOCK LOADOUT') + turrets;
   if (sc.trench) return 'SOLO / STOCK LOADOUT / RIM GUNS, INTERCEPTORS, THE BELLOWS';
   const enemy = sc.ashgrave ? 'STORY BOSS' : sc.titan !== undefined ? 'TITAN WITH ESCORTS' : `${sc.b.length} HOSTILE${sc.b.length === 1 ? '' : 'S'}`;
   return `${wing} / ${loadout} / ${enemy}`;

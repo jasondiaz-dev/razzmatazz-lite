@@ -31,6 +31,8 @@
     "test:aggro": "rolldown tools/mp/aggro.ts --file .gallery/aggro.mjs --platform node && node .gallery/aggro.mjs",
     "test:juice": "rolldown tools/mp/juice.ts --file .gallery/juice.mjs --platform node && node .gallery/juice.mjs",
     "test:specials": "rolldown tools/mp/specials.ts --file .gallery/specials.mjs --platform node && node .gallery/specials.mjs",
+    "test:autos": "rolldown tools/autos/test.ts --file .gallery/autos-test.mjs --platform node && node .gallery/autos-test.mjs",
+    "tune:autos": "rolldown tools/autos/tune.ts --file .gallery/tune.mjs --platform node && node .gallery/tune.mjs",
     "test:mp": "rolldown tools/mp/pilots.ts --file .gallery/pilots.mjs --platform node && node .gallery/pilots.mjs",
     "test:touch": "rolldown tools/mp/touch.ts --file .gallery/touch.mjs --platform node && node .gallery/touch.mjs",
     "test:titans": "rolldown tools/mp/titans.ts --file .gallery/titans.mjs --platform node && node .gallery/titans.mjs",
@@ -73,6 +75,7 @@
     "test:planetfix": "rolldown tools/planetfix/test.ts --file .gallery/planetfix.mjs --platform node && node .gallery/planetfix.mjs",
     "gallery:hive": "rolldown tools/gallery/hive.ts --file .gallery/hive.mjs --platform node && node .gallery/hive.mjs",
     "gallery:surface": "rolldown tools/gallery/surface.ts --file .gallery/surface.mjs --platform node && node .gallery/surface.mjs",
+    "gallery:autos": "rolldown tools/gallery/autos.ts --file .gallery/autos.mjs --platform node && node .gallery/autos.mjs",
     "gallery:trench": "rolldown tools/gallery/trench.ts --file .gallery/trench.mjs --platform node && node .gallery/trench.mjs"
   },
   "devDependencies": {

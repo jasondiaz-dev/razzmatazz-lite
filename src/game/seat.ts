@@ -418,6 +418,7 @@ export class SeatView {
     stacks.splatMax = keep.cap;
     // Her other turrets, as anyone sees them.
     for (const q of ship.mounts) if (q.inst && q !== m && stacks.visible(q.inst)) draw(q.inst);
+    for (const q of ship.autos) if (q.inst && stacks.visible(q.inst)) draw(q.inst);
     stacks.near = keep.near;
   }
 

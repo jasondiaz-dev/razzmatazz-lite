@@ -101,6 +101,24 @@ export function titanLayout(cls: number): Hardpoint[] {
 // (A third of what they first were: with cruisers and up carrying more guns, big turrets crowded the hulls.)
 export const TURRET_SIZE = [0, 0, 0, 0, 0.24, 0.27, 0.31, 0.36, 0.38, 0.43];
 
+/**
+ * Auto-turret size per class (model texels): smaller than the battery's turrets, and present on transports
+ * and freighters, whose battery turrets are scaled to nothing.
+ */
+export const AUTO_TURRET_SIZE = [0, 0, 0.26, 0.28, 0.2, 0.23, 0.27, 0.3, 0.32, 0.36];
+
+/**
+ * Where an auto-turret ring sits: always aft of the helm. One turret is a dorsal gun on the aft centreline;
+ * a pair sits either side aft; four are a pair aft and a second pair forward of it, nearer the keel. They
+ * turn all round (the half-arc is the whole circle bar a sliver), resting pointing outward and astern.
+ */
+export function autoLayout(count: number): Hardpoint[] {
+  const W = W_FLAK;
+  if (count <= 1) return [hp(W, -0.35, 0, 180, 180)];
+  if (count === 2) return pair(W, -0.3, 0.5, 110, 170);
+  return [...pair(W, -0.5, 0.32, 130, 170), ...pair(W, -0.15, 0.36, 90, 170)];
+}
+
 /** Number of mounts a class carries (0 = fixed guns). */
 export function mountCount(cls: number): number {
   return LAYOUTS[cls]?.length ?? 0;
@@ -112,8 +130,8 @@ export function mountCount(cls: number): number {
  * Cached per model.
  */
 const placements = new Map<string, number[]>();
-export function mountPoints(model: StackModel, layout: Hardpoint[]): number[] {
-  const key = `${model.name}:${layout.length}`;
+export function mountPoints(model: StackModel, layout: Hardpoint[], tag = ''): number[] {
+  const key = `${model.name}:${tag}${layout.length}`;
   const hit = placements.get(key);
   if (hit) return hit;
   const { vx, vy, vz, count } = model;
@@ -172,6 +190,23 @@ function turretModel(kind: 'gun' | 'twin' | 'heavy' | 'launcher'): StackModel {
   c.box(4, 8, 2, 4, 12, 2, 3);
   c.box(4, 8, 1, 4, 10, 1, 2);
   return new StackModel('turret_gun', c, { colors: METAL, pivot: [4.5, 6.5, 0] });
+}
+
+/** An auto turret: a squat ball on a short stem with twin stub barrels and teal muzzles (barrel along +y). */
+function autoTurretModel(): StackModel {
+  const c = new StackCanvas(9, 11, 5);
+  c.cone(4.5, 4.5, 0, 0, 3, 3, 3);
+  c.ellipsoid(4.5, 4.5, 2, 3.2, 3.2, 2.2, (_x, _y, z) => (z >= 3 ? 0 : 1));
+  c.box(2, 6, 2, 2, 9, 2, 2);
+  c.box(6, 6, 2, 6, 9, 2, 2);
+  c.set(2, 10, 2, 4);
+  c.set(6, 10, 2, 4);
+  return new StackModel('turret_auto', c, { colors: [...METAL, 0x6ff3ff], emissive: [4], pivot: [4.5, 4.5, 0] });
+}
+
+let autoModel: StackModel | null = null;
+export function autoTurretFor(): StackModel {
+  return (autoModel ??= autoTurretModel());
 }
 
 let turretModels: Record<string, StackModel> | null = null;

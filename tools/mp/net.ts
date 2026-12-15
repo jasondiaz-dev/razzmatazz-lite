@@ -43,7 +43,8 @@ import { StackRenderer } from '../../src/render/stack';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
 import { C_FIGHTER, R_HELIOS } from '../../src/game/races';
-import { B_HELM, B_PORT, B_STARBOARD, ROLE_MERCHANT, World, gunnerOf, mountBattery, mountReload, seatOf, type Controls, type Pilot, type Ship } from '../../src/game/world';
+import { wrapAngle } from '../../src/core/math';
+import { B_HELM, B_PORT, B_STARBOARD, K_AUTO, ROLE_MERCHANT, World, gunnerOf, mountBattery, mountReload, seatOf, type Controls, type Pilot, type Ship } from '../../src/game/world';
 import type { PortResult, PortVerb } from '../../src/game/port';
 import { fits, paintPrice, stockAt, upgradePrice } from '../../src/game/outfit';
 import { FIN_CHROME, FIN_GOLD, FIN_STOCK } from '../../src/render/metal';
@@ -2050,13 +2051,52 @@ console.log('Keeping pilots through a lost session');
     'the host fits the four Mk I systems, charges for each once and declines the stale order');
   const other = watcher.world.mirrorShipOf(p.ship.inst.id);
   check(p.ship.shieldMax > stockShield && p.ship.def.turn > stockTurn && p.ship.boostMax > stockBoost
-    && [p.ship, buyer.world.local.ship, other].every((s) => s && s.upgrades.every((mk) => mk === 1) && s.shieldMax === p.ship.shieldMax
+    && [p.ship, buyer.world.local.ship, other].every((s) => s && s.upgrades.slice(0, 4).every((mk) => mk === 1) && s.shieldMax === p.ship.shieldMax
       && s.def.accel === p.ship.def.accel && s.def.turn === p.ship.def.turn && s.def.turnResp === p.ship.def.turnResp && s.boostMax === p.ship.boostMax)
     && buyer.world.local.credits === p.credits, 'the host, the buyer and the other guest all see the upgraded flight stats');
   const hull = portDo(buyer, 'buyShip', hostWorld.stations[YARD].def.yard[0], 2);
   run(0.8);
   check(hull.r?.ok && [p.ship, buyer.world.local.ship, watcher.world.mirrorShipOf(p.ship.inst.id)].every((s) => s && s.upgrades.every((mk) => mk === 0)),
     'the replacement hull is stock on all three machines');
+  // Auto turrets: bought by a guest on that transport, seen by every machine, fired only by the host.
+  console.log('Auto turrets in a session');
+  const id = p.ship.inst.id;
+  const t1 = portDo(buyer, 'upgradeHull', 4, 1, p.ship.cls);
+  run(0.5);
+  const t2 = portDo(buyer, 'upgradeHull', 4, 2, p.ship.cls);
+  run(0.8);
+  const seen = (): (Ship | undefined)[] => [p.ship, buyer.world.local.ship, watcher.world.mirrorShipOf(id)];
+  check(!!t1.r?.ok && !!t2.r?.ok && seen().every((q) => !!q && q.upgrades[4] === 2 && q.autos.length === 2 && q.mounts.length === 0),
+    'the host, the buyer and a watcher all see upgrades[4] === 2 and two auto turrets (and no mounts)');
+  portDo(buyer, 'undock');
+  run(8);
+  place(p.ship, ox, oy);
+  run(1);
+  const [foe] = hid(hostWorld).spawnPirates(1, ox, oy - 250, p.ship, [0]);
+  let ownAuto = 0, watched = 0, turned = 0, guestFired = 0;
+  const gw = buyer.world as unknown as { fireAuto?: (...a: unknown[]) => void }, gFire = gw.fireAuto;
+  gw.fireAuto = function (...a: unknown[]) { guestFired++; return gFire?.apply(buyer.world, a); };
+  const lookAtShots = (): void => {
+    const mine = buyer.world.local.ship;
+    for (const b of buyer.world.bolts) if (b.k === K_AUTO && b.owner === mine && !(b as { seen?: boolean }).seen) { (b as { seen?: boolean }).seen = true; ownAuto++; }
+    for (const b of watcher.world.bolts) if (b.k === K_AUTO && !(b as { seen?: boolean }).seen) { (b as { seen?: boolean }).seen = true; watched++; }
+    for (const m of mine.autos) turned = Math.max(turned, Math.abs(wrapAngle(m.yaw - m.hp.arc)));
+  };
+  each = () => {
+    place(p.ship, ox, oy);
+    place(pilotOf(watcher).ship, ox + 220, oy + 120);
+    place(foe, ox, oy - 250);
+    foe.target = p.ship; foe.hull = foe.hullMax; foe.shield = foe.shieldMax;
+    p.ship.hull = p.ship.hullMax; p.ship.shield = p.ship.shieldMax;
+    lookAtShots();
+  };
+  run(12);
+  each = null;
+  check(ownAuto > 0 && watched > 0, `a host turret shot reaches the guest's own mirror (${ownAuto}) and the watcher's (${watched}) as K_AUTO`);
+  check(turned > 0.2 && buyer.world.local.ship.mounts.length === 0, `the guest sees their own ship's turrets turn (${turned.toFixed(2)} rad) and none of it is a mount`);
+  check(guestFired === 0 && p.ship.autos.length === 2, 'the guest never fires the turrets itself (only the host decides each shot)');
+  foe.alive = false;
+  run(0.5);
   host.close();
   run(0.5);
 }

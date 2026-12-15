@@ -28,14 +28,42 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-15',
+    name: 'Big ships',
+    changed: [
+      'Cruisers, battlecruisers, carriers and dreadnoughts now reach nearly a destroyer\'s top speed, and turn faster.',
+      'They still take longer than a destroyer to get up to speed.',
+      'Enemy ships of those classes are faster too, and so are the titans.',
+      'Your ship rating weighs a big ship\'s guns against its armour: heavy armour with light guns rates lower.',
+      'The story gates were rebalanced around both. On EASY, two late chapters ask for a slightly better ship.',
+      'In a cruiser or bigger you now ease off the throttle to scan a survey point, as a destroyer already did.',
+    ],
+  },
+  {
+    date: '2026-12-15',
+    name: 'Auto turrets',
+    build: 'Cf3bRFDc',
+    added: [
+      'AUTO TURRETS: a shipyard upgrade for transports and anything bigger. They fire by themselves at whatever attacks you.',
+      'Three levels. MK I is cheap and misses a lot; MK III aims well but costs 70% of the hull\'s price.',
+      'They never fire at merchants, patrols or other pilots, and hold fire while one is in the way.',
+      'Only MK III fires on capital ships, and only when nothing smaller is in reach.',
+      'The HUD shows AUTO MK I, II or III. The line greys out while the turrets hold fire.',
+    ],
+    changed: [
+      'Your ship rating counts auto turrets, and the story gates were rebalanced around them.',
+    ],
+  },
+  {
     date: '2026-12-14',
-    name: 'The Inheritance, retold',
+    name: 'The story, retold',
+    build: 'Bsh2MOxY',
     added: [
       'The whole story is rewritten: new scenes and dialogue, from the lawyer\'s call to the very last choice.',
       'Mara Jane and Captain Jax Strand both flirt with Razz. Your replies decide who Razz leans toward.',
       'In co-op the characters talk to your crew by name, and tease them.',
       'Five story keys to find: jump codes, a Navy clearance, a cloud-skimmer field, a boarding clamp and Corwin\'s chart.',
-      'Each chapter opens behind a gate: earn, finish a job, hold its keys and reach a ship rating. The journal (J) lists what is left.',
+      'Chapters open behind gates: earn, do a job, hold the keys and reach a ship rating. The journal (J) lists what is left.',
       'Docks show your ship rating.',
       'A second gate on the way to the hive, so the work before the hive fight comes in two shorter halves.',
       'Optional side stories while you wait between chapters. Take the call now, or later.',

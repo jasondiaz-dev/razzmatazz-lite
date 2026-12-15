@@ -70,7 +70,9 @@ import type { BoltWire, DockWire, MissionsWire, OwnWire, PickupWire, PilotWire, 
 // 28: the expanded campaign adds beat IDs (crew_call, jax_intro, glasswake, wreck, jax_warning, ghost_*, last_stand,
 // the_choice), contacts (jax, corwin and pell), key-based route locks, interlude gates and side episodes (StoryRecord.side,
 // ilPhase 'offer'/'side'). PilotWire[13] carries shieldMax, and story channel goals carry n, have and target.
-export const PROTOCOL = 28;
+// 29: auto turrets (docs/turrets.md): a fifth line in the upgrade array (PilotWire[11], 5 levels; older arrays of 3 or 4 load with
+// turrets 0), shots of kind K_AUTO (8), and a ship's yaw record carries her auto turrets' bearings after her mounts'.
+export const PROTOCOL = 29;
 export const MAX_PILOTS = 4;
 /** Snapshots a second. */
 export const SNAP_HZ = 20;

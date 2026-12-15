@@ -10,7 +10,7 @@
  * the same handling, and costs a good deal more. Ports sell what their trade suggests.
  */
 import { W_CANNON, W_FLAK, W_LASER, W_MISSILE, W_PLASMA, W_RAIL, WEAPONS } from './weapons';
-import { CLASSES, topSpeed } from './races';
+import { C_CRUISER, C_TRANSPORT, CLASSES, topSpeed } from './races';
 import { FIN_GOLD, FIN_STOCK } from '../render/metal';
 
 export const SZ_LIGHT = 0, SZ_MEDIUM = 1, SZ_HEAVY = 2, SZ_SPINAL = 3;
@@ -51,31 +51,91 @@ export const ARMORY_MAX = 6;
 
 export const MAX_TIER = 3;
 export const TIER_NAMES = ['', 'MK I', 'MK II', 'MK III'];
-export const UPGRADE_NAMES = ['SHIELDS', 'ENGINES', 'THRUSTERS', 'BOOST'] as const;
-export type Upgrades = [number, number, number, number];
-export type SavedUpgrades = Upgrades | [number, number, number];
+export const UPGRADE_NAMES = ['SHIELDS', 'ENGINES', 'THRUSTERS', 'BOOST', 'AUTO TURRETS'] as const;
+/** The index of the AUTO TURRETS line in an upgrade array. */
+export const U_TURRETS = 4;
+export type Upgrades = [number, number, number, number, number];
+export type SavedUpgrades = Upgrades | [number, number, number, number] | [number, number, number];
 
-/** Engines used to cover turning as well as thrust. Keep both fittings on older hulls. */
+/**
+ * Engines used to cover turning as well as thrust. Keep both fittings on older hulls. Older arrays
+ * (3 or 4 lines) load with no turrets.
+ */
 export function cleanUpgrades(raw: unknown): Upgrades {
-  if (!Array.isArray(raw) || (raw.length !== 3 && raw.length !== 4)) return [0, 0, 0, 0];
+  if (!Array.isArray(raw) || raw.length < 3 || raw.length > 5) return [0, 0, 0, 0, 0];
   const level = (i: number): number => Number.isInteger(raw[i]) ? Math.max(0, Math.min(MAX_TIER, raw[i])) : 0;
   const engines = level(1);
-  return raw.length === 3 ? [level(0), engines, engines, level(2)] : [level(0), engines, level(2), level(3)];
+  return raw.length === 3 ? [level(0), engines, engines, level(2), 0] : [level(0), engines, level(2), level(3), raw.length === 5 ? level(4) : 0];
+}
+
+/** Only transports and bigger have room for a turret ring. */
+export function upgradeFits(cls: number, line: number): boolean {
+  return line !== U_TURRETS || cls >= C_TRANSPORT;
 }
 
 /**
  * The price of fitting the next Mk in one line: a share of the hull's own price, so a big hull's parts
- * cost what a big hull does. All four lines to MK III cost about three hulls' worth.
+ * cost what a big hull does. The four system lines to MK III cost about three hulls' worth; the turret
+ * ring climbs much steeper (10%, 30%, 70%) and never costs less than its turrets would as flak guns.
  */
-export function upgradePrice(cls: number, nextLevel: number): number {
+export function upgradePrice(cls: number, nextLevel: number, line = 0): number {
+  if (line === U_TURRETS) {
+    const ladder = Math.round((CLASSES[cls].price * [0, 0.1, 0.3, 0.7][nextLevel]) / 10) * 10;
+    const t = autoTurrets(cls, nextLevel);
+    return Math.max(ladder, t ? t.count * gunPrice(W_FLAK, nextLevel) : 0);
+  }
   return Math.round((CLASSES[cls].price * [0, 0.12, 0.23, 0.37][nextLevel]) / 10) * 10;
 }
 
 /** What a hull's fitted systems fetch when it changes hands (traded in, or left for a prize): half what their Mks cost, as a gun's resale. */
 export function upgradeResale(cls: number, levels: readonly number[]): number {
   let paid = 0;
-  for (const level of levels) for (let k = 1; k <= level; k++) paid += upgradePrice(cls, k);
+  levels.forEach((level, line) => { for (let k = 1; k <= level; k++) paid += upgradePrice(cls, k, line); });
   return Math.round(paid / 2);
+}
+
+/**
+ * One level of auto turrets. `lead` is the fraction of the target's travel the turret leads; `wobble` is
+ * the aim error either side, in radians; `traverse` is the swing rate in radians a second; `reach` is in
+ * world units; `interval` is the seconds between shots (on the music grid); `dmg` is the damage of one shot
+ * (before difficulty), the same at every level.
+ */
+export interface AutoLevel { count: number; lead: number; wobble: number; traverse: number; reach: number; interval: number; dmg: number }
+
+const DEG = Math.PI / 180;
+/** Cruisers and bigger carry twice the turrets. */
+export const AUTO_DOUBLE = C_CRUISER;
+/**
+ * MK I-III (index 0 is level 1), as tuned in tools/autos/tune.ts against the spec's balance table (docs/turrets.md):
+ * a single bolt of 8.3 (a flak shell is 6 pellets of 4: this is about a third of one), the same at every level,
+ * on the flak's own cooldown. Reach is short (305, MK III +20%): a fighter circles a warship at about 400 and a
+ * warship holds well off a capital, so the turrets are for what closes in. MK III's wobble is 4.5 degrees where the
+ * design said about 2: at 2 it won the tail fight 98% of the time on a frigate against MK II's 25%.
+ */
+export const AUTO_LEVELS: readonly AutoLevel[] = [
+  { count: 1, lead: 0, wobble: 10 * DEG, traverse: 1.5, reach: 305, interval: WEAPONS[W_FLAK].cd, dmg: 8.3 },
+  { count: 2, lead: 0.5, wobble: 5 * DEG, traverse: 2.5, reach: 305, interval: WEAPONS[W_FLAK].cd, dmg: 8.3 },
+  { count: 2, lead: 1, wobble: 4.5 * DEG, traverse: 2.5, reach: 366, interval: WEAPONS[W_FLAK].cd, dmg: 8.3 },
+];
+
+/**
+ * What a hull class's turrets do of a level's damage: the light hulls (transport, freighter) fly like fighters and
+ * keep their hunters close, so the same turrets did far more for them than for a frigate (measured, tools/autos/tune.ts);
+ * their turrets are lighter. Set by the tuning, like AUTO_LEVELS.
+ */
+export const AUTO_CLASS_DMG: number[] = [0, 0, 0.25, 0.25, 1, 1, 1, 1, 1, 1];
+
+/**
+ * MK III's reach on a capital ship, as a fraction of its reach on small craft: the flak is a short-range gun and a
+ * capital's own standoff keeps it out of range, so the turrets only answer one that comes in close. Set by the tuning.
+ */
+export const AUTO_CAPITAL_REACH = { v: 0.3 };
+
+/** The turret numbers for a hull class at a level; null at level 0 or on a hull with no room for the ring. */
+export function autoTurrets(cls: number, level: number): AutoLevel | null {
+  if (level < 1 || !upgradeFits(cls, U_TURRETS)) return null;
+  const base = AUTO_LEVELS[Math.min(MAX_TIER, level) - 1], dmg = base.dmg * (AUTO_CLASS_DMG[cls] ?? 1);
+  return { ...base, dmg, count: cls >= AUTO_DOUBLE ? base.count * 2 : base.count };
 }
 
 export const BOOST_PULSE = 0.12;

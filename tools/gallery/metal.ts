@@ -14,7 +14,7 @@ import { SunFx } from '../../src/render/sun';
 import { StackRenderer, makeInstance } from '../../src/render/stack';
 import { addVoxelFile, voxelModelFinish, voxelSize } from '../../src/game/shipModels';
 import { CameraRig, type Followed } from '../../src/game/cameraRig';
-import { CLASSES, C_CRUISER, C_DESTROYER, C_DREADNOUGHT, C_FIGHTER, C_FREIGHTER, RACES, modelId } from '../../src/game/races';
+import { CLASSES, C_CRUISER, C_DESTROYER, C_DREADNOUGHT, C_FIGHTER, C_FREIGHTER, C_TRANSPORT, RACES, modelId } from '../../src/game/races';
 import { FINISH_NAMES } from '../../src/render/metal';
 import { SECTORS } from '../../src/world/sector';
 import { World } from '../../src/game/world';
@@ -120,6 +120,12 @@ if (!ONLY || ONLY === 'yard') {
   drawPanel();
   savePng('metal', 'upgrades_panel', fb.color, W, H, 2);
   shots.push({ name: 'upgrades_panel', what: 'A shipyard upgrades counter with four systems, current and next stats, and prices for the next Mk.', tags: { race: 'ui', cls: 'upgrades', view: 'menu', moment: 'still' } });
+  world.buyShip(world.local, world.local.ship.race, C_TRANSPORT);
+  world.local.ship.setUpgrades([1, 0, 0, 0, 2]);
+  menu.sel = 4;
+  drawPanel();
+  savePng('metal', 'upgrades_turrets', fb.color, W, H, 2);
+  shots.push({ name: 'upgrades_turrets', what: 'A shipyard upgrades counter on a transport with five systems, the fifth AUTO TURRETS at MK II with its guns, damage, reach and aim.', tags: { race: 'ui', cls: 'upgrades', view: 'menu', moment: 'still' } });
 }
 saveManifest('metal', shots);
 console.log(`gallery/metal: ${shots.length} pictures`);

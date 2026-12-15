@@ -60,7 +60,7 @@ import { buildModels } from './game/models';
 import { BATTERY_NAMES, BATTERY_SHORT, B_HELM, B_PD, B_PORT, B_STARBOARD, ROLE_MERCHANT, ROLE_PATROL, BEAM_LIFE, World, dockPose, gunBatteries, gunnerOf, isBeam, mountBattery, mountReload, seatOf } from './game/world';
 import { FOOT_REST } from './game/boarding';
 import { WEAPONS, W_FLAK, W_MISSILE } from './game/weapons';
-import { TIER_NAMES, arcOf, type Fit } from './game/outfit';
+import { TIER_NAMES, U_TURRETS, arcOf, type Fit } from './game/outfit';
 import { CameraRig, readSpaceView, writeSpaceView, VIEW_FIRST, VIEW_NAMES, VIEW_THIRD } from './game/cameraRig';
 import { drawCockpit, drawTurretSight, turretSightStatus, type CockpitView } from './ui/cockpit';
 import { CockpitFeed } from './ui/cockpit/feed';
@@ -107,6 +107,8 @@ import type { SceneContext } from './ui/baseScene';
 import type { DockPose, Ship, Station } from './game/world';
 import { SCENARIOS, scenarioByKey, startCombatTest, type Scenario } from './game/scenarios';
 
+const attachCapture = import.meta.env.DEV && new URLSearchParams(location.search).get('capture') === '1'
+  ? (await import('./dev/capture')).attach : null;
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d', { alpha: false })!;
@@ -948,8 +950,7 @@ async function boot(): Promise<void> {
   /** The world time she last left port (or came back from a loss): the mission clock. */
   let missionFrom = 0;
 
-  function tick(now: number): void {
-    const dtRaw = Math.max(0, Math.min(0.05, (now - last) / 1000));
+  function tick(now: number, dtRaw = Math.max(0, Math.min(0.05, (now - last) / 1000))): void {
     if (dtRaw > 0) frameAhead = Math.min(0.04, frameAhead * 0.9 + dtRaw * 0.1);
     last = now;
     const tFrame = performance.now();
@@ -1822,6 +1823,7 @@ async function boot(): Promise<void> {
       if (fx && stacks.visible(s.inst)) maneuvers.set(s.inst, [s, fx]);
       instances.push(s.inst);
       for (const m of s.mounts) if (m.inst) { m.inst.ghost = ghost; instances.push(m.inst); }
+      for (const m of s.autos) if (m.inst) { m.inst.ghost = ghost; instances.push(m.inst); }
       // The broodmother's gland sacs, each its own model on her back.
       if (s.fauna) for (const c of s.fauna.sacs) if (c.alive) { c.inst.ghost = ghost; instances.push(c.inst); }
     }
@@ -2179,6 +2181,11 @@ async function boot(): Promise<void> {
           : out ? { text: `WING  ${out} OUT${p.wingCd > 0 ? `  ${Math.ceil(p.wingCd)}S` : ''}`, color: hex(0x6ff3ff) }
           : p.wingCd > 0 ? { text: `WING  ${Math.ceil(p.wingCd)}S`, color: plain } : { text: keys(`WING  READY (L)`, 'flight'), color: hex(0x8fe08a) });
       }
+      // The auto turrets fire by themselves: a line to say they are fitted (greyed while they hold fire, by the same rule the turrets use).
+      if (p.autos.length) {
+        const held = world.autosHeld(p);
+        weaponsList.push({ text: `AUTO ${TIER_NAMES[p.upgrades[U_TURRETS]]}`, color: held ? hex(0x6b7288) : hex(0x7fe6d0) });
+      }
     }
     // The ship's special: charging, in use, recharging, or ready (READY flashes in on the beat after it comes back).
     const spS = me.ship, spDef = spS.special;
@@ -2389,6 +2396,7 @@ async function boot(): Promise<void> {
   // (Some tabs are starved of frames while still reporting themselves visible: a background tab in
   // an embedded browser gets about one a second. The worker steps those too.)
   function hiddenTick(): void {
+    if (import.meta.env.DEV && window.__cap?.locked) return;
     if (!hostS && !guestS) return;
     if (!document.hidden && performance.now() - rafLast < 200) return;
     const now = performance.now();
@@ -2439,6 +2447,12 @@ async function boot(): Promise<void> {
   const gaps = new Float32Array(90);
   function loop(now: number): void {
     requestAnimationFrame(loop);
+    if (import.meta.env.DEV && window.__cap?.locked) {
+      rafLast = now;
+      tick(now, 1 / 30);
+      frameNo++;
+      return;
+    }
     // The display's refresh period: the shortest gaps between callbacks lately, averaged
     // (single timestamps wobble by a few tenths of a millisecond).
     gaps[vsN++] = now - rafLast;
@@ -2471,6 +2485,7 @@ async function boot(): Promise<void> {
   (window as unknown as Record<string, unknown>).razzStep = (n = 1, dtMs = 16.7) => {
     for (let i = 0; i < n; i++) tick(last + dtMs);
   };
+  if (import.meta.env.DEV) attachCapture?.(() => world, rig, canvas, textCanvas);
   requestAnimationFrame(loop);
   // Play reports (net/pulse.ts): ready now, and what the game is doing at each beat.
   startPulse(() => ({

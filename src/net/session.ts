@@ -811,8 +811,9 @@ export class HostSession implements WorldTap {
       if (s.stowed) continue;
       // How a pilot's warship's turrets are turned, when it changes (said three times) and once a second: the
       // guest's own only while friends work some of them (the rest it turns itself).
-      if (s.pilot && s.alive && s.mounts.length && (s !== me || s.crew.length)) {
-        const rec = [s.inst.id, ...s.mounts.map((m) => Math.round(wrapAngle(m.yaw) * 100))], sig = rec.join();
+      // (A ship with auto turrets sends their bearings after her mounts', herself included: the host fires them, a guest's own turrets only turn.)
+      if (s.pilot && s.alive && (s.mounts.length || s.autos.length) && (s !== me || s.crew.length || s.autos.length)) {
+        const rec = [s.inst.id, ...s.mounts.map((m) => Math.round(wrapAngle(m.yaw) * 100)), ...s.autos.map((m) => Math.round(wrapAngle(m.yaw) * 100))], sig = rec.join();
         let e = g.yaws.get(s.inst.id);
         if (!e) { e = ['', 0]; g.yaws.set(s.inst.id, e); }
         if (e[0] !== sig) { e[0] = sig; e[1] = 3; }

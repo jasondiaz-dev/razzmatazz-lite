@@ -13,7 +13,7 @@ import { StackRenderer } from '../../src/render/stack';
 import { setWorldBeat, worldBeat } from '../../src/render/worldBeat';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
-import { C_DESTROYER, C_FIGHTER } from '../../src/game/races';
+import { C_DESTROYER, C_FIGHTER, C_TRANSPORT } from '../../src/game/races';
 import { Boarding } from '../../src/game/boarding';
 import { World, seatOf, type Controls, type Pilot, type Ship } from '../../src/game/world';
 import { BPM, chordOf, lookAhead } from '../../src/audio/music';
@@ -141,6 +141,23 @@ heard.length = 0;
 const raiders = hid(w).spawnPirates(3, ox + 250, oy + 250, a.ship, [0]);
 run(w, 400, () => null, () => { a.ship.hull = a.ship.hullMax; a.ship.shield = a.ship.shieldMax; a.ship.x = ox; a.ship.y = oy; for (const r of raiders) r.hull = r.hullMax; });
 judge('raiders\' guns', heard.filter((h) => GUN.has(h.name) && !near(h, a.ship, 40)), (t) => onLine(t, 0.25), 3);
+
+// ---- auto turrets: on the sixteenths, like every other gun ----------------------------------------------------
+console.log('Auto turrets:');
+{
+  const aw = makeWorld();
+  const ap = aw.host;
+  const [ax, ay] = openSpace(aw);
+  give(aw, ap, C_TRANSPORT);
+  put(ap.ship, ax, ay);
+  ap.ship.setUpgrades([0, 0, 0, 0, 3]);
+  const [attacker] = hid(aw).spawnPirates(1, ax, ay - 250, ap.ship, [0]);
+  const station = (): void => { put(ap.ship, ax, ay); put(attacker, ax, ay - 250); attacker.target = ap.ship; attacker.hull = attacker.hullMax; attacker.shield = attacker.shieldMax; ap.ship.hull = ap.ship.hullMax; ap.ship.shield = ap.ship.shieldMax; };
+  run(aw, 120, () => null, station);
+  heard.length = 0;
+  run(aw, 900, () => null, station);
+  judge('her auto turrets', heard.filter((h) => h.name === 'cannon' && near(h, ap.ship, ap.ship.rad + 30)), (t) => onLine(t, 0.25), 10);
+}
 
 // ---- a warship at the helm, and a friend at a battery: the beat lines ---------------------------------------
 console.log('A warship: the helm and a gunner:');

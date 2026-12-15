@@ -1,11 +1,12 @@
 import { deepEqual, equal, notEqual, ok } from 'node:assert/strict';
 import { fight, type Fight, type Finale } from '../balance/fight';
+import { scenario, storySetup } from '../balance/storyfights';
 import { DIFFICULTIES, D_EASY, D_HARD, D_NORMAL } from '../../src/game/difficulty';
 import { GATE_BARS, GATE_RUNGS, gateBar, type GateId } from '../../src/game/gateBars';
 import { ALLY_FLAGS, GATE_FIGHTS, allyCounts, buyableHulls, purchaseLadder, runTrial, storyScenario, type Rung } from './calibrate';
 import { generateMissions } from '../../src/game/economy';
 import { MAX_TIER, UPGRADE_NAMES, stockAt } from '../../src/game/outfit';
-import { C_DESTROYER, C_FIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, CLASSES } from '../../src/game/races';
+import { C_BATTLECRUISER, C_CARRIER, C_DESTROYER, C_FIGHTER, C_FREIGHTER, C_FRIGATE, C_SHUTTLE, C_TRANSPORT, CLASSES } from '../../src/game/races';
 import { loadoutOf, rating, type Loadout } from '../../src/game/rating';
 import { scenarioByKey, upgrade, type Scenario, type Staged } from '../../src/game/scenarios';
 import { TRENCH_SURFACE, surfaceDefOf, surfaceIndexOf } from '../../src/world/surface';
@@ -18,13 +19,14 @@ import { CoopStory } from '../../src/game/coopStory';
 import { SECTORS } from '../../src/world/sector';
 
 let failures = 0;
+// (GATE_CHECK=a,b runs only the named checks; a name that matches no check fails the run.)
+const only = process.env.GATE_CHECK ? new Set(process.env.GATE_CHECK.split(',').map((n) => n.trim()).filter(Boolean)) : null;
+const ran = new Set<string>();
 function check(name: string, test: () => void): void {
+  if (only && !only.has(name)) return;
+  ran.add(name);
   try { test(); console.log(`  ok  ${name}`); }
   catch (error) { failures++; console.error(`FAIL: ${name}`, error); }
-}
-
-function scenario(cls: number, key: string, limit: number): Scenario {
-  return { key, name: key, a: [{ cls, pilot: true }], b: [], limit };
 }
 
 function stock(cls: number): Loadout {
@@ -84,6 +86,16 @@ check('rating_skimmer', () => {
   ok(rating({ ...live, skimmer: true }) > rating(live));
 });
 
+check('rating_capital_balance', () => {
+  // A capital ship's armour wins only the fights its guns can finish. The stock carrier has a carrier's hull and about a
+  // destroyer's guns, and loses the last stand on ACE (2 of 12 with no allies) that a battlecruiser with its guns upgraded
+  // wins, so it must rate below it (the over-bar audit, 2026-12-15).
+  const ladder = purchaseLadder('ghost_signal');
+  const at = (cls: number, step: string): number => ladder.find((r) => r.loadout.cls === cls && r.step === step)!.score;
+  const carrier = at(C_CARRIER, 'stock'), battlecruiser = at(C_BATTLECRUISER, 'guns');
+  ok(carrier < battlecruiser, `stock CARRIER rated ${carrier}, BATTLECRUISER guns ${battlecruiser}`);
+});
+
 function ranks(values: number[]): number[] {
   // Spearman is Pearson on ranks, with tied values sharing their average rank.
   return values.map((v) => {
@@ -101,26 +113,22 @@ function spearman(a: number[], b: number[]): number {
   return covariance / (norm(x) * norm(y));
 }
 
-function storySetup(kind: 'tail' | 'enforcers'): (w: World, st: Staged) => void {
-  return (w, st) => {
-    const first = w.ships.length;
-    ok(w.spawnStoryShips(kind), kind);
-    const enemies = w.ships.slice(first);
-    deepEqual(enemies.map((s) => s.cls), [C_FIGHTER], kind);
-    st.b.push(...enemies);
-  };
-}
-
 check('rating_rank', () => {
   const seeds = Number(process.env.GATE_SEEDS ?? 12);
   ok(Number.isInteger(seeds) && seeds > 0, 'GATE_SEEDS must be a positive integer');
   const results: { loadout: string; rating: number; tail: number; enforcers: number }[] = [];
-  for (const cls of [C_FIGHTER, C_SHUTTLE, C_TRANSPORT, C_FRIGATE, C_DESTROYER]) {
-    for (const tier of ['stock', 'shields Mk I', 'upgraded']) {
+  // Every hull at stock, with shields Mk I and fully upgraded; then the auto turrets: a frigate at MK I, II and III, a freighter
+  // and a transport at MK III.
+  const loadouts: { cls: number; tier: string }[] = [];
+  for (const cls of [C_FIGHTER, C_SHUTTLE, C_TRANSPORT, C_FRIGATE, C_DESTROYER]) for (const tier of ['stock', 'shields Mk I', 'upgraded']) loadouts.push({ cls, tier });
+  for (const [cls, mk] of [[C_FRIGATE, 1], [C_FRIGATE, 2], [C_FRIGATE, 3], [C_FREIGHTER, 3], [C_TRANSPORT, 3]]) loadouts.push({ cls, tier: `turrets Mk ${'I'.repeat(mk)}` });
+  {
+    for (const { cls, tier } of loadouts) {
       let score = 0;
       const fit = (s: Ship): void => {
         if (tier === 'shields Mk I') s.setUpgrades([1, 0, 0, 0]);
         if (tier === 'upgraded') upgrade(s);
+        if (tier.startsWith('turrets Mk ')) s.setUpgrades([0, 0, 0, 0, tier.length - 'turrets Mk '.length]);
         score = rating(loadoutOf(s, false));
       };
       const tail = scenario(cls, 'tail', 300);
@@ -932,5 +940,6 @@ check('gate_save', () => inWorld('off', (w) => {
 }));
 
 
+for (const name of only ?? []) if (!ran.has(name)) { failures++; console.error(`FAIL: GATE_CHECK names no check called ${name}`); }
 console.log(failures ? `${failures} FAILED` : 'OK');
 if (failures) process.exitCode = 1;
