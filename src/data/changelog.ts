@@ -29,7 +29,20 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-15',
+    name: 'Big ships',
+    changed: [
+      'Cruisers, battlecruisers, carriers and dreadnoughts now reach nearly a destroyer\'s top speed, and turn faster.',
+      'They still take longer than a destroyer to get up to speed.',
+      'Enemy ships of those classes are faster too, and so are the titans.',
+      'Your ship rating weighs a big ship\'s guns against its armour: heavy armour with light guns rates lower.',
+      'The story gates were rebalanced around both. On EASY, two late chapters ask for a slightly better ship.',
+      'In a cruiser or bigger you now ease off the throttle to scan a survey point, as a destroyer already did.',
+    ],
+  },
+  {
+    date: '2026-12-15',
     name: 'Auto turrets',
+    build: 'Cf3bRFDc',
     added: [
       'AUTO TURRETS: a shipyard upgrade for transports and anything bigger. They fire by themselves at whatever attacks you.',
       'Three levels. MK I is cheap and misses a lot; MK III aims well but costs 70% of the hull\'s price.',

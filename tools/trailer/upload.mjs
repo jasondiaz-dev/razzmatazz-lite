@@ -7,4 +7,4 @@ http.createServer((q, r) => {
   const name = (q.url || '/clip').slice(1).replace(/[^a-z0-9._-]/gi, '') || 'clip.mp4';
   const ws = fs.createWriteStream(out + '/' + name); q.pipe(ws);
   ws.on('finish', () => { r.end('saved ' + name); console.log('saved', name, fs.statSync(out + '/' + name).size); });
-}).listen(5237, '127.0.0.1', () => console.log('upload server on 5199'));
+}).listen(5237, '127.0.0.1', () => console.log('upload server on 5237'));
