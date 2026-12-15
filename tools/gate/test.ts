@@ -768,7 +768,7 @@ check('gate_met_calls', () => inWorld('off', (w) => {
   w.storyRating = () => gateBar('deacon_price', w.difficulty, 0);
   ok(w.story.goalsMet);
   w.story.update(INTERLUDE_MIN);
-  ok(w.story.talking && w.story.speaker === 'deacon' && /busy/i.test(w.story.text));
+  ok(w.story.talking && w.story.speaker === 'deacon' && w.story.text === (typeof INTERLUDES.deacon_price.busy[0] === 'string' ? INTERLUDES.deacon_price.busy[0] : INTERLUDES.deacon_price.busy[0].say));
   hearGate(w.story);
   equal(w.story.current?.id, 'deacon_price');
 }));
@@ -786,7 +786,7 @@ check('gate_busy_call_loses_goal', () => inWorld('off', (w) => {
   w.host.ship.setUpgrades([1, 0, 0, 0]);
   w.storyRating = () => gateBar('deacon_price', w.difficulty, 0);
   st.update(INTERLUDE_MIN);
-  ok(st.talking && /busy/i.test(st.text));
+  ok(st.talking && st.text === (typeof INTERLUDES.deacon_price.busy[0] === 'string' ? INTERLUDES.deacon_price.busy[0] : INTERLUDES.deacon_price.busy[0].say));
   w.storyRating = () => 0;
   hearGate(st);
   ok(st.interlude && !st.talking && !st.current);

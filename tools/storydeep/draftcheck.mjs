@@ -37,12 +37,16 @@ function readDraft(file) {
   let ids = [];
   let speech = null;          // the paragraph being read: { speaker, rows: [{text, line}], buf, bufLine }
   let speechNo = 0;
+  let ctx = '';
+  const notesOf = (t) => [...t.matchAll(/\*\((.*?)\)\*/g)].map((m) => m[1]).join('; ');
   const flush = () => {
     if (!speech) return;
     if (speech.buf.trim()) speech.rows.push({ text: speech.buf, line: speech.bufLine });
+    const first = speech.rows.length ? notesOf(speech.rows[0].text) : '';
     for (const r of speech.rows) {
       const text = norm(r.text.replace(/\*\(.*?\)\*/g, ' ').replace(/\*/g, ''));
-      if (text) rows.push({ speaker: speech.speaker, rec: speech.rec, text, line: r.line, speech: speech.no, ids });
+      const own = notesOf(r.text), note = own || first;
+      if (text) rows.push({ speaker: speech.speaker, rec: speech.rec, text, line: r.line, speech: speech.no, ids, note, ownNote: own, ctx });
     }
     speech = null;
   };
@@ -51,6 +55,7 @@ function readDraft(file) {
     if (/^## (Implementation notes|Voice note|Changed from)/.test(raw)) { flush(); ids = null; continue; }
     if (/^#{2,4} /.test(raw)) {
       flush();
+      ctx = '';
       if (/^## /.test(raw) && !/\(`/.test(raw)) { if (ids === null) ids = []; continue; }
       ids = [...raw.matchAll(/`([a-z_][a-z0-9_]*)`/gi)].map((m) => m[1]).filter((t) => t !== 'EPISODES' && t !== 'INTERLUDES');
       ids.forEach((t) => owners.add(t));
@@ -62,6 +67,8 @@ function readDraft(file) {
     if (!line.trim()) { flush(); continue; }
     // A speaker, perhaps with a note: **CORWIN (recording):**
     const who = line.match(/^\*\*([A-Z][A-Z .'’-]*?)(?:\s*\(([a-z ]+)\))?:\*\*\s*(.*)$/);
+    // A bold heading line that names no speaker sets the context: **As chapter 5 ends (Reyes, if ...):**
+    if (!who) { const head = line.match(/^\*\*([^*]+):\*\*\s*$/); if (head) { flush(); ctx = head[1]; continue; } }
     if (who) {
       flush();
       speech = { speaker: SPEAKERS[who[1].trim()] ?? `?${who[1]}`, rec: /recording/.test(who[2] ?? ''), rows: [], buf: '', bufLine: i + 1, no: ++speechNo };
@@ -74,7 +81,7 @@ function readDraft(file) {
       flush();
       const text = norm(label[1]);
       // (ready), (not yet): the game's own buttons, named but not worded.
-      if (text && !/^\(.*\)$/.test(text)) rows.push({ speaker: 'reply', text, line: i + 1, speech: ++speechNo, ids });
+      if (text && !/^\(.*\)$/.test(text)) rows.push({ speaker: 'reply', text, line: i + 1, speech: ++speechNo, ids, note: notesOf(label[2]), ctx });
       continue;
     }
     // A quoted paragraph with no speaker is the journal: an ending's summary, a gate's "why".
@@ -107,7 +114,7 @@ function readGame() {
       if (!node || typeof node.type !== 'string') return;
       if (/^TS/.test(node.type)) return;                       // types say nothing on the channel
       const str = strOf(node);
-      if (str !== undefined) { const d = describe(node, str, stack, file, lineOf); if (d) out.push(d); }
+      if (str !== undefined) { const d = describe(node, str, stack, file, lineOf, text); if (d) out.push(d); }
       stack.push(node);
       for (const k in node) {
         if (k === 'type' || k === 'start' || k === 'end') continue;
@@ -129,7 +136,7 @@ const strProp = (obj, name) => {
   return undefined;
 };
 
-function describe(node, str, stack, file, lineOf) {
+function describe(node, str, stack, file, lineOf, src) {
   const parent = stack[stack.length - 1];
   if (parent?.type === 'Property' && parent.key === node) return null;          // a key, not a value
   if (parent && /Import|Export/.test(parent.type)) return null;
@@ -155,8 +162,11 @@ function describe(node, str, stack, file, lineOf) {
   const who = holder?.type === 'ObjectExpression' ? strProp(holder, 'who') : undefined;
   const rec = holder?.type === 'ObjectExpression'
     && holder.properties.some((p) => keyOf(p) === 'rec' && p.value?.type === 'Literal' && p.value.value === true);
+  // cond: the `if` it is said under (a string, or a named constant such as SHARD_BACK).
+  const ifP = holder?.type === 'ObjectExpression' ? holder.properties.find((p) => keyOf(p) === 'if') : undefined;
+  const cond = ifP ? (strOf(ifP.value) ?? src.slice(ifP.value.start, ifP.value.end)) : '';
   if (file.endsWith('opening.ts')) owner = 'opening';
-  return { text: norm(str), file, line: lineOf(node.start), at: node.start, field, owner, contact, who, rec };
+  return { text: norm(str), file, line: lineOf(node.start), at: node.start, field, owner, contact, who, rec, cond };
 }
 
 // ---- Compare ----
@@ -167,13 +177,16 @@ const game = readGame();
 const byText = new Map();
 for (const g of game) { if (!byText.has(g.text)) byText.set(g.text, []); byText.get(g.text).push(g); }
 
-const missing = [], partial = [], speaker = [], order = [];
+const missing = [], partial = [], speaker = [], order = [], conds = [];
 const used = new Set();
 let lastSpeech = -1, lastAt = -1, lastFile = '';
 for (const r of rows) {
   const hits = byText.get(r.text) ?? [];
   // Prefer a hit in a beat this row's scene names.
-  const hit = hits.find((h) => r.ids.includes(h.owner)) ?? hits[0];
+  // A line said on several routes is in the game once per route: take the first copy not yet matched,
+  // in a beat this row's scene names if there is one.
+  const free = hits.filter((h) => !used.has(h));
+  const hit = free.find((h) => r.ids.includes(h.owner)) ?? free[0] ?? hits.find((h) => r.ids.includes(h.owner)) ?? hits[0];
   if (!hit) {
     const part = game.find((g) => g.text.length > 8 && (g.text.includes(r.text) || r.text.includes(g.text)));
     (part ? partial : missing).push({ line: r.line, speaker: r.speaker, text: r.text, near: part ? `${part.file}:${part.line}` : undefined });
@@ -181,6 +194,7 @@ for (const r of rows) {
     continue;
   }
   used.add(hit);
+  conds.push({ line: r.line, speech: r.speech, own: !!r.ownNote, speaker: r.speaker, text: r.text.slice(0, 90), note: r.note, ctx: r.ctx, cond: hit.cond, at: `${hit.file}:${hit.line}` });
   if (r.speaker === 'reply') {
     if (hit.field !== 'text' && hit.field !== 'concede') speaker.push({ line: r.line, text: r.text, want: 'a reply label', got: `${hit.field} at ${hit.file}:${hit.line}` });
   } else if (r.speaker !== 'journal') {
@@ -199,7 +213,7 @@ const extra = game.filter((g) => owners.has(g.owner) && SPOKEN.has(g.field) && !
   .map((g) => ({ at: `${g.file}:${g.line}`, owner: g.owner, field: g.field, text: g.text }));
 
 const report = { draft: path.basename(file), rows: rows.length, found: rows.length - missing.length - partial.length,
-  missing, partial, speaker, order, extra };
+  missing, partial, speaker, order, extra, conds };
 if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 2));
 else {
   console.log(`${report.draft}: ${report.found} of ${report.rows} rows found word for word`);

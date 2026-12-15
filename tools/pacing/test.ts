@@ -196,7 +196,7 @@ console.log('Meeting the goals brings the call:');
   check(!st.talking, 'no call while Razz is docked');
   flying = true;
   run(st, 0.5);
-  check(st.talking && st.speaker === 'deacon' && /busy/i.test(st.text), `in flight Deacon calls: "${st.text}"`);
+  check(st.talking && st.speaker === 'deacon' && st.text === (typeof INTERLUDES.deacon_price.busy[0] === 'string' ? INTERLUDES.deacon_price.busy[0] : INTERLUDES.deacon_price.busy[0].say), `in flight Deacon calls: "${st.text}"`);
   hear(st);
   check(st.current?.id === 'deacon_price' && st.talking, "  and Deacon's beat begins");
   // A newly completed gate still waits for the usual minimum before calling.
@@ -428,7 +428,7 @@ function launch(w: World): void {
   check(w2.story.interlude === INTERLUDES.deacon_price && w2.story.goals[1].done && w2.story.goals[0].done, 'saved and loaded: the interlude and its progress');
   launch(w);
   tick(w, INTERLUDE_MIN);
-  check(w.story.talking && w.story.speaker === 'deacon', 'back in flight: Deacon calls ("heard you have been busy")');
+  check(w.story.talking && w.story.speaker === 'deacon', 'back in flight: Deacon calls in');
   wTalk(w);
   check(w.story.current?.id === 'tail' || w.story.current?.id === 'deacon_price', `  and the story goes on (${w.story.current?.id})`);
 }
@@ -697,7 +697,8 @@ if (report) {
   console.log(report);
   if (!failures) {
     const file = 'docs/pacing.md';
-    const docs = readFileSync(file, 'utf8');
+    // (Line endings aside: a Windows checkout has the doc with CRLF.)
+    const docs = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
     const existing = docs.indexOf(PACING_HEADING);
     const next = existing < 0 ? -1 : docs.indexOf('\n## ', existing + PACING_HEADING.length);
     const updated = `${(existing < 0 ? docs : docs.slice(0, existing)).trimEnd()}\n\n${report}${next < 0 ? '' : docs.slice(next)}`;
