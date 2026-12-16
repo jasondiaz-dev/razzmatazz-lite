@@ -18,6 +18,7 @@ import type { FrameBuffer } from './framebuffer';
 import { buildShadeTable, hex, mix, shade, SHADE_LEVELS } from './color';
 import { BAYER4 } from '../core/math';
 import { worldBeat } from './worldBeat';
+import { FLAT_LEVEL, shading, smoothNormals } from './look';
 
 // --------------------------------------------------------------------------------------------
 // Authoring: paint a stack of layers.
@@ -530,7 +531,11 @@ export class StackRenderer {
     const k = cam.k, nearW = k * this.near, ccx = cam.cx, ccy = cam.cy, cap = this.splatMax;
 
     const color = fb.color, depth = fb.depth, ids = fb.ids;
-    const { vx, vy, vz, nx, ny, nz, ao, col, faces, count } = model;
+    const { vx, vy, vz, col, faces, count } = model;
+    // (The flight scene's look, render/look.ts: smoothed normals and occlusion, in three light bands.)
+    const flat = shading.flat;
+    const sm = flat ? smoothNormals(model) : model;
+    const nx = sm.nx, ny = sm.ny, nz = sm.nz, ao = sm.ao;
     const shades = model.beatShades();
     const ring = worldBeat.enabled ? model.ringSector : null;
     const ringShades = model.ringShades;
@@ -683,6 +688,7 @@ export class StackRenderer {
         c = level > SHADE_LEVELS ? glint[col[i]] : shades[col[i] * SHADE_LEVELS + (level < 0 ? 0 : level >= SHADE_LEVELS ? SHADE_LEVELS - 1 : level)];
       } else {
         if (level > SHADE_LEVELS - 1) level = SHADE_LEVELS - 1;
+        if (flat) level = FLAT_LEVEL[level];
         c = shades[col[i] * SHADE_LEVELS + level];
       }
       if (ring && ringShades && ring[i] < 16) {

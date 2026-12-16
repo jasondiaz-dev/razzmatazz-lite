@@ -34,6 +34,7 @@ import { CubeMap } from './cubemap';
 import { Noise3D } from '../core/noise';
 import { BAYER4, DEG, TAU } from '../core/math';
 import { hex } from './color';
+import { look } from './look';
 import { SECTOR, SECTORS, SPREAD } from '../world/sector';
 
 /**
@@ -576,7 +577,7 @@ export class SunFx {
         const p = dx >= 0 ? 1 - q : 3 + q;
         const ray = rays[((p * 16) | 0) & 63];
         const lum = t * t * t * (0.75 + 0.25 * t) * (1 + ray * r * 1.6) * g;
-        const n = (lum + BAYER4[brow | (x & 3)]) | 0;
+        const n = look.smooth ? lum : (lum + BAYER4[brow | (x & 3)]) | 0;
         if (n <= 0) continue;
         const m = n * inv;
         addPx(color, i, (cr * m) | 0, (cg * m) | 0, (cb * m) | 0);
@@ -608,7 +609,7 @@ export class SunFx {
         const w = 1 - v;
         const lum = fu * w * w * w * w * w * w;
         const x = axis === 0 ? a : b, y = axis === 0 ? b : a;
-        const n = (lum + BAYER4[((y & 3) << 2) | (x & 3)]) | 0;
+        const n = look.smooth ? lum : (lum + BAYER4[((y & 3) << 2) | (x & 3)]) | 0;
         if (n <= 0) continue;
         const i = y * W + x;
         const ddx = x + 0.5 - cx, ddy = y + 0.5 - cy;
@@ -621,6 +622,7 @@ export class SunFx {
 
   /** The ghost chain, strung along the line from the star through the middle of the frame (never over the star's own face). */
   private drawGhosts(fb: FrameBuffer, fade: number, coreR: number): void {
+    if (look.ghosts <= 0) return;
     if (fade <= 0.02) return;
     const W = fb.width, H = fb.height, color = fb.color, depth = fb.depth;
     const core2 = coreR * coreR;
@@ -663,7 +665,7 @@ export class SunFx {
             const body = 0.42 + 0.58 * Math.min(1, Math.max(0, (rr - 0.3) / 0.6));
             a = rr > 0.9 ? body * (1 - rr) * 10 : body;
           }
-          const n = (a * bands + BAYER4[brow | (x & 3)] - 0.25) | 0;
+          const n = look.smooth ? a * bands * look.ghosts : (a * bands * look.ghosts + BAYER4[brow | (x & 3)] - 0.25) | 0;
           if (n <= 0) continue;
           const i = y * W + x;
           const ex = x + 0.5 - this.sx, ey = y + 0.5 - this.sy;

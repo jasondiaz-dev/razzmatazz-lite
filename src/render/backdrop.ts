@@ -20,9 +20,10 @@ import type { Camera } from './camera';
 import type { FrameBuffer } from './framebuffer';
 import { CubeMap } from './cubemap';
 import { Noise3D, mulberry32 } from '../core/noise';
-import { BAYER4, DEG } from '../core/math';
+import { DEG } from '../core/math';
 import { hex, mix } from './color';
 import { worldBeat } from './worldBeat';
+import { look, skyDither } from './look';
 
 /** Steps of sky hue and of sky brightness in the colour table. */
 const HUES = 16, LEVELS = 64;
@@ -152,7 +153,7 @@ export class Backdrop {
     const W = fb.width, H = fb.height;
     const color = fb.color, depth = fb.depth;
     const kb = this.kbg, zoom = cam.zoom;
-    const dens = this.dens, hue = this.hue, lut = this.lut;
+    const dens = this.dens, hue = this.hue, lut = this.lut, dither = skyDither();
     const sx = (kb * cam.rx) / zoom, sy = (kb * cam.ry) / zoom, sz = (kb * cam.rz) / zoom;
     // The clouds change slowly across the screen: read them every STEP pixels along a row and
     // interpolate between (a quarter of the lookups, and no visible difference).
@@ -184,7 +185,7 @@ export class Backdrop {
       for (let px = 0; px < W; px++, idx++) {
         if (depth[idx] !== Infinity) continue;
         const k = (px / STEP) | 0, f = (px - k * STEP) / STEP;
-        const th = BAYER4[brow | (px & 3)];
+        const th = dither[brow | (px & 3)];
         const hv = rowH[k] + (rowH[k + 1] - rowH[k]) * f + (th - 0.5) * 0.5;
         const hp = hv < 0 ? 0 : hv > HUES - 1 ? HUES - 1 : hv | 0;
         let lv = rowD[k] + (rowD[k + 1] - rowD[k]) * f + th - 0.5;
@@ -200,7 +201,7 @@ export class Backdrop {
    * light it needs comes from off the screen or from behind something.
    */
   sample(dx: number, dy: number, dz: number, px: number, py: number): number {
-    const th = BAYER4[((py & 3) << 2) | (px & 3)];
+    const th = skyDither()[((py & 3) << 2) | (px & 3)];
     const hv = this.hue.sample(dx, dy, dz) * ((HUES - 1) / 255) + (th - 0.5) * 0.5;
     const hp = hv < 0 ? 0 : hv > HUES - 1 ? HUES - 1 : hv | 0;
     let lv = this.dens.sampleSmooth(dx, dy, dz) * ((LEVELS - 1) / 255) * (1 + worldBeat.bar * 0.045) + th - 0.5;
@@ -325,6 +326,8 @@ export class SpaceDust {
     const tx = -vx * 0.075 * streak, ty = -vy * 0.075 * streak;
     const ox = cam.tx - bx / 2, oy = cam.ty - by / 2, oz = -bz / 2;
     for (let i = 0; i < this.pts.length; i += 3) {
+      // (Only a share of the specks: render/look.ts.)
+      if (look.dust < 1 && ((i / 3) * 0.6180339887) % 1 >= look.dust) continue;
       const x = ox + ((((this.pts[i] - ox) % bx) + bx) % bx);
       const y = oy + ((((this.pts[i + 1] - oy) % by) + by) % by);
       const z = oz + this.pts[i + 2];

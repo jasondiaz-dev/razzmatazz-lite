@@ -3,6 +3,7 @@
  * made of the same crisp pixels as the world. Lowercase maps to uppercase.
  */
 import type { FrameBuffer } from '../render/framebuffer';
+import { look } from '../render/look';
 
 // Each glyph: 5 rows of 3 bits, top row first ("1" = ink).
 const SRC: Record<string, string> = {
@@ -246,6 +247,16 @@ export function shadeRect(fb: FrameBuffer, x: number, y: number, w: number, h: n
   if (y0 < 0) y0 = 0;
   if (x1 > W) x1 = W;
   if (y1 > H) y1 = H;
+  if (look.smooth) {
+    // (The smooth look, render/look.ts: an even 62% blend instead of the checker.)
+    const cr = (color & 255) * 159, cg = ((color >> 8) & 255) * 159, cb = ((color >> 16) & 255) * 159;
+    for (let yy = y0; yy < y1; yy++)
+      for (let i = yy * W + x0, e = yy * W + x1; i < e; i++) {
+        const c = px[i];
+        px[i] = 0xff000000 | ((((c >> 16) & 255) * 97 + cb) >> 8) << 16 | ((((c >> 8) & 255) * 97 + cg) >> 8) << 8 | (((c & 255) * 97 + cr) >> 8);
+      }
+    return;
+  }
   for (let yy = y0; yy < y1; yy++)
     for (let xx = x0 + ((yy + x0) & 1); xx < x1; xx += 2) px[yy * W + xx] = color;
 }

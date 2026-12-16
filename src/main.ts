@@ -106,6 +106,7 @@ import { PortWalk, WALK_AGAIN, WALK_FIRST, WALK_STARTER, type WalkDirection } fr
 import type { SceneContext } from './ui/baseScene';
 import type { DockPose, Ship, Station } from './game/world';
 import { SCENARIOS, scenarioByKey, startCombatTest, type Scenario } from './game/scenarios';
+import { LOOK_PRESETS, SceneRes, fillPass, fogPass, inkPass, look, lookFromUrl, lookStamp, sceneScale, setLook } from './render/look';
 
 const attachCapture = import.meta.env.DEV && new URLSearchParams(location.search).get('capture') === '1'
   ? (await import('./dev/capture')).attach : null;
@@ -117,6 +118,17 @@ const textCanvas = document.createElement('canvas');
 textCanvas.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;';
 canvas.after(textCanvas);
 const textCtx = textCanvas.getContext('2d')!;
+// The scene finer than the HUD (render/look.ts): the HUD's own pixels go on this layer over it.
+lookFromUrl();
+const hudCanvas = document.createElement('canvas');
+hudCanvas.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;image-rendering:pixelated;display:none;';
+canvas.after(hudCanvas);
+const hudCtx = hudCanvas.getContext('2d')!;
+const sceneRes = new SceneRes(hudCanvas);
+/** This frame's render time (from the framebuffer's reset to the picture shown), ms. */
+const lookStats = { renderMs: 0, sceneMs: 0 };
+/** The finer scene gave way for this session: the machine could not keep up (see finish()). */
+let fineGaveWay = false, slowAvg = 0, slowRun = 0;
 /**
  * The game as it was on screen when the pause menu opened (the pixels and the sharp text over them),
  * for a bug report's screenshot: what was under the menu, not the menu. Copied as the menu opens
@@ -132,6 +144,7 @@ function grabMenuFrame(): void {
   const c = menuFrame.getContext('2d')!;
   c.imageSmoothingEnabled = false;
   c.drawImage(canvas, 0, 0, tw, th);
+  if (hudShown) c.drawImage(hudCanvas, 0, 0, tw, th);
   c.imageSmoothingEnabled = true;
   c.drawImage(textCanvas, 0, 0, tw, th);
   menuFrameOk = true;
@@ -164,7 +177,7 @@ let sizeKey = '';
  */
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
-  const key = `${window.innerWidth}x${window.innerHeight}@${dpr}:${touchUi}`;
+  const key = `${window.innerWidth}x${window.innerHeight}@${dpr}:${touchUi}:${lookStamp}`;
   if (key === sizeKey && fb.width > 0) return;
   sizeKey = key;
   // By touch, inside the safe area (notches, rounded corners, the home bar); on a desktop, the whole window.
@@ -185,8 +198,34 @@ function resize(): void {
   textCanvas.style.width = canvas.style.width;
   textCanvas.style.height = canvas.style.height;
   fb.resize(W, H);
+  sceneRes.layout(W, H, pixelScale, sceneScale(devH, pixelScale, touchUi, fineGaveWay));
+  hudCanvas.style.left = canvas.style.left;
+  hudCanvas.style.top = canvas.style.top;
+  hudCanvas.style.width = canvas.style.width;
+  hudCanvas.style.height = canvas.style.height;
   // The screen changed shape: the landscape lock may now apply, or no longer (core/screen.ts).
   if (touchUi) lockLandscape();
+}
+
+let hudShown = false;
+/** Put the frame on screen: the one framebuffer, or the finer scene with the HUD's layer over it. */
+function show(): void {
+  const dpr = window.devicePixelRatio || 1;
+  const img = sceneRes.active ? sceneRes.hi : fb;
+  const scale = sceneRes.active ? sceneRes.scale : pixelScale;
+  if (canvas.width !== img.width || canvas.height !== img.height) {
+    canvas.width = img.width;
+    canvas.height = img.height;
+    canvas.style.width = `${(img.width * scale) / dpr}px`;
+    canvas.style.height = `${(img.height * scale) / dpr}px`;
+  }
+  if (sceneRes.active) {
+    sceneRes.present(fb, ctx, hudCtx);
+    hudShown = true;
+    return;
+  }
+  if (hudShown) { hudCtx.clearRect(0, 0, hudCanvas.width, hudCanvas.height); hudShown = false; }
+  ctx.putImageData(fb.image, 0, 0);
 }
 
 
@@ -913,6 +952,8 @@ async function boot(): Promise<void> {
   // Expose for debugging from the console.
   (window as unknown as Record<string, unknown>).razz = {
     world, rig, cam, fb, menu, journal, input, sound, sfx, gfx: gfxCache, pace: () => ({ every, vsync, cost: costS, frameNo }),
+    // The look (render/look.ts): razz.look('classic') or a knob list; razz.lookStats for the last frame's cost.
+    look: (spec = '') => { const l = setLook(spec); resize(); return { ...l }; }, lookStats, lookPresets: LOOK_PRESETS,
     // A second pilot in the world, flown by the world itself as a wingman (the multi-pilot world at work, before there is a network).
     addPilot: (o: Parameters<World['addPilot']>[0] = {}) => world.addPilot({ auto: 'wingman', ...o }),
     // The session this machine hosts or has joined, if any.
@@ -1096,7 +1137,7 @@ async function boot(): Promise<void> {
         intro.drawFb(fb, mp, now / 1000);
         intro.drawShips(fb, stacks, mp);
         sharpTextResolve(fb);
-        ctx.putImageData(fb.image, 0, 0);
+        show();
         sharpTextDraw(textCtx, pixelScale);
         intro.drawOverlay(textCtx, mp, now / 1000);
         if (intro.menuShown(mp)) titleMenu.draw(textCtx, mp, dtRaw, 0.6);
@@ -1131,7 +1172,7 @@ async function boot(): Promise<void> {
       drawCursor(fb, ptr);
       showPointer(false);
       sharpTextResolve(fb);
-      ctx.putImageData(fb.image, 0, 0);
+      show();
       sharpTextDraw(textCtx, pixelScale);
       // The logo zooming away over the first moments.
       if (intro.active) intro.drawOverlay(textCtx, mp, now / 1000);
@@ -1164,7 +1205,7 @@ async function boot(): Promise<void> {
       beginUi(ptr);
       walk.draw(fb, stacks);
       sharpTextResolve(fb);
-      ctx.putImageData(fb.image, 0, 0);
+      show();
       sharpTextDraw(textCtx, pixelScale);
       drawTurn();
       showPointer(false);
@@ -1184,7 +1225,7 @@ async function boot(): Promise<void> {
       beginUi(ptr);
       drawSimCard(fb, sim, now / 1000, touchUi);
       sharpTextResolve(fb);
-      ctx.putImageData(fb.image, 0, 0);
+      show();
       sharpTextDraw(textCtx, pixelScale);
       drawTurn();
       showPointer(false);
@@ -1214,7 +1255,7 @@ async function boot(): Promise<void> {
       debugMenu.draw(fb);
       drawCursor(fb, ptr);
       sharpTextResolve(fb);
-      ctx.putImageData(fb.image, 0, 0);
+      show();
       sharpTextDraw(textCtx, pixelScale);
       drawTurn();
       showPointer(false);
@@ -1405,6 +1446,11 @@ async function boot(): Promise<void> {
       helpPage = Math.min(helpPage, helpPages().length - 1);
       if (showHelp && clicked?.startsWith('help:')) helpPage = Number(clicked.slice(5)) || 0;
       if (input.pressed('KeyO')) outlines = !outlines;
+      if (import.meta.env.DEV && input.pressed('F8')) {
+        const names = Object.keys(LOOK_PRESETS), next = names[(names.indexOf(look.name) + 1) % names.length];
+        setLook(next);
+        padL.toast(`LOOK ${next.toUpperCase()}`);
+      }
       if (input.pressed('F3')) debug = !debug;
       if (input.pressed('KeyP') && !pausedMenu && !world.multiplayer) paused = !paused;
       if (input.pressed('F2')) world.tell(me, sharpTextToggle() ? 'SHARP TEXT' : 'PIXEL TEXT', hex(0x9aa4c8));
@@ -1721,8 +1767,18 @@ async function boot(): Promise<void> {
       }
       if (now < resumeUntil) drawPrompt(fb, 'RESUMED', undefined, Math.round(fb.height * 0.2));
       sharpTextResolve(fb);
-      ctx.putImageData(fb.image, 0, 0);
+      const fineFrame = sceneRes.active;
+      show();
       sharpTextDraw(textCtx, pixelScale);
+      lookStats.renderMs = performance.now() - tRender;
+      lookStats.sceneMs = sceneRes.sceneMs;
+      // The finer scene gives way, for the session, on a machine too slow for it: frames averaging over
+      // 14 ms for two seconds (the HUD-sized scene costs about 3/4 of that).
+      if (fineFrame && !fineGaveWay) {
+        slowAvg += (lookStats.renderMs - slowAvg) * 0.03;
+        slowRun = slowAvg > 14 ? slowRun + 1 : 0;
+        if (slowRun > 120) { fineGaveWay = true; sizeKey = ''; }
+      }
       // The logo zooming away over the first moments of the game.
       if (intro.active) intro.drawOverlay(textCtx, music.pos(), performance.now() / 1000);
       if (pausedMenu) pauseMenu.draw(textCtx, music.pos(), dtRaw, 0.36);
@@ -1738,6 +1794,7 @@ async function boot(): Promise<void> {
     // The hit-stop: after a kill of her own the PICTURE holds for a few frames (the canvas keeps the last one). Only the
     // picture: the world, the session and the sound have all been stepped above, and go on.
     if (juice.stop.held(performance.now())) { input.endFrame(); return; }
+    const tRender = performance.now();
     fb.beginFrame();
     sharpTextBegin(fb);
     // Aboard a boarded warship: the interior is the whole picture.
@@ -1780,6 +1837,8 @@ async function boot(): Promise<void> {
       finish();
       return;
     }
+    // The scene into a finer buffer than the HUD's where the screen allows (render/look.ts).
+    sceneRes.begin(fb, cam);
     stackStats.instances = 0;
     stackStats.splats = 0;
     gfx.backdrop.begin(cam);
@@ -1843,6 +1902,8 @@ async function boot(): Promise<void> {
       // (Stations, the gate and great hulls are landmarks: they still show across the spread layout's wider gaps.)
       const size = inst.model.radius * inst.scale;
       if (zc - size > (size >= LANDMARK ? maxDepth * world.layout : maxDepth)) continue;
+      // (Asteroids smaller than look.rocks HUD pixels across are left out: specks, not rocks.)
+      if (look.rocks > 0 && inst.model.rhythm === 'ore' && 2 * size * cam.zoom / Math.max(1e-3, 1 + cam.k * zc) < look.rocks * (sceneRes.active ? sceneRes.r : 1)) continue;
       if (stacks.visible(inst)) {
         const active = maneuvers.get(inst);
         if (active) stacks.draw(inst, maneuverLight(active[1]));
@@ -1856,6 +1917,8 @@ async function boot(): Promise<void> {
     if (seated) seat.drawOwn(stacks, pl0, fineBow?.bowCut ?? null);
     if (fineBow) cockpitMesh.drawBow(fineBow, seat, pl0, stacks, world.shields, world.time);
 
+    // (Pinholes in the hulls filled before anything else is drawn into them: render/look.ts.)
+    if (look.fill) fillPass(fb);
     const pl = p;
     let hx = fb.width / 2, hy = fb.height / 2, shipPx = 40;
     if (pl.alive && projectPoint(cam, pl.x, pl.y, pl.z, proj)) { hx = proj.sx; hy = proj.sy; shipPx = pl.length * proj.scale; }
@@ -1877,7 +1940,7 @@ async function boot(): Promise<void> {
       dust.draw(fb, cam, juice.boost, p.vx, p.vy);
       if (juice.boost > 0.02) streaks.draw(fb, cam, juice.boost, p.vx, p.vy);
     }
-    if (outlines) outlinePass(fb, cam);
+    if (outlines) { if (look.ink) inkPass(fb, cam); else outlinePass(fb, cam); }
 
     world.particles.draw(fb, cam);
     const dock = me.dockSeq;
@@ -1913,6 +1976,8 @@ async function boot(): Promise<void> {
     else {
       gfx.backdrop.drawSky(fb, cam);
       gfx.backdrop.drawStars(fb, cam, performance.now() / 1000);
+      // (The open sky dimmed a little, so what is in front of it stands out: render/look.ts.)
+      fogPass(fb, look.fog);
       // The star's disc where the sky is still open, then its glare over whatever is in front.
       gfx.sun.drawBody(fb, cam, performance.now() / 1000);
       gfx.sun.drawGlare(fb, cam, performance.now() / 1000);
@@ -1936,12 +2001,13 @@ async function boot(): Promise<void> {
     // The arcs the pilot's fixed guns can bear on: a dotted line either side of the nose, out where the
     // shots go (the widest bright, a narrower gun's sparser and dimmer).
     const arcs = me.gunArcs;
+    let arcN = 0;
     if (arcs.length && pl.alive && !me.berthed && fpw < 0.5 && aimOn) {
       arcs.forEach((arc, k) => {
         const c = hex(k > 0 ? 0x2c4a5e : me.aimInArc ? 0x3a6a8a : 0xff7a3a);
         for (const side of [-1, 1]) {
           const a = pl.heading + side * arc;
-          for (let r = pl.half + 26; r <= pl.half + (k > 0 ? 110 : 150); r += k > 0 ? 14 : 9)
+          for (let r = pl.half + 26; r <= pl.half + (k > 0 ? 110 : 150); r += (k > 0 ? 14 : 9) / Math.max(0.1, look.arcs))
             if (projectPoint(cam, pl.x + Math.sin(a) * r, pl.y + Math.cos(a) * r, pl.z, proj)) {
               const x = Math.round(proj.sx), y = Math.round(proj.sy);
               if (x >= 0 && y >= 0 && x < fb.width && y < fb.height) fb.color[y * fb.width + x] = c;
@@ -1956,6 +2022,7 @@ async function boot(): Promise<void> {
       const dot = (x: number, y: number, c: number): void => {
         if (!projectPoint(cam, x, y, pl.z, proj)) return;
         const sx = Math.round(proj.sx), sy = Math.round(proj.sy);
+        if (look.arcs < 1 && Math.floor(++arcN * look.arcs) === Math.floor((arcN - 1) * look.arcs)) return;
         if (sx >= 0 && sy >= 0 && sx < fb.width && sy < fb.height) fb.color[sy * fb.width + sx] = c;
       };
       for (const m of pl.mounts) {
@@ -1981,6 +2048,7 @@ async function boot(): Promise<void> {
       const dot = (x: number, y: number, c: number): void => {
         if (!projectPoint(cam, x, y, pl.z, proj)) return;
         const sx = Math.round(proj.sx), sy = Math.round(proj.sy);
+        if (look.arcs < 1 && Math.floor(++arcN * look.arcs) === Math.floor((arcN - 1) * look.arcs)) return;
         if (sx >= 0 && sy >= 0 && sx < fb.width && sy < fb.height) fb.color[sy * fb.width + sx] = c;
       };
       // Each battery's guns, gathered round the mean of their bearings: the widest reach either side.
@@ -2081,6 +2149,7 @@ async function boot(): Promise<void> {
       cutFade = Math.max(0, cutFade - dtRaw * 2.4);
     }
 
+    sceneRes.end(fb, cam);
     // ---- HUD -----------------------------------------------------------------------------
     let lockX = 0, lockY = 0, locked = false;
     const lockShip = me.lockOn;
@@ -2485,7 +2554,7 @@ async function boot(): Promise<void> {
   (window as unknown as Record<string, unknown>).razzStep = (n = 1, dtMs = 16.7) => {
     for (let i = 0; i < n; i++) tick(last + dtMs);
   };
-  if (import.meta.env.DEV) attachCapture?.(() => world, rig, canvas, textCanvas);
+  if (import.meta.env.DEV) attachCapture?.(() => world, rig, canvas, textCanvas, hudCanvas);
   requestAnimationFrame(loop);
   // Play reports (net/pulse.ts): ready now, and what the game is doing at each beat.
   startPulse(() => ({

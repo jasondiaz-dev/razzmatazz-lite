@@ -120,7 +120,7 @@ async function tap(code: string, frames = 2): Promise<void> {
   try { await step(frames); } finally { key(code, false); }
 }
 
-export function attach(world: () => World, rig: CameraRig, screen: HTMLCanvasElement, hud: HTMLCanvasElement): void {
+export function attach(world: () => World, rig: CameraRig, screen: HTMLCanvasElement, hud: HTMLCanvasElement, layer?: HTMLCanvasElement): void {
   const output = document.createElement('canvas');
   output.width = 1920;
   output.height = 1080;
@@ -129,6 +129,8 @@ export function attach(world: () => World, rig: CameraRig, screen: HTMLCanvasEle
 
   async function grab(name: string): Promise<void> {
     ctx.drawImage(screen, 0, 0, output.width, output.height);
+    // (The HUD's pixels over a finer scene: render/look.ts.)
+    if (layer && layer.style.display !== 'none') ctx.drawImage(layer, 0, 0, output.width, output.height);
     ctx.drawImage(hud, 0, 0, output.width, output.height);
     const blob = await new Promise<Blob>((resolve, reject) => {
       output.toBlob((png) => png ? resolve(png) : reject(new Error('PNG encoding failed.')), 'image/png');
