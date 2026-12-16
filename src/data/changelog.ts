@@ -29,7 +29,19 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-16',
+    name: 'Docking refusals',
+    changed: [
+      'Coming in to a port too fast to dock, the HUD now tells you to slow down, as it does at the jump gate.',
+    ],
+    fixed: [
+      'Near a port that will not take you because its people count you hostile, the HUD now says so. Before, the dock prompt just never appeared.',
+      'A ship waiting in a full port\'s queue is now turned away if that port\'s people turn hostile, instead of being docked anyway.',
+    ],
+  },
+  {
+    date: '2026-12-16',
     name: 'A calmer picture',
+    build: 'Dh3m7v1I',
     changed: [
       'Space looks calmer: ship hulls are shaded in smooth bands instead of speckles, and every ship has a dark outline, even far away.',
       'On most desktop screens, ships and space are drawn with finer pixels, so edges are smoother. The HUD stays the same size. If your computer cannot keep up, the game goes back to the old pixel size by itself.',
