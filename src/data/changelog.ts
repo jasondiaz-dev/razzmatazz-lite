@@ -29,7 +29,21 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-16',
+    name: 'A calmer picture',
+    changed: [
+      'Space looks calmer: ship hulls are shaded in smooth bands instead of speckles, and every ship has a dark outline, even far away.',
+      'On most desktop screens, ships and space are drawn with finer pixels, so edges are smoother. The HUD stays the same size. If your computer cannot keep up, the game goes back to the old pixel size by itself.',
+      'Less clutter: fewer dust specks, no lens-flare rings from the sun, no tiny asteroid specks, a darker sky behind the ships and fewer dots in the gun arcs.',
+      'The sun\'s glare, the sky\'s glow and the panel backgrounds of the HUD and menus are smooth instead of checkered.',
+    ],
+    fixed: [
+      'Big ships no longer show black pinholes in their hulls.',
+    ],
+  },
+  {
+    date: '2026-12-16',
     name: 'Braking out of warp',
+    build: 'D4Kiys46',
     changed: [
       'Big ships now come out of warp slow enough to stop at the station, instead of coasting a long way past it.',
     ],
