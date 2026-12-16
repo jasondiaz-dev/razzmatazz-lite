@@ -34,8 +34,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Coming in to a port too fast to dock, the HUD now tells you to slow down, as it does at the jump gate.',
     ],
     fixed: [
-      'Near a port that will not take you because its people count you hostile, the HUD now says so. Before, the dock prompt just never appeared.',
-      'A ship waiting in a full port\'s queue is now turned away if that port\'s people turn hostile, instead of being docked anyway.',
+      'The HUD now says when a port will not let you dock because its people count you hostile.',
+      'A ship waiting in a full port\'s queue is now turned away if the port\'s people turn hostile, not docked anyway.',
     ],
   },
   {
@@ -43,9 +43,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     name: 'A calmer picture',
     build: 'Dh3m7v1I',
     changed: [
-      'Space looks calmer: ship hulls are shaded in smooth bands instead of speckles, and every ship has a dark outline, even far away.',
-      'On most desktop screens, ships and space are drawn with finer pixels, so edges are smoother. The HUD stays the same size. If your computer cannot keep up, the game goes back to the old pixel size by itself.',
-      'Less clutter: fewer dust specks, no lens-flare rings from the sun, no tiny asteroid specks, a darker sky behind the ships and fewer dots in the gun arcs.',
+      'Space looks calmer: ship hulls are shaded in smooth bands instead of speckles.',
+      'Every ship has a dark outline, even far away.',
+      'On most desktop screens, ships and space are drawn with finer pixels, so edges are smoother.',
+      'The HUD stays the same size.',
+      'If your computer cannot keep up, the game goes back to the old pixel size by itself.',
+      'Less clutter: fewer dust specks, no lens-flare rings from the sun and no tiny asteroid specks.',
+      'A darker sky behind the ships, and fewer dots in the gun arcs.',
       'The sun\'s glare, the sky\'s glow and the panel backgrounds of the HUD and menus are smooth instead of checkered.',
     ],
     fixed: [
