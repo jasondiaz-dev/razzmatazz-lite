@@ -5,6 +5,15 @@
  *     the drive drops her out and eased ahead, is offered the dock by the time her bow is over the station's middle,
  *     and Enter docks her;
  *   - a dreadnought lying alongside a station is offered it once her keel is in range, and not before;
+ *   - every hull class, warped in to each of those stations and left alone, comes to rest there offered the dock (the
+ *     drive lets her out no faster than her own drag sheds over WARP_GLIDE: a heavy hull no longer coasts on past it),
+ *     and the light hulls still come out at the drive's 260; at rest she has arrived for a story beat that asks her to
+ *     fly there (and docked there, wherever her berth, she is there);
+ *   - a dreadnought warped to the jump gate (or to a story objective there) from every 15 degrees round it comes to
+ *     rest short of it, never knocked back off its posts;
+ *   - escorting a freighter in a battlecruiser, carrier or dreadnought, the convoy jump to its port: the freighter makes
+ *     port past her (a merchant making port slips under a big hull lying over the docking ring), and with a dreadnought
+ *     lying broadside across the ring just out of dock range, the freighter coming from her far side gets in past her;
  *   - (co-op: the host takes a guest's dock request from as far out: tools/mp/net.ts, "Docking points".)
  *
  *   npm run test:dockreach
@@ -16,7 +25,8 @@ import { StackRenderer } from '../../src/render/stack';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
 import { World, type Pilot, type Ship, type Station } from '../../src/game/world';
-import { C_DREADNOUGHT, CLASSES, R_HELIOS } from '../../src/game/races';
+import { C_BATTLECRUISER, C_CARRIER, C_DREADNOUGHT, CLASSES, R_HELIOS } from '../../src/game/races';
+import type { Mission } from '../../src/game/economy';
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
@@ -116,6 +126,8 @@ for (let cls = 0; cls < CLASSES.length; cls++) {
     w.beginDock(me, st);
     tick(w, 60, () => me.docked === st, () => quiet(w));
     if (me.docked !== st) bad.push(`${name}: offered the dock, but Enter did not dock her (${me.messages.slice(-1).map((m) => m.text).join('')})`);
+    // (Docked there, she is there for a story beat that asks her to fly to it: wherever her berth is.)
+    else if (w.distanceTo(name, 'station') !== 0) bad.push(`${name}: docked, but ${w.distanceTo(name, 'station').toFixed(0)} from it for the story`);
   }
   check(bad.length === 0, `${CLASSES[cls].name} (${(world(cls).host.ship.half * 2).toFixed(0)} long): offered the dock at all ${names.length} stations with her bow short of the middle, and docks${bad.length ? `: ${bad.join('; ')}` : ` (prompt at least ${shortest.toFixed(0)} out)`}`);
 }
@@ -135,6 +147,159 @@ console.log('\nA dreadnought alongside OUTPOST KORREX:');
   // In line, her bow ${(r + 30).toFixed(0)} short: not offered (her length does not reach past her bow).
   check(!offered(st.x, st.y - p.half - r - 30, 0), `in line, bow ${(r + 30).toFixed(0)} short of the middle: not offered`);
   check(offered(st.x, st.y - p.half - r + 30, 0), `in line, bow ${(r - 30).toFixed(0)} short of the middle: offered`);
+}
+
+// ---- 3. warped in and left alone: the drive brings her to rest at the station ------------------------------------
+console.log('\nWarped in from the gate and left alone (no thrust, no steering):');
+/** Warp `me` to nav-list target `t` and leave her be: her speed coming out, and once at rest (or after a minute) where she lies. */
+function coastIn(w: World, me: Pilot, label: string, kind: string): { exit: number; rest: boolean; jumped: boolean; back: number } | string {
+  const p = me.ship, sector = w.sectorIndex;
+  const t = w.warpTargets(me).find((q) => q.kind === kind && q.label === label);
+  if (!t) return `${label}: not on the nav list`;
+  w.startWarp(me, t);
+  if (me.warp.phase === 0) return `${label}: no warp (${w.warpBlock(me, t)})`;
+  let exit = NaN;
+  const hands = (): void => { quiet(w); me.steerCmd.steer = 0; me.steerCmd.thrust = 0; };
+  tick(w, 90, () => {
+    if (me.warp.phase === 4 && Number.isNaN(exit)) exit = p.speed;
+    return me.warp.phase === 0;
+  }, hands);
+  if (Number.isNaN(exit)) return `${label}: never dropped out of warp`;
+  // (back: the most she was ever going astern, along her heading: knocked back off something in her way.)
+  let back = 0;
+  tick(w, 60, () => {
+    back = Math.max(back, -(p.vx * Math.sin(p.heading) + p.vy * Math.cos(p.heading)));
+    return p.speed < 3 || w.sectorIndex !== sector || w.jump.phase !== 0;
+  }, hands);
+  return { exit, rest: p.speed < 3, jumped: w.sectorIndex !== sector || w.jump.phase !== 0, back };
+}
+/** The hulls whose own drag already sheds the drive's 260 well inside the station's dock range: they come out as fast as ever. */
+const LIGHT = new Set(['fighter', 'shuttle', 'transport', 'frigate']);
+for (let cls = 0; cls < CLASSES.length; cls++) {
+  const bad: string[] = [];
+  let slowest = Infinity, fastest = 0, past = -Infinity;
+  for (const name of names) {
+    const w = world(cls), me = w.host, p = me.ship;
+    const st = w.stations.find((q) => q.def.name === name)!;
+    const g = w.gate;
+    put(p, g.x + g.nx * 1600, g.y + g.ny * 1600, Math.atan2(g.nx, g.ny));
+    w.update(DT);
+    const r = coastIn(w, me, name, 'station');
+    if (typeof r === 'string') { bad.push(r); continue; }
+    slowest = Math.min(slowest, r.exit);
+    fastest = Math.max(fastest, r.exit);
+    past = Math.max(past, -bowShort(p, st));
+    if (!r.rest) bad.push(`${name}: still under way after a minute (${p.speed.toFixed(0)})`);
+    // At rest, the station is in her dock range and she is offered it: she did not sail on past.
+    else if (me.dockPrompt !== st) bad.push(`${name}: at rest ${w.keelDist(p, st.x, st.y).toFixed(0)} from the station by her keel (dock range ${st.dockRange.toFixed(0)}), bow ${(-bowShort(p, st)).toFixed(0)} past its middle, not offered the dock`);
+    // A story beat that asks her to fly there counts her arrived inside 160 of the ring (story.ts, trigger 'station').
+    else if (w.distanceTo(name, 'station') >= 160) bad.push(`${name}: at rest, but ${w.distanceTo(name, 'station').toFixed(0)} from the ring for the story (arrived inside 160)`);
+    if (LIGHT.has(CLASSES[cls].key) && r.exit < 250) bad.push(`${name}: a light hull, came out at ${r.exit.toFixed(0)}, not the drive's 260`);
+  }
+  check(bad.length === 0, `${CLASSES[cls].name}: came out at ${slowest.toFixed(0)}${fastest - slowest > 1 ? `-${fastest.toFixed(0)}` : ''}, and at each of the ${names.length} stations came to rest offered the dock and arrived for the story${Number.isFinite(past) ? ` (bow at most ${past.toFixed(0)} past a station's middle)` : ''}${bad.length ? `: ${bad.join('; ')}` : ''}`);
+}
+
+// ---- 4. the gate: a heavy hull stops short of it, clear of its posts, from every side ------------------------------
+// (Its posts stand either side of the opening: a broad hull coming at it edge-on, 90 degrees off its axis, is the one
+// they could catch.)
+console.log('\nA dreadnought warped to the jump gate from every 15 degrees round it, and left alone:');
+// (By the nav list's JUMP GATE, and by a story objective at the gate: a beat played in another sector points there.)
+for (const entry of ['JUMP GATE', 'OBJECTIVE: GATE TO THE NEXT SECTOR']) {
+  const bad: string[] = [];
+  let nearest = Infinity;
+  for (let deg = -180; deg < 180; deg += 15) {
+    const w = world(C_DREADNOUGHT), me = w.host, p = me.ship, g = w.gate;
+    if (entry !== 'JUMP GATE') (w as any).objectivePos = () => ({ label: 'GATE TO THE NEXT SECTOR', x: g.x, y: g.y });
+    const a = (deg * Math.PI) / 180, dx = g.nx * Math.cos(a) - g.ny * Math.sin(a), dy = g.nx * Math.sin(a) + g.ny * Math.cos(a);
+    put(p, g.x + dx * 3200, g.y + dy * 3200, Math.atan2(-dx, -dy));
+    w.update(DT);
+    const r = coastIn(w, me, entry, entry === 'JUMP GATE' ? 'gate' : 'objective');
+    if (typeof r === 'string') { bad.push(`${deg} deg: ${r}`); continue; }
+    // (Her bow along her heading, short of the gate's middle: positive.)
+    const short = (g.x - p.x) * Math.sin(p.heading) + (g.y - p.y) * Math.cos(p.heading) - p.half;
+    nearest = Math.min(nearest, short);
+    if (r.jumped) bad.push(`${deg} deg: drifted into the gate and jumped`);
+    else if (r.back > 1) bad.push(`${deg} deg: knocked back at ${r.back.toFixed(1)} (into a post)`);
+    else if (!r.rest || short <= 0) bad.push(`${deg} deg: ${r.rest ? 'at rest' : 'still under way'}, bow ${short.toFixed(0)} short of the gate's middle`);
+  }
+  check(bad.length === 0, `by ${entry}: came to rest short of the gate from all 24 bearings, never knocked back (bow at least ${nearest.toFixed(0)} short)${bad.length ? `: ${bad.join('; ')}` : ''}`);
+}
+
+// ---- 5. a convoy jump: the freighter she brought makes port past her ----------------------------------------------
+console.log('\nEscorting a freighter in a heavy hull, the convoy jump to her port, then left alone:');
+for (const cls of [C_BATTLECRUISER, C_CARRIER, C_DREADNOUGHT]) {
+  const bad: string[] = [];
+  let slowest = 0;
+  // (From one station to another: each of ORIGIN REACH's ports is someone's destination.)
+  const routes = [[1, 0], [0, 1], [3, 2], [1, 2], [2, 3], [2, 4], [4, 5], [5, 6], [6, 7], [7, 0]];
+  for (const [ai, bi] of routes) {
+    const w = world(cls), me = w.host, p = me.ship;
+    const ports = w.stations.filter((q) => q.lawful && !q.planet);
+    const a = ports[ai], b = ports[bi];
+    if (!a || !b) { bad.push(`route ${ai}-${bi}: no such ports`); continue; }
+    const m: Mission = { kind: 'escort', title: 'ESCORT', sector: w.sectorIndex, giver: w.stations.indexOf(a), target: w.stations.indexOf(b), good: 0, qty: 0, count: 0, progress: 0, reward: 500, standing: 2, done: false, failed: false };
+    a.missions.push(m);
+    w.acceptMission(me, a, a.missions.length - 1);
+    const f = w.ships.find((q) => q.alive && q.escortOf === m);
+    if (!f) { bad.push(`${a.def.name} to ${b.def.name}: no freighter`); continue; }
+    f.ambushes = 9; // (no ambush on the way: this is about the arrival)
+    put(p, f.x - 400 - p.half, f.y, Math.atan2(b.x - f.x, b.y - f.y));
+    const calm = (): void => {
+      const h = w as any;
+      h.raidTimer = h.distressTimer = h.trafficTimer = 1e9;
+      w.bugs.ambient = false;
+      for (const q of w.ships) if (!q.pilot && q !== f) q.alive = false;
+      for (const q of [p, f]) if (q.alive) { q.hull = q.hullMax; q.shield = q.shieldMax; }
+      me.steerCmd.steer = 0; me.steerCmd.thrust = 0;
+    };
+    w.update(DT);
+    const t = w.warpTargets(me).find((q) => q.label === `CONVOY TO ${b.def.name}`);
+    if (!t) { bad.push(`${a.def.name} to ${b.def.name}: no convoy jump on the nav list`); continue; }
+    w.startWarp(me, t);
+    if (me.warp.phase === 0) { bad.push(`${a.def.name} to ${b.def.name}: no warp (${w.warpBlock(me, t)})`); continue; }
+    tick(w, 90, () => me.warp.phase === 4, calm);
+    const took = tick(w, 60, () => m.done || m.failed, calm);
+    if (!m.done) bad.push(`${a.def.name} to ${b.def.name}: ${m.failed ? 'failed' : `not in port after a minute (freighter ${f.alive ? Math.hypot(f.x - b.x, f.y - b.y).toFixed(0) : 'gone'} from it, dock range ${b.dockRange.toFixed(0)})`}`);
+    else slowest = Math.max(slowest, took);
+  }
+  check(bad.length === 0, `${CLASSES[cls].name}: on all ${routes.length} routes the freighter made port${bad.length ? `: ${bad.join('; ')}` : ` (within ${slowest.toFixed(0)} s of the drop)`}`);
+}
+
+// ---- 6. lying across the ring: the freighter she is escorting gets in past her ------------------------------------
+// (An escorted freighter makes for the docking ring itself: a free trader might put in at one of the outer pads instead.)
+console.log('\nA dreadnought lying broadside across KESTREL HAVEN\'s docking ring, her keel just outside its dock range:');
+{
+  const bad: string[] = [];
+  let made = 0, tried = 0;
+  // (Coming in from out on the far side of her, where she lies between the freighter and the station.)
+  for (const deg of [45, 90, 135]) for (const keel of [0, 20, 60]) {
+    const w = world(C_DREADNOUGHT), me = w.host, p = me.ship;
+    const ports = w.stations.filter((q) => q.lawful && !q.planet);
+    const st = ports.find((q) => q.def.name === 'KESTREL HAVEN')!, from = ports.find((q) => q !== st)!;
+    const m: Mission = { kind: 'escort', title: 'ESCORT', sector: w.sectorIndex, giver: w.stations.indexOf(from), target: w.stations.indexOf(st), good: 0, qty: 0, count: 0, progress: 0, reward: 500, standing: 2, done: false, failed: false };
+    from.missions.push(m);
+    w.acceptMission(me, from, from.missions.length - 1);
+    const f = w.ships.find((q) => q.alive && q.escortOf === m);
+    if (!f) { bad.push(`${deg} deg: no freighter`); continue; }
+    f.ambushes = 9;
+    const at = { x: st.x + st.dockRange + keel, y: st.y };
+    const b = (deg * Math.PI) / 180, R = 1100;
+    put(f, st.x + Math.sin(b) * R, st.y + Math.cos(b) * R, b + Math.PI);
+    tried++;
+    let nearest = Infinity;
+    const t = tick(w, 60, () => m.done || m.failed, () => {
+      const h = w as any;
+      h.raidTimer = h.distressTimer = h.trafficTimer = 1e9;
+      w.bugs.ambient = false;
+      for (const q of w.ships) if (!q.pilot && q !== f) q.alive = false;
+      put(p, at.x, at.y, 0);
+      me.steerCmd.steer = 0; me.steerCmd.thrust = 0;
+      if (f.alive) nearest = Math.min(nearest, Math.hypot(f.x - st.x, f.y - st.y));
+    });
+    if (m.done) made++;
+    else bad.push(`keel ${(st.dockRange + keel).toFixed(0)} out, freighter from ${deg} deg: ${m.failed ? 'failed' : `not in after ${t.toFixed(0)} s`} (nearest ${nearest.toFixed(0)}, dock range ${st.dockRange.toFixed(0)}${f.holding || f.lagging ? ', waiting for her escort' : ''})`);
+  }
+  check(bad.length === 0, `${made} of ${tried} escorted freighters from her far side made port past her${bad.length ? `: ${bad.join('; ')}` : ''}`);
 }
 
 if (failures) { console.error(`\n${failures} FAILED`); process.exit(1); }

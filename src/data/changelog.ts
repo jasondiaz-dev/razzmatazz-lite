@@ -29,7 +29,20 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-16',
+    name: 'Braking out of warp',
+    changed: [
+      'Big ships now come out of warp slow enough to stop at the station, instead of coasting a long way past it.',
+    ],
+    fixed: [
+      'A big ship warping to the jump gate no longer drifts into its side posts and bounces off.',
+      'A freighter making port now slips under a big ship lying over the dock, instead of being pinned against her.',
+      'A story step that sends you to a station counts a big ship there once her bow is, or once she has docked.',
+    ],
+  },
+  {
+    date: '2026-12-16',
     name: 'Docking big ships',
+    build: 'ETcDN2Sr',
     fixed: [
       'Big ships now get the dock prompt when their bow reaches a station, not only with it under their middle.',
     ],

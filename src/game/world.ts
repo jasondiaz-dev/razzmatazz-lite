@@ -787,6 +787,13 @@ const MASS_LOCK = 2600;
  * still get away from a fight, but not quickly. (Hits while it charges do not set it back.)
  */
 const WARP_HOT = 12;
+/**
+ * The drive drops a ship out with no more speed than her own drag sheds over this far, so she comes to rest about
+ * this far on from where it put her: at a station, with her bow well inside its dock range. The light hulls shed the
+ * drive's 260 inside it and come out as fast as ever; a heavy hull, which would have coasted on a thousand units and
+ * more, past the station (or into the gate's posts), comes out slower and stops there.
+ */
+const WARP_GLIDE = 330;
 /** World units one unit of warp fuel carries a ship (spread with the layout: a trip costs what it did). */
 const FUEL_RANGE = 3200 * SPREAD;
 /**
@@ -2311,6 +2318,7 @@ export class World implements StoryHost {
   warpTargets(pilot: Pilot): WarpTarget[] {
     const out: WarpTarget[] = [];
     const stationStop = (st: Station) => st.dockRange + 140;
+    const atGate = (q: { x: number; y: number }) => !this.surface && q.x === this.gate.x && q.y === this.gate.y;
     const planetStop = (r: number) => r * 0.6;
     // Escorting: her destination comes first (in convoy range it is a convoy jump; any other target takes her too).
     const esc = this.escortOfPilot(pilot), cd = esc ? this.convoyDest(esc) : null;
@@ -2320,13 +2328,13 @@ export class World implements StoryHost {
       // (A planet is the planet, not the hidden port at its middle: the drive stops over its disc.)
       const st = this.stations.find((q) => q.def.name === obj.label && !q.planet);
       const pl = this.sector.planets.find((q) => q.name === obj.label);
-      const stop = st ? stationStop(st) : pl ? planetStop(pl.r) : 900;
+      const stop = st ? stationStop(st) : pl ? planetStop(pl.r) : atGate(obj) ? this.gateStop(pilot) : 900;
       out.push({ label: `OBJECTIVE: ${obj.label}`, x: obj.x, y: obj.y, stop, kind: 'objective' });
     }
     const job = pilot.tracked ? jobPos(this, pilot, pilot.tracked) : null;
     if (job) out.push({ label: `JOB: ${job.label}`, x: job.x, y: job.y, stop: 650, kind: 'objective' });
     // (On a planet's surface there is no gate; its cities are the stations. The drive will not fold air, but the list is the chart's.)
-    if (!this.surface) out.push({ label: 'JUMP GATE', x: this.gate.x, y: this.gate.y, stop: 900, kind: 'gate' });
+    if (!this.surface) out.push({ label: 'JUMP GATE', x: this.gate.x, y: this.gate.y, stop: this.gateStop(pilot), kind: 'gate' });
     for (const st of this.stations) if (st.lawful && !st.planet) out.push({ label: st.city ? `${st.def.name} (CITY)` : st.def.name, x: st.x, y: st.y, stop: stationStop(st), kind: 'station' });
     for (const pl of this.sector.planets) out.push(this.planetTarget(pilot, pl));
     for (const w of this.wrecks) if (this.wreckKnown(w)) out.push({ label: w.label, x: w.x, y: w.y, stop: w.half + 450, kind: 'planet' });
@@ -2334,6 +2342,14 @@ export class World implements StoryHost {
     const ti = this.titanHere();
     if (ti) out.push({ label: ti.label, x: ti.x, y: ti.y, stop: ti.half + 2600, kind: 'planet' });
     return out;
+  }
+
+  /**
+   * How far short of the jump gate the drive stops a pilot (the nav list's entry, a story objective at the gate, the
+   * sector map's): short of it by her width as well, so a broad hull coming at it edge-on rests clear of its posts.
+   */
+  gateStop(pilot: Pilot): number {
+    return 900 + pilot.ship.rad;
   }
 
   /**
@@ -2598,8 +2614,8 @@ export class World implements StoryHost {
         p.x = ax;
         p.y = ay;
         p.heading = want;
-        // She drops out still carrying speed, and bleeds it off over the arrival.
-        const v = Math.max(topSpeed(p.def), 260);
+        // She drops out still carrying speed, and bleeds it off over the arrival: no more than her drag sheds over WARP_GLIDE.
+        const v = Math.min(Math.max(topSpeed(p.def), 260), p.def.drag * WARP_GLIDE);
         p.vx = Math.sin(want) * v;
         p.vy = Math.cos(want) * v;
         if (c) {
@@ -2608,8 +2624,9 @@ export class World implements StoryHost {
           c.x = clamp(p.x + Math.cos(want) * side - Math.sin(want) * back, 200, this.span - 200);
           c.y = clamp(p.y - Math.sin(want) * side - Math.cos(want) * back, 200, this.span - 200);
           c.heading = want;
-          c.vx = Math.sin(want) * Math.min(v, Math.max(topSpeed(c.def), 200));
-          c.vy = Math.cos(want) * Math.min(v, Math.max(topSpeed(c.def), 200));
+          const cv = Math.min(v, Math.max(topSpeed(c.def), 200), c.def.drag * WARP_GLIDE);
+          c.vx = Math.sin(want) * cv;
+          c.vy = Math.cos(want) * cv;
           c.lagging = false;
           c.holding = false;
           if (cut >= 0) {
@@ -3079,6 +3096,12 @@ export class World implements StoryHost {
       if (o === c || !o.alive || o.length > c.length || (o.length === c.length && o.inst.id <= c.inst.id)) continue;
       if (this.sheltered(o)) continue;
       if (Math.abs(o.x - c.x) > reach + o.half || Math.abs(o.y - c.y) > reach + o.half) continue;
+      // A merchant making port passes under a big hull lying over the station's docking ring (one waiting there for
+      // the dock, or the escort that brought her): pushed off, she would sit against her side and never get in. (Near
+      // enough to her port to be pressed against the far side of a hull lying across the ring.)
+      const port = o.role === ROLE_MERCHANT ? this.convoyDest(o) : null;
+      if (port && this.keelDist(c, port.x, port.y) < port.dockRange + c.rad
+        && Math.hypot(port.x - o.x, port.y - o.y) < port.dockRange + 2 * c.rad + o.rad) continue;
       const t = clamp((o.x - c.x) * fx + (o.y - c.y) * fy, -c.half, c.half);
       let nx = o.x - (c.x + fx * t), ny = o.y - (c.y + fy * t);
       const l = Math.hypot(nx, ny) || 1;
@@ -6823,6 +6846,7 @@ export class World implements StoryHost {
       }
       return best;
     }
+    if (kind === 'station' && this.host.docked?.def.name === name) return 0;
     return this.distanceFrom(this.host.ship, name, kind);
   }
 
@@ -6832,11 +6856,14 @@ export class World implements StoryHost {
     return this.wrecks.find((w) => w.massive && w.label === `WRECK OF THE ${name}`);
   }
 
-  /** Distance from a ship to a station's docking ring, a wreck or a planet's approach. */
+  /**
+   * Distance from a ship to a station's docking ring (from her keel, as the dock range is: a big hull is there once
+   * her bow is), a wreck or a planet's approach.
+   */
   private distanceFrom(p: Ship, name: string, kind: 'station' | 'planet'): number {
     if (kind === 'station') {
       const st = this.stations.find((s) => s.def.name === name);
-      if (st) return Math.max(0, Math.hypot(st.x - p.x, st.y - p.y) - st.dockRange);
+      if (st) return Math.max(0, this.keelDist(p, st.x, st.y) - st.dockRange);
       const wreck = this.massiveWreckTarget(name);
       return wreck ? this.hullDist(wreck, p.x, p.y) : Infinity;
     }

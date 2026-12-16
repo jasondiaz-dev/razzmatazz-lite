@@ -370,7 +370,7 @@ export class SectorMap {
   private targetOf(world: World, key: string): WarpTarget | null {
     const [kind, arg] = key.split(':');
     const i = +arg;
-    if (kind === 'gate') return { label: 'JUMP GATE', x: world.gate.x, y: world.gate.y, stop: 900, kind: 'gate' };
+    if (kind === 'gate') return { label: 'JUMP GATE', x: world.gate.x, y: world.gate.y, stop: world.gateStop(world.local), kind: 'gate' };
     if (kind === 'station') {
       const st = world.stations[i];
       return st ? { label: st.def.name, x: st.x, y: st.y, stop: st.dockRange + 140, kind: 'station' } : null;
@@ -391,7 +391,8 @@ export class SectorMap {
     }
     if (kind === 'objective') {
       const o = world.objectivePos();
-      return o ? { label: `OBJECTIVE: ${o.label}`, x: o.x, y: o.y, stop: 900, kind: 'objective' } : null;
+      const gate = o && o.x === world.gate.x && o.y === world.gate.y;
+      return o ? { label: `OBJECTIVE: ${o.label}`, x: o.x, y: o.y, stop: gate ? world.gateStop(world.local) : 900, kind: 'objective' } : null;
     }
     if (kind === 'job') {
       const o = world.local.tracked ? jobPos(world, world.local, world.local.tracked) : null;
