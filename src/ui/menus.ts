@@ -43,7 +43,7 @@ import { dash } from './cockpit/pages';
 import { TRADER_VOICES, pickLine } from './traderLines';
 import { BaseScene, type SceneContext, type ServiceId } from './baseScene';
 import { RoomScene, type RoomId } from './roomScene';
-import { drawHull } from './scenes/hull';
+import { FIRST_CAPITAL, drawHull } from './scenes/hull';
 import { BAR_VOICES, ROUND_COST, barLook, rumour, tradeTip, troubleReport } from './barTalk';
 import type { PortVerb } from '../game/port';
 import { TIER_NAMES, UPGRADE_NAMES, autoTurrets, upgradeFits, upgradePrice, upgradeStats, type Upgrades } from '../game/outfit';
@@ -839,11 +839,34 @@ export class DockMenu {
     text(fb, hull, W - 5 - textWidth(hull), 12, p.hull >= p.hullMax ? GREEN : p.hull < p.hullMax * 0.4 ? ALERT : GOLD);
   }
 
-  /** The pilot's own ship, parked on the pad. */
+  /** The pilot's own ship, parked on the pad (or, a capital hull, moored outside: see drawMoored). */
   private drawParked(fb: FrameBuffer, world: World, stacks: StackRenderer, spot: { x: number; y: number; w: number; h: number } | null): void {
     if (!spot) return;
     const p = world.local.ship;
+    if (p.cls >= FIRST_CAPITAL) { this.drawMoored(fb, stacks, p.race, p.cls, spot); return; }
     drawHull(fb, stacks, this.previewCam, p.race, p.cls, { spot, zoom: 0, clip: null });
+  }
+
+  /**
+   * A capital hull is far too big for the repair bay's pit: she is moored outside, and the bay's big screen over the
+   * pit shows her out there from the berth camera, all of her with stars around her (as the repair bay's window does).
+   */
+  private drawMoored(fb: FrameBuffer, stacks: StackRenderer, race: number, cls: number, spot: { x: number; y: number; w: number; h: number }): void {
+    const W = fb.width, H = fb.height;
+    const x = Math.max(2, spot.x - 4), y = Math.max(2, spot.y - 10);
+    const w = Math.min(W - 2 - x, spot.w + 8), h = Math.min(H - 2 - y, spot.h + 14);
+    fillRect(fb, x - 1, y - 1, w + 2, h + 2, INK);
+    fillRect(fb, x, y, w, h, hex(0x4a505e));
+    border(fb, x + 1, y + 1, w - 2, h - 2, hex(0x262a34));
+    const inner = { x: x + 3, y: y + 3, w: w - 6, h: h - 6 };
+    fillRect(fb, inner.x, inner.y, inner.w, inner.h, hex(0x070a18));
+    // Stars, the same every frame.
+    let s = (inner.w * 73856093) ^ (inner.h * 19349663);
+    const rnd = (): number => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+    for (let i = 0, n = Math.round((inner.w * inner.h) / 45); i < n; i++)
+      fillRect(fb, inner.x + Math.floor(rnd() * inner.w), inner.y + Math.floor(rnd() * inner.h), 1, 1, rnd() < 0.2 ? hex(0xd8e4ff) : hex(0x5a6488));
+    drawHull(fb, stacks, this.previewCam, race, cls, { spot: inner, zoom: 0, clip: inner, fit: 0.8 });
+    drawText(fb, 'BERTH CAM', inner.x + 3, inner.y + 2, hex(0x6ff3ff));
   }
 
   /** Talking to the barkeep: their line, then what the pilot can say. */

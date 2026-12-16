@@ -35,6 +35,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
     changed: [
       'In the repair bay, a big ship moored outside is now seen whole through the window, out in space.',
+      'In port, the repair corner shows a big ship on the berth camera, out in space, not inside the bay.',
     ],
   },
   {
