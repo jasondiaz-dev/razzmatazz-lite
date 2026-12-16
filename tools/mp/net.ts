@@ -42,7 +42,7 @@ import { Camera } from '../../src/render/camera';
 import { StackRenderer } from '../../src/render/stack';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
-import { C_FIGHTER, R_HELIOS } from '../../src/game/races';
+import { C_DREADNOUGHT, C_FIGHTER, R_HELIOS } from '../../src/game/races';
 import { wrapAngle } from '../../src/core/math';
 import { B_HELM, B_PORT, B_STARBOARD, K_AUTO, ROLE_MERCHANT, World, gunnerOf, mountBattery, mountReload, seatOf, type Controls, type Pilot, type Ship } from '../../src/game/world';
 import type { PortResult, PortVerb } from '../../src/game/port';
@@ -912,6 +912,28 @@ quiet();
   for (const s of visitors) s.alive = false;
   for (const g of [g1, g2]) if (pilotOf(g).docked) g.world.undock(g.world.local);
   run(6);
+
+  // A guest in a dreadnought, her bow just short of the station's middle and her own middle 400 back: her mirror offers
+  // the dock, and the host takes the request from there (both measure from her keel, not her middle).
+  {
+    const p1 = pilotOf(g1), was = { race: p1.ship.race, cls: p1.ship.cls }, credits = p1.credits;
+    const give = (race: number, cls: number): void => { p1.credits = 1e8; hostWorld.buyShip(p1, race, cls); p1.credits = credits; };
+    give(R_HELIOS, C_DREADNOUGHT);
+    run(1);
+    const big = p1.ship;
+    place(big, st.x - big.half - 20, st.y, Math.PI / 2);
+    run(1);
+    const prompt = g1.world.local.dockPrompt, far = dist(big, st);
+    check(big.cls === C_DREADNOUGHT && prompt !== null && prompt.index === SI && far > st.dockRange + 120,
+      `ADA in a dreadnought, her bow at ${st.def.name} and her middle ${far.toFixed(0)} from it: her mirror offers the dock`);
+    if (prompt) g1.world.beginDock(g1.world.local, prompt);
+    for (let i = 0; i < 30 && p1.docked !== st; i++) run(1);
+    check(p1.docked === st && g1.world.local.docked !== null, 'the host takes her request from there, and she docks');
+    if (p1.docked) g1.world.undock(g1.world.local);
+    run(6);
+    give(was.race, was.cls);
+    run(1);
+  }
 }
 
 // ---- 9c. down to a planet's surface and back up (docs/planet-plan.md 5.1) ------------------------------

@@ -28,8 +28,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-16',
+    name: 'Docking big ships',
+    fixed: [
+      'Big ships now get the dock prompt when their bow reaches a station, not only with it under their middle.',
+    ],
+  },
+  {
     date: '2026-12-15',
     name: 'The story, rewritten',
+    build: 'DoY8Rc4G',
     added: [
       'Ninefold, Orm Tchakk and the Ixara fragment now speak for themselves, each with a face on the comms.',
       'When one of Corwin\'s old recordings plays, his face shows on the comms as a fuzzy, flickering recording.',

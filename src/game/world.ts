@@ -3219,10 +3219,19 @@ export class World implements StoryHost {
 
   /** Distance from a point to the ship's hull capsule (negative = inside). */
   private hullDist(s: Ship, px: number, py: number): number {
+    return this.keelDist(s, px, py) - s.rad;
+  }
+
+  /**
+   * Distance from a point to the ship's keel, the line from her stern to her bow: her length counts, her beam does
+   * not. A station's dock range is measured from it, so a dreadnought with her bow over a station is in range as a
+   * shuttle is (from her middle, 400 back, she was not).
+   */
+  keelDist(s: Ship, px: number, py: number): number {
     const fx = Math.sin(s.heading), fy = Math.cos(s.heading);
     const dx = px - s.x, dy = py - s.y;
     const t = clamp(dx * fx + dy * fy, -s.half, s.half);
-    return Math.hypot(dx - fx * t, dy - fy * t) - s.rad;
+    return Math.hypot(dx - fx * t, dy - fy * t);
   }
 
   /** Put a pilot back in a sound ship (after being destroyed, with `lose`: at a cost). */
@@ -7212,16 +7221,18 @@ export class World implements StoryHost {
       if (!pilot.docked && !this.jumping(pilot) && pilot.dockSeq.phase === 0) {
         for (const st of this.stations) {
           if (!st.lawful || pilot.standing[st.def.race] <= -50) continue;
+          // (In range by her keel, not her middle: a big hull's bow is well ahead of it.)
+          const near = this.keelDist(p, st.x, st.y) < st.dockRange;
           if (this.dockBarred(st)) {
             // (Told once per approach.)
-            if (Math.hypot(st.x - p.x, st.y - p.y) < st.dockRange) {
+            if (near) {
               if (!pilot.clearanceTold) { pilot.clearanceTold = true; this.tell(pilot, 'GLASSWAKE ARCHIVE: NAVY CLEARANCE REQUIRED', C.red); }
             } else pilot.clearanceTold = false;
             continue;
           }
           // (A planet the pilot takes the party down to is not landed on from orbit: its port is its main city down there.)
           if (st.planet && this.descendsTo(pilot, st.planet)) continue;
-          if (Math.hypot(st.x - p.x, st.y - p.y) < st.dockRange && p.speed < 70) pilot.dockPrompt = st;
+          if (near && p.speed < 70) pilot.dockPrompt = st;
         }
       }
       // Over a planet that has a surface (for the host, anywhere over its disc; for a guest, outside the orbit port's

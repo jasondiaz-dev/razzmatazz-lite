@@ -73,6 +73,7 @@
     "test:coopstory": "rolldown tools/coopstory/test.ts --file .gallery/coopstory.mjs --platform node && node .gallery/coopstory.mjs",
     "test:side": "rolldown tools/sidestory/test.ts --file .gallery/sidestory.mjs --platform node && node .gallery/sidestory.mjs",
     "test:planetfix": "rolldown tools/planetfix/test.ts --file .gallery/planetfix.mjs --platform node && node .gallery/planetfix.mjs",
+    "test:dockreach": "rolldown tools/dockreach/test.ts --file .gallery/dockreach.mjs --platform node && node .gallery/dockreach.mjs",
     "gallery:hive": "rolldown tools/gallery/hive.ts --file .gallery/hive.mjs --platform node && node .gallery/hive.mjs",
     "gallery:surface": "rolldown tools/gallery/surface.ts --file .gallery/surface.mjs --platform node && node .gallery/surface.mjs",
     "gallery:autos": "rolldown tools/gallery/autos.ts --file .gallery/autos.mjs --platform node && node .gallery/autos.mjs",

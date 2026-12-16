@@ -433,9 +433,10 @@ export class HostSession implements WorldTap {
       w.pick(pilot, id ? this.knownShips.get(id) ?? w.wrecks.find((s) => s.inst.id === id) ?? null : null);
     } else if (m[1] === 'dock') {
       // Enter at a station: the host docks the pilot, if they are where they say (the mirror runs a little ahead).
+      // (Measured from her keel, as her mirror's prompt is: a big hull's middle is well back from her bow.)
       const st = w.stations[num(m[2])], s = pilot.ship;
       if (st && st.lawful && pilot.standing[st.def.race] > -50 && s.alive && !pilot.berthed && w.jump.phase === 0 && pilot.warp.phase === 0
-        && Math.hypot(st.x - s.x, st.y - s.y) < st.dockRange + 120 && s.speed < 140) w.beginDock(pilot, st);
+        && w.keelDist(s, st.x, st.y) < st.dockRange + 120 && s.speed < 140) w.beginDock(pilot, st);
       this.diffDocks();
     } else if (m[1] === 'port') {
       const id = num(m[2]), verb = m[3] as PortVerb;
