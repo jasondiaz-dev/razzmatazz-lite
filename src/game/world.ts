@@ -1838,7 +1838,7 @@ export class World implements StoryHost {
     for (const pilot of this.pilots) {
       this.ships.push(pilot.ship);
       pilot.docked = null;
-      pilot.dockPrompt = null;
+      pilot.dockPrompt = pilot.dockRefused = pilot.dockTooFast = null;
       pilot.lock = null;
       pilot.jammed = false;
     }
@@ -3870,7 +3870,7 @@ export class World implements StoryHost {
     pilot.lockT = 0;
     pilot.pfire = pilot.pmissile = false;
     pilot.crewMissile = 0;
-    pilot.dockPrompt = pilot.boardPrompt = pilot.commandPrompt = pilot.crewPrompt = null;
+    pilot.dockPrompt = pilot.dockRefused = pilot.dockTooFast = pilot.boardPrompt = pilot.commandPrompt = pilot.crewPrompt = null;
     this.stow(pilot);
     const seat = BATTERY_NAMES[seatOf(pilot)];
     this.hear(pilot, 'dockClamp');
@@ -4493,8 +4493,9 @@ export class World implements StoryHost {
     for (const q of this.pilots) {
       const st = q.dockHold;
       if (!st) continue;
+      // (Nor does a port that has come to count her hostile take her in from its queue.)
       if (!q.ship.alive || q.docked || q.dockSeq.phase !== 0 || q.boarding || q.crewOf || !this.stations.includes(st)
-        || Math.hypot(st.x - q.ship.x, st.y - q.ship.y) > st.dockRange + 900) { q.dockHold = null; continue; }
+        || Math.hypot(st.x - q.ship.x, st.y - q.ship.y) > st.dockRange + 900 || q.standing[st.def.race] <= -50) { q.dockHold = null; continue; }
       (list ??= []).push(q);
     }
     if (!list) return;
@@ -7244,12 +7245,22 @@ export class World implements StoryHost {
       const jam = this.sector.nebulaAt(p.x, p.y) > 70;
       if (jam && !pilot.jammed) this.tell(pilot, 'NEBULA - SENSORS JAMMED', hex(0xe0607a));
       pilot.jammed = jam;
-      pilot.dockPrompt = null;
+      pilot.dockPrompt = pilot.dockRefused = pilot.dockTooFast = null;
+      // (Why there is no offer is said only to a pilot flying her own ship: not one in a boarding party's hands.)
+      const flying = !pilot.berthed;
       if (!pilot.docked && !this.jumping(pilot) && pilot.dockSeq.phase === 0) {
         for (const st of this.stations) {
-          if (!st.lawful || pilot.standing[st.def.race] <= -50) continue;
+          if (!st.lawful) continue;
           // (In range by her keel, not her middle: a big hull's bow is well ahead of it.)
           const near = this.keelDist(p, st.x, st.y) < st.dockRange;
+          // (A planet the pilot takes the party down to is not landed on from orbit: its port is its main city down there.)
+          if (st.planet && this.descendsTo(pilot, st.planet)) continue;
+          // A port whose people count her hostile will not take her. In range, the HUD says so: no prompt, and no
+          // wondering why there is none.
+          if (pilot.standing[st.def.race] <= -50) {
+            if (near && flying) pilot.dockRefused = st;
+            continue;
+          }
           if (this.dockBarred(st)) {
             // (Told once per approach.)
             if (near) {
@@ -7257,9 +7268,13 @@ export class World implements StoryHost {
             } else pilot.clearanceTold = false;
             continue;
           }
-          // (A planet the pilot takes the party down to is not landed on from orbit: its port is its main city down there.)
-          if (st.planet && this.descendsTo(pilot, st.planet)) continue;
-          if (near && p.speed < 70) pilot.dockPrompt = st;
+          if (near) {
+            if (p.speed < 70) pilot.dockPrompt = st;
+            // Too fast to dock: told to slow, as at the gate. Only coming in to it, though: not flying past its
+            // middle, nor pulling away from it (just undocked, say).
+            else if (flying && (st.x - p.x) * p.vx + (st.y - p.y) * p.vy > Math.SQRT1_2 * Math.hypot(st.x - p.x, st.y - p.y) * p.speed)
+              pilot.dockTooFast = st;
+          }
         }
       }
       // Over a planet that has a surface (for the host, anywhere over its disc; for a guest, outside the orbit port's
@@ -7321,7 +7336,7 @@ export class World implements StoryHost {
         }
       }
       // Aboard a friend's warship there is nothing to dock at.
-      if (pilot.crewOf) pilot.dockPrompt = null;
+      if (pilot.crewOf) pilot.dockPrompt = pilot.dockRefused = pilot.dockTooFast = null;
     } else {
       pilot.boardPrompt = null;
       pilot.hivePrompt = false;

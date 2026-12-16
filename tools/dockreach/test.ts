@@ -27,6 +27,7 @@ import { buildModels } from '../../src/game/models';
 import { World, type Pilot, type Ship, type Station } from '../../src/game/world';
 import { C_BATTLECRUISER, C_CARRIER, C_DREADNOUGHT, CLASSES, R_HELIOS } from '../../src/game/races';
 import type { Mission } from '../../src/game/economy';
+import { landPrompt } from '../../src/ui/landPrompt';
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
 (globalThis as unknown as { ImageData: unknown }).ImageData = NodeImageData;
@@ -300,6 +301,62 @@ console.log('\nA dreadnought lying broadside across KESTREL HAVEN\'s docking rin
     else bad.push(`keel ${(st.dockRange + keel).toFixed(0)} out, freighter from ${deg} deg: ${m.failed ? 'failed' : `not in after ${t.toFixed(0)} s`} (nearest ${nearest.toFixed(0)}, dock range ${st.dockRange.toFixed(0)}${f.holding || f.lagging ? ', waiting for her escort' : ''})`);
   }
   check(bad.length === 0, `${made} of ${tried} escorted freighters from her far side made port past her${bad.length ? `: ${bad.join('; ')}` : ''}`);
+}
+
+// ---- 7. no dock prompt, and why: refused for her standing, or too fast --------------------------------------------
+console.log('\nA dreadnought in dock range of OUTPOST KORREX: HELIOS hostile, then welcome but fast, then slow:');
+{
+  const w = world(C_DREADNOUGHT), me = w.host, p = me.ship;
+  const st = w.stations.find((q) => q.def.name === 'OUTPOST KORREX')!;
+  // (Bow at the station's middle: well inside its dock range by the keel.)
+  const sit = (speed: number): string => {
+    put(p, st.x, st.y - p.half, 0);
+    p.vy = speed;
+    w.update(DT);
+    const lp = landPrompt(me, me);
+    return lp ? `${lp.line}${lp.hint ? ' (hint)' : ''}${lp.button ? ` [${lp.button}]` : ''}` : 'nothing';
+  };
+  me.standing[R_HELIOS] = -100;
+  const hostile = sit(0);
+  check(!me.dockPrompt && hostile === 'OUTPOST KORREX: DOCKING REFUSED - HELIOS HOSTILE (hint)', `hostile, at rest: no prompt, and the HUD says why (${hostile})`);
+  me.standing[R_HELIOS] = 0;
+  const fast = sit(150);
+  check(!me.dockPrompt && fast === 'SLOW DOWN TO DOCK (hint)', `welcome, coming in at 150: no prompt, and the HUD says to slow (${fast})`);
+  // (Pulling away, just undocked say, or flying on past its middle: nothing to nag about.)
+  const away = sit(-150);
+  check(away === 'nothing', `welcome, pulling away at 150: nothing said (${away})`);
+  const slow = sit(0);
+  check(me.dockPrompt === st && slow === 'ENTER - DOCK AT OUTPOST KORREX [DOCK]', `welcome, at rest: the dock prompt (${slow})`);
+  // (Out of range, hostile: nothing to say.)
+  me.standing[R_HELIOS] = -100;
+  put(p, st.x, st.y - p.half - st.dockRange - 400, 0);
+  w.update(DT);
+  check(!me.dockRefused && !landPrompt(me, me), 'hostile, out of range: no refusal shown');
+  // Waiting in a full port's queue when HELIOS turns hostile: dropped from it, not docked (the HUD says she is refused).
+  me.standing[R_HELIOS] = 0;
+  put(p, st.x, st.y - p.half, 0);
+  const pick = (w as any).pickPoint;
+  (w as any).pickPoint = () => -1;
+  w.update(DT);
+  w.beginDock(me, st);
+  const held = me.dockHold === st;
+  me.standing[R_HELIOS] = -100;
+  tick(w, 2, undefined, () => put(p, st.x, st.y - p.half, 0));
+  (w as any).pickPoint = pick;
+  tick(w, 2, undefined, () => put(p, st.x, st.y - p.half, 0));
+  check(held && !me.dockHold && !me.docked && me.dockSeq.phase === 0, `hostile while in the queue: dropped from it and not docked (held ${held}, hold ${me.dockHold?.def.name ?? 'none'}, docking ${me.dockSeq.phase})`);
+  // A port planet she lands on from orbit (as a guest does: only the host takes the party down) says LAND, as its prompt does.
+  me.standing[R_HELIOS] = 0;
+  (w as any).descendsTo = () => false;
+  const port = w.stations.find((q) => q.planet);
+  if (port) {
+    me.standing[port.def.race] = 0;
+    put(p, port.x, port.y - p.half - port.dockRange * 0.5, 0);
+    p.vy = 150;
+    w.update(DT);
+    const lp = landPrompt(me, me);
+    check(lp?.line === 'SLOW DOWN TO LAND', `coming in to ${port.def.name} from orbit at 150: ${lp?.line ?? 'nothing'}`);
+  } else console.log('  (no port planet here is landed on from orbit: LAND wording not checked)');
 }
 
 if (failures) { console.error(`\n${failures} FAILED`); process.exit(1); }

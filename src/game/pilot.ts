@@ -84,6 +84,10 @@ export class Pilot {
 
   docked: Station | null = null;
   dockPrompt: Station | null = null;
+  /** In dock range of a port that will not take her, her standing with its race being hostile: the HUD says so. */
+  dockRefused: Station | null = null;
+  /** Coming in to a port that would take her, in its dock range, too fast to dock: the HUD says to slow, as gateTooFast does. */
+  dockTooFast: Station | null = null;
   /** Set when a docking or landing completes; the caller opens the base screen and clears it. */
   dockedEvent: Station | null = null;
   /** Where the pilot last docked (sector index + station), for respawns. */

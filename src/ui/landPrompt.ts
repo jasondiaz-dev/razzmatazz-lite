@@ -7,8 +7,12 @@
  * - LAND ON a planet from orbit: its port, where it has no surface to fly (or for a guest, who cannot lead the
  *   party down).
  * - DESCEND TO a planet with a surface: the host takes the party down to fly over it (World.descendsTo).
+ *
+ * In range of a port with no offer, the line says why: the port refuses a pilot its people count hostile, or she is
+ * too fast to dock.
  */
 import type { Pilot } from '../game/pilot';
+import { RACES } from '../game/races';
 import { hex } from '../render/color';
 import { surfaceDefOf } from '../world/surface';
 
@@ -24,6 +28,7 @@ export interface LandPrompt {
 }
 
 const DOWN = hex(0x8fd0ff);
+const REFUSED = hex(0xff5d5d);
 
 /** Enter's dock, landing or descent offer for this pilot (`host`: the party's leader), or null when there is none. */
 export function landPrompt(me: Pilot, host: Pilot): LandPrompt | null {
@@ -37,6 +42,14 @@ export function landPrompt(me: Pilot, host: Pilot): LandPrompt | null {
     if (me !== host) return { line: `${host.name} TAKES THE PARTY DOWN`, button: '', color: DOWN };
     return { line: `ENTER - DESCEND TO ${surfaceDefOf(me.descendPrompt)?.planet ?? ''}`, button: 'DESCEND', color: DOWN };
   }
+  // (In range of a port that will not take her: why there is no offer.)
+  const no = me.dockRefused;
+  if (no) {
+    const what = no.planet || no.city ? 'LANDING' : 'DOCKING';
+    return { line: `${no.def.name}: ${what} REFUSED - ${RACES[no.def.race].name} HOSTILE`, button: '', color: REFUSED, hint: true };
+  }
+  const fast = me.dockTooFast;
+  if (fast) return { line: `SLOW DOWN TO ${fast.planet || fast.city ? 'LAND' : 'DOCK'}`, button: '', hint: true };
   // (Over it, too fast to go down: the host is told to slow. A guest is not leading the party anywhere.)
   if (me.descendTooFast && me === host) return { line: 'SLOW DOWN TO DESCEND', button: '', color: DOWN, hint: true };
   return null;

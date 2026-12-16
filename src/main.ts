@@ -2374,7 +2374,8 @@ async function boot(): Promise<void> {
         else if (world.boardHint(me)) drawPrompt(fb, world.boardHint(me)!, hex(0xff9a4a), promptY);
         else if (me.scanning > 0) drawPrompt(fb, `SCANNING ${Math.round(me.scanning * 100)}% - HOLD STILL`, hex(0x6ff3ff), promptY);
         // Dock at a station, land at a city or (from orbit) on a port planet, or over a planet with a surface go down (ui/landPrompt.ts).
-        else if (land && !land.hint) drawPrompt(fb, say(land.line), land.color, promptY);
+        // (A city down on a planet that refuses her says so ahead of the climb line: nothing else would say why she cannot land.)
+        else if (land && (!land.hint || (world.surface && me.dockRefused))) drawPrompt(fb, say(land.line), land.color, promptY);
         else if (world.surface && world.descent.phase === 0) drawPrompt(fb, say(me !== world.host ? `${world.host.name} TAKES THE PARTY UP` : me.climbPrompt ? 'ENTER - CLIMB TO ORBIT' : 'HOSTILES CLOSE - NO CLIMB'), hex(0x4a8aa0), promptY);
         else {
           // Escorting, with her in convoy range and the drive free: her drive will carry the pair of you (docs/convoy.md).
