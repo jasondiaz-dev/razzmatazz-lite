@@ -15,7 +15,6 @@ import { drawFigure, figureBox, type Pose, type Role } from './figures';
 import { Garb, walkerSprite } from './actors';
 import { FIRST_CAPITAL, hullExtent } from './hull';
 import { standRazz, type Floor } from './razz';
-import { CLASSES } from '../../game/races';
 import { bottles, counter, crates, pipeH, screen, spaceView, sparks, steam } from './props';
 import type { Stage } from './stage';
 import { CAB, NEON, attractArt, cabinetArt } from './arcadeArt';
@@ -490,21 +489,24 @@ function liftBay(st: Stage, g: Shell, bay: Bay, X: (fr: number) => number, door:
 
 /**
  * A capital hull is far too big for any bay: she lies moored outside, and the bay (at room scale,
- * with its own people) looks out at her through a great window that only part of her hull fills,
- * service gantries and work pods against her plating.
+ * with its own people) looks out through a great window at all of her, out in space with stars
+ * around her, service gantries reaching out to her and work pods (drawn to her scale) at her side.
  */
-function mooringBay(st: Stage, g: Shell, bay: Bay, hull: { race: number; cls: number }, X: (fr: number) => number): { use: Rect; razz: Floor | null; want: null } {
+function mooringBay(st: Stage, g: Shell, bay: Bay, X: (fr: number) => number): { use: Rect; razz: Floor | null; want: null } {
   const { W, H, kit: k, p } = st, s = st.bg, B = st.bot, K = g.K;
   const r: Rect = { x: X(0.02), y: g.ceilY + 18, w: X(0.98) - X(0.02), h: g.fy - 12 - (g.ceilY + 18) };
   windowOut(st, g, r);
   const before = s.color.slice();
   const t = 3, inner: Rect = { x: r.x + t, y: r.y + t, w: r.w - 2 * t, h: r.h - 2 * t };
-  // The bigger she is, the less of her the window holds.
-  const len = CLASSES[hull.cls]?.length ?? 90, fill = 0.95 + 0.45 * Math.log2(Math.max(1, len / 90));
-  const zoom = (inner.w * fill) / bay.ext.across;
+  // All of her, with space around her: she is outside, not in here. (The bigger she is, the farther off she lies,
+  // and the work pods by her, a few metres long, show how big.) She is fitted to the window by her drawn outline;
+  // `zoom` is the estimate from her model's box (a little small), for the pods.
+  const FIT = 0.78, zoom = FIT * Math.min(inner.w / bay.ext.across, inner.h / bay.ext.tall);
+  const pxPerM = zoom / bay.ext.mPerTex;
+  const cx = inner.x + inner.w / 2, cy = inner.y + inner.h / 2;
   const mask = new Uint8Array(W * H);
   st.ship = inner;
-  st.shipView = { spot: inner, zoom, clip: inner, mask };
+  st.shipView = { spot: inner, zoom, clip: inner, mask, fit: FIT };
   // Gantries reaching out to her from the window's foot, lamps at their ends; work pods along her side.
   const gc = shade(p.metal, 0.45), gl = shade(p.metal, 0.7);
   const truss = (x0: number, y0: number, x1: number, y1: number): void => {
@@ -518,17 +520,20 @@ function mooringBay(st: Stage, g: Shell, bay: Bay, hull: { race: number; cls: nu
     }
   };
   const footY = inner.y + inner.h - 4, a = inner.x + Math.round(inner.w * 0.12), b = inner.x + Math.round(inner.w * 0.84);
-  const ta = [a + Math.round(inner.w * 0.14), inner.y + Math.round(inner.h * 0.58)], tb = [b - Math.round(inner.w * 0.1), inner.y + Math.round(inner.h * 0.66)];
+  // (Out to her hull, either side of her middle.)
+  const ta = [Math.round(cx - inner.w * 0.1), Math.round(cy + inner.h * 0.06)], tb = [Math.round(cx + inner.w * 0.09), Math.round(cy + inner.h * 0.1)];
   truss(a, footY, ta[0], ta[1]);
   truss(b, footY, tb[0], tb[1]);
   st.blink(ta[0], ta[1] - 1, hex(0xff4a3a), 0.8, 0, 0.5);
   st.blink(tb[0], tb[1] - 1, hex(0x6aff8a), 0.6, 0.4, 0.5);
-  const pods = [0, 1].map(() => ({ y: inner.y + Math.round(inner.h * (0.25 + st.rnd() * 0.3)), ph: st.rnd() * 100, v: 3 + st.rnd() * 3 }));
+  // Work pods eight metres long, to her scale: at a dreadnought's distance hardly more than a light.
+  const pw = Math.max(1, Math.min(3, Math.round(8 * pxPerM))), ph = Math.max(1, Math.round(pw * 0.6));
+  const pods = [0, 1].map(() => ({ y: Math.round(cy + inner.h * (st.rnd() * 0.5 - 0.25)), ph: st.rnd() * 100, v: 3 + st.rnd() * 3 }));
   st.anim(1, (o, tt) => {
     for (const q of pods) {
       const x = inner.x + Math.round(((tt * q.v + q.ph) % (inner.w + 20)) - 10), y = q.y + Math.round(Math.sin(tt * 0.5 + q.ph) * 2);
-      if (!k.inside(x - 1 - inner.x, y - 1 - inner.y, inner.w, inner.h) || !k.inside(x + 2 - inner.x, y + 2 - inner.y, inner.w, inner.h)) continue;
-      rect(o, x - 1, y, 3, 2, shade(p.metal, 1.2));
+      if (!k.inside(x - 1 - inner.x, y - 1 - inner.y, inner.w, inner.h) || !k.inside(x + pw - inner.x, y + ph - inner.y, inner.w, inner.h)) continue;
+      rect(o, x - 1, y, pw, ph, shade(p.metal, 1.2));
       if (((tt * 2 + q.ph) | 0) & 1) put(o, x, y - 1, hex(0xffe9a0));
     }
   }, inner.y);
@@ -705,7 +710,7 @@ export function buildRoom(st: Stage, room: RoomId): RoomLayout {
       break;
     }
     case 'repair': {
-      const r = bay && !bay.capital ? liftBay(st, g, bay, X, exit) : mooringBay(st, g, bay ?? bayScale(st, g, hull), hull, X);
+      const r = bay && !bay.capital ? liftBay(st, g, bay, X, exit) : mooringBay(st, g, bay ?? bayScale(st, g, hull), X);
       use = r.use;
       useLabel = 'MECHANIC';
       if (r.razz) razzFloor = r.razz;

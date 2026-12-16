@@ -48,7 +48,11 @@ export const SIGN_C: Record<ServiceId, number> = {
  * bottom at `zoom` (0: fitted to the spot, as on the concourse), clipped to `clip` when it is
  * seen through a window.
  */
-export interface ShipView { spot: Rect; zoom: number; clip: Rect | null; /** Inside the clip, 1 where the window's glass is (screen-sized). */ mask?: Uint8Array }
+export interface ShipView {
+  spot: Rect; zoom: number; clip: Rect | null;
+  /** Inside the clip, 1 where the window's glass is (screen-sized). */ mask?: Uint8Array;
+  /** In place of zoom: scaled so her drawn outline fills this share of the spot (whichever of across or tall is tighter). */ fit?: number;
+}
 
 export interface Blink { x: number; y: number; w: number; h: number; c: number; rate: number; ph: number; duty: number }
 

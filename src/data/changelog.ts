@@ -33,6 +33,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     fixed: [
       'Big ships now get the dock prompt when their bow reaches a station, not only with it under their middle.',
     ],
+    changed: [
+      'In the repair bay, a big ship moored outside is now seen whole through the window, out in space.',
+    ],
   },
   {
     date: '2026-12-15',

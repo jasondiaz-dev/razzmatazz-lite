@@ -33,14 +33,14 @@ export function hullExtent(race: number, cls: number): { across: number; tall: n
 /** What lay under a hull seen through a window (kept between frames, not reallocated). */
 let under = new Uint32Array(0);
 
-/** Per model: where its drawn box lies against the camera centre, per unit of zoom (x middle, y middle, y bottom). */
-const boxes = new Map<string, [number, number, number]>();
+/** Per model: where its drawn box lies against the camera centre, per unit of zoom (x middle, y middle, y bottom), and its size (across, tall). */
+const boxes = new Map<string, [number, number, number, number, number]>();
 
 /**
  * Measure a model's drawn box once, at a zoom where all of it is on screen, and leave the
  * frame as it was. The view is orthographic, so the offsets scale with the zoom.
  */
-function measure(fb: FrameBuffer, stacks: StackRenderer, cam: Camera, id: string, across: number, tall: number): [number, number, number] {
+function measure(fb: FrameBuffer, stacks: StackRenderer, cam: Camera, id: string, across: number, tall: number): [number, number, number, number, number] {
   const got = boxes.get(id);
   if (got) return got;
   const model = voxelModel(id)!;
@@ -58,7 +58,8 @@ function measure(fb: FrameBuffer, stacks: StackRenderer, cam: Camera, id: string
   let x0 = W, x1 = -1, y0 = H, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (fb.ids[y * W + x] === 65001) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   fb.color.set(c0); fb.depth.set(d0); fb.ids.set(i0);
-  const box: [number, number, number] = x1 < 0 ? [0, 0, tall / 2] : [((x0 + x1) / 2 - (W >> 1)) / z, ((y0 + y1) / 2 - (H >> 1)) / z, (y1 + 1 - (H >> 1)) / z];
+  const box: [number, number, number, number, number] = x1 < 0 ? [0, 0, tall / 2, across, tall]
+    : [((x0 + x1) / 2 - (W >> 1)) / z, ((y0 + y1) / 2 - (H >> 1)) / z, (y1 + 1 - (H >> 1)) / z, (x1 + 1 - x0) / z, (y1 + 1 - y0) / z];
   boxes.set(id, box);
   return box;
 }
@@ -70,11 +71,13 @@ export function drawHull(fb: FrameBuffer, stacks: StackRenderer, cam: Camera, ra
   if (!model) return;
   const { across, tall } = hullExtent(race, cls);
   const spot = v.spot;
-  // Fitted (the concourse): no bigger than three texels a pixel, the keel a little up the pad.
-  const zoom = v.zoom > 0 ? v.zoom : Math.min(3, (spot.w * 0.92) / across, (spot.h * 1.7) / tall);
-  // At a set scale the drawn hull is placed by its measured box: centred over the lift with its
-  // keel on the spot's foot, or centred in the window.
-  const box = v.zoom > 0 ? measure(fb, stacks, cam, id, across, tall) : null;
+  // At a set scale (or fitted to a window) the drawn hull is placed by its measured box: centred over the lift with
+  // its keel on the spot's foot, or centred in the window.
+  const box = v.zoom > 0 || v.fit ? measure(fb, stacks, cam, id, across, tall) : null;
+  // Fitted to a window by her drawn outline; else at the set scale; else (the concourse) no bigger than three texels
+  // a pixel, the keel a little up the pad.
+  const zoom = v.fit && box ? v.fit * Math.min(spot.w / box[3], spot.h / box[4])
+    : v.zoom > 0 ? v.zoom : Math.min(3, (spot.w * 0.92) / across, (spot.h * 1.7) / tall);
   cam.set({ tx: 0, ty: 0, tz: 0, yaw: YAW, pitch: PITCH, fov: 0, zoom });
   cam.update(fb.width, fb.height);
   cam.cx = Math.round(spot.x + spot.w / 2 - (box ? box[0] * zoom : 0));
