@@ -1556,7 +1556,9 @@ async function boot(): Promise<void> {
     };
     // Where the guns point, on screen and on the flight plane: the mouse; the right thumb (pulled
     // onto a hostile near it); a pad's right stick, out from the ship. Without any, straight ahead.
-    let aimSx = mx, aimSy = my, aimOn = mouseOn;
+    // (By touch, a finger that came down on a hail's reply is a tap until it lifts: it neither aims nor fires.)
+    const replyFinger = input.source === 'touch' && strayTap !== null;
+    let aimSx = mx, aimSy = my, aimOn = mouseOn && !replyFinger;
     /** The hostiles on screen, for aim assist (touch and pad). */
     const foesOnScreen = (): { x: number; y: number }[] => {
       const foes: { x: number; y: number }[] = [];
@@ -1644,7 +1646,7 @@ async function boot(): Promise<void> {
       // A gunner's stick picks the battery as the keys do: to port, to starboard, or pulled back for point defence.
       else if (gunning && stick) ({ steer, thrust } = classicStick(stick.x * stick.push, stick.y * stick.push));
       if (flying || gunning) padFlight = true;
-      const fire = (flying || gunning) && ((input.mouseDown(0) && !hitAt(mx, my)) || input.down('Space') || (touchLive && tf.fire) || padF.fire);
+      const fire = (flying || gunning) && ((input.mouseDown(0) && !hitAt(mx, my) && !replyFinger) || input.down('Space') || (touchLive && tf.fire) || padF.fire);
       // Middle mouse (or F) fires missiles at a completed lock; the right button selects a target.
       // (Held, it keeps the launch order standing: a missile on each beat the launchers may fire on.)
       const missile = (flying || gunning) && (input.pressed('KeyF') || input.down('KeyF') || padF.missile);

@@ -250,6 +250,8 @@ export class Ship {
   foeFar = new Map<Pilot, number>();
   /** Seconds since the pilot she runs from (fleeFrom) last landed a hit on her: far off, she has got away only once they stop. */
   fleeHitT = 99;
+  /** When (world time) each pilot last landed a hit on her: a flight from one of them starts its fleeHitT from there. */
+  hitBy = new Map<Pilot, number>();
   /** Mirror only: the pilots she lets a shot through (pilotBit; World.spares), as the host last said (SF_SPARES). */
   spareMask = 0;
   /** Grudge toward one pilot (aggro at 2.5), seconds since their last hit, world time of the last warning, seconds the provoker has been far off. */
@@ -8020,6 +8022,7 @@ export class World implements StoryHost {
     s.farT = 0;
     s.foes.length = 0;
     s.foeFar.clear();
+    s.hitBy.clear();
   }
 
   /**
@@ -8029,6 +8032,7 @@ export class World implements StoryHost {
   private keepUp(r: Ship, q: Pilot): void {
     r.provoked = 20;
     r.grudgeT = 0;
+    r.hitBy.set(q, this.time);
     if (r.provokedBy === q) r.farT = 0;
     else r.foeFar.set(q, 0);
     if (r.fleeFrom && r.fleeFrom === q.ship) { r.fleeT = Math.max(r.fleeT, 15); r.fleeHitT = 0; }
@@ -8062,9 +8066,9 @@ export class World implements StoryHost {
     if (!flee) return;
     s.fleeFrom = foe;
     s.fleeT = 15;
-    // (Starting to run close in, she has got away once she is far off: unless that pilot's shots go on landing. Already
-    // far off, she has been under fire for as long as the quarrel's far clock says: farT, which that pilot's hits reset.)
-    s.fleeHitT = Math.hypot(foe.x - s.x, foe.y - s.y) > 2500 ? s.farT : 99;
+    // (Her flight's clock starts at that pilot's last hit on her, from however far: once far off, she has got away when
+    // those hits have stopped for a while, and not while they go on landing.)
+    s.fleeHitT = this.time - (s.hitBy.get(by) ?? -Infinity);
     if (!s.fleeSaid) { s.fleeSaid = true; this.tell(by, `${s.label}: BREAKING OFF`, C.orange); }
     this.callPatrols(s, by);
   }
@@ -8808,6 +8812,7 @@ export class World implements StoryHost {
     // (Hits landing together, a flak shell's pellets or a twin mount's pair, are one shot: their damage still adds up.)
     r.grudge += (r.grudgeT < 0.15 ? 0 : 1) + (4 * dmg) / (s.hullMax + s.shieldMax);
     r.grudgeT = 0;
+    r.hitBy.set(by, this.time);
     if (r.grudge >= 2.5) this.provoke(r, by);
     else {
       // (Not from a ship already hostile to her: that one is shooting at her as it is.)

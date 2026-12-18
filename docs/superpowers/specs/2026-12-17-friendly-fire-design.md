@@ -53,7 +53,8 @@ accident.
   jumps out or leaves is out of it at once, one who stays far off (over 2500) for 6 s without landing a hit is out
   of it and told she STANDS DOWN, as the pilot the ship is after is, and a ship that gets away from the pilot she ran
   from goes on fighting the other. A ship running from a pilot has not got away while that pilot's shots still land
-  on her, from however far. Guests are told which pilots each lawful ship lets through (SF_SPARES), and which of them she is fighting
+  on her, from however far: she has got away once she is beyond 2,500 and that pilot's last hit (before or during the
+  flight) is 6 s old. Hits by anyone else do not hold her. Guests are told which pilots each lawful ship lets through (SF_SPARES), and which of them she is fighting
   (SF_ANGRY), so everyone's shots show on their screens as they land on the host.
 - By pad the d-pad's up and down answer while the hail is up (not the flip and the kick then); by touch, a tap on a
   reply (a finger that lands on it and lifts there within a moment: a thumb coming down on the row and held there

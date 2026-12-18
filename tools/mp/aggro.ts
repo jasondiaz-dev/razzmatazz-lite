@@ -177,8 +177,12 @@ const d0 = Math.hypot(m.x - me.ship.x, m.y - me.ship.y);
 run(w, 180, keepWell);
 check(Math.hypot(m.x - me.ship.x, m.y - me.ship.y) > d0 + 100, 'and boosts away');
 put(m, me.ship.x + 3000 > 15500 ? me.ship.x - 3000 : me.ship.x + 3000, me.ship.y);
+// (She has got away once she is beyond 2,500 units and the pilot's shots have stopped landing for 6 s: the last
+// landed some 4.7 s ago.)
 run(w, 2, keepWell);
-check(m.fleeFrom === null && m.provoked === 0, 'she stops running once she is beyond 2,500 units');
+check(m.fleeFrom === me.ship, 'not yet: those shots landed within 6 s');
+run(w, 2 * 60, keepWell);
+check(m.fleeFrom === null && m.provoked === 0, 'she stops running once she is beyond 2,500 units and the shots have stopped');
 retire(m);
 
 // A frigate and a light fighter: an even enough fight.

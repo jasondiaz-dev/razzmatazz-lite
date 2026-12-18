@@ -205,8 +205,9 @@ export class TouchPad {
 
   /** A tap that answered something (a hail's reply) is no half of a double tap, and turns no screen's page. */
   forgetTap(): void {
+    // (A page the other thumb asked for, by a tap on a screen, still turns.)
+    if (this.pageAt >= 0 && this.pageT === this.lastStickTap) this.pageAt = -1;
     this.lastStickTap = -Infinity;
-    this.pageAt = -1;
   }
 
   private find(role: Role): Finger | null {

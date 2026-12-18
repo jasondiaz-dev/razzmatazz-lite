@@ -217,6 +217,15 @@ pad.forgetTap();
 finger('down', 35, 70, 150, 17200);
 finger('up', 35, 70, 150, 17280);
 check(!pad.frame(17.3).double, 'a tap that answered a reply is no half of a double tap (no jink)');
+pad.screens![4] = 240; pad.screens![5] = 50; pad.screens![6] = 30; pad.screens![7] = 20;
+finger('down', 36, 250, 60, 18000);
+finger('up', 36, 250, 60, 18060);
+finger('down', 37, 70, 150, 18100);
+finger('up', 37, 70, 150, 18160);
+pad.frame(18.2);
+pad.forgetTap();
+check(pad.frame(18.6).page === 1, "and it does not cancel the other thumb's tap on a screen: that page still turns");
+pad.screens!.fill(0);
 // Pinch and twist: two fingers landing together on one side.
 finger('down', 30, 60, 100, 10000);
 finger('down', 31, 100, 100, 10100);
