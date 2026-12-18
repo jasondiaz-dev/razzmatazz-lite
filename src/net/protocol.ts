@@ -24,6 +24,8 @@
  *                                                          'hive' (Enter over a hive's mouth: land there and go in on foot),
  *                                                          'story' ('adv' the next line, 'vote' and a reply's number, 'hail' a
  *                                                          decisive beat's contact, 'go' CONTINUE THE STORY in an interlude)
+ *                                                          'stray' (their answer to a friendly ship's hail over a stray shot:
+ *                                                          0 sorry, 1 DIE, VILE SCUM!; World.answerStray)
  *   {t:'ping', c}                              unreliable  clock sync (clock.ts)
  *
  * Host to guest
@@ -72,7 +74,9 @@ import type { BoltWire, DockWire, MissionsWire, OwnWire, PickupWire, PilotWire, 
 // ilPhase 'offer'/'side'). PilotWire[13] carries shieldMax, and story channel goals carry n, have and target.
 // 29: auto turrets (docs/turrets.md): a fifth line in the upgrade array (PilotWire[11], 5 levels; older arrays of 3 or 4 load with
 // turrets 0), shots of kind K_AUTO (8), and a ship's yaw record carries her auto turrets' bearings after her mounts'.
-export const PROTOCOL = 29;
+// 30: friendly fire asks before it hurts (docs/superpowers/specs/2026-12-17-friendly-fire-design.md): a pilot's shots go
+// through friendly lawful ships, OwnWire.stray carries a guest's hail over a stray shot, and a guest answers with 'stray'.
+export const PROTOCOL = 30;
 export const MAX_PILOTS = 4;
 /** Snapshots a second. */
 export const SNAP_HZ = 20;

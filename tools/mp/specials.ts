@@ -190,15 +190,15 @@ console.log('Null Pulse (Nadir):');
   const m = npc(R_HELIOS, C_SHUTTLE, ROLE_MERCHANT, -300, 0);
   hid(w).fireMissile(a, s);
   press();
-  check(a.shield === 0 && m.shield === 0, 'every other ship in the blast loses its shields');
+  check(a.shield === 0, 'every other ship in the blast loses its shields');
   check(friend.shield === friend.shieldMax, 'a party member is spared');
+  check(m.shield === m.shieldMax && m.grudge === 0 && !said(me, 'WATCH YOUR FIRE'), 'and so is a friendly lawful ship: her shields kept, no grudge (her shots would go through her too)');
   check(far.shield === far.shieldMax, `a ship beyond ${SPECIALS.pulse.radius} is untouched`);
   check(!w.bolts.some((b) => b.missile), 'a missile in the blast fizzles');
-  check(m.grudge > 0.9 && m.grudge < 1.5 && m.provoked === 0 && said(me, 'WATCH YOUR FIRE'), `a lawful ship counts it as one hit toward her grudge (${m.grudge.toFixed(2)})`);
   run(SPECIALS.pulse.down - 1);
-  check(a.shield === 0 && m.shield === 0, 'their shields do not recharge for five seconds');
+  check(a.shield === 0, 'their shields do not recharge for five seconds');
   run(3);
-  check(m.shield > 0, 'then they come back');
+  check(a.shield > 0, 'then they come back');
   check(near(s.spCd, SPECIALS.pulse.cd - SPECIALS.pulse.down - 2, 0.6), `the recharge (${SPECIALS.pulse.cd} s) started at once`);
 }
 
@@ -408,12 +408,20 @@ console.log('Salvage Harpoon (Morvak):');
   const m = npc(R_HELIOS, C_SHUTTLE, ROLE_MERCHANT, 300, 600, false, 0);
   m.dest = w.stations.reduce((a, b) => (b.y > a.y ? b : a));
   m.vy = topSpeed(m.def);
-  run(1);
-  const v0 = m.speed, g0 = gap(m, s);
+  // (A friendly one, selected, is not held: she asks the pilot what that was, as a stray shot's would.)
   me.selected = m;
   press();
+  check(w.specials.links.length === 0 && s.spCd === 0 && me.strayHail?.ship === m, 'a friendly merchant, selected, is not held: she hails the pilot instead');
+  w.answerStray(me, 0);
+  // (One whose people count the pilot hostile is.)
+  const helios = me.standing[R_HELIOS];
+  me.standing[R_HELIOS] = -60;
+  m.vy = topSpeed(m.def);
+  run(1);
+  const v0 = m.speed, g0 = gap(m, s);
+  press();
   check(w.specials.links.length === 1 && w.specials.links[0].b === m && s.spT > 0, 'the harpoon holds the selected ship');
-  check(m.grudge > 0.9 && m.provoked === 0, 'a lawful ship counts it as one hit toward her grudge');
+  check(m.grudge > 0.9 && m.provoked === 0, 'a lawful ship already hostile counts it as one hit toward her grudge');
   run(2);
   check(m.speed <= topSpeed(m.def) * (1 - H.slow) + 3 && v0 > topSpeed(m.def) * 0.7, `her top speed is cut ${H.slow * 100}% (${Math.round(v0)} to ${Math.round(m.speed)})`);
   run(2);
@@ -422,6 +430,7 @@ console.log('Salvage Harpoon (Morvak):');
   check(w.specials.links.length === 0 && near(s.spCd, H.cd, 0.6), `the tether lets go after ${H.dur} s; the recharge is ${H.cd} s`);
   run(4);
   check(m.speed > topSpeed(m.def) * 0.6, 'and she picks up speed again');
+  me.standing[R_HELIOS] = helios;
   // From a fighter on a capital ship: the fighter is pulled in.
   for (const o of w.ships) if (!o.pilot) o.alive = false;
   s = fly(me, R_MORVAK, C_FIGHTER);

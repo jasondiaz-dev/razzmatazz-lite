@@ -88,6 +88,14 @@ export class Pilot {
   dockRefused: Station | null = null;
   /** Coming in to a port that would take her, in its dock range, too fast to dock: the HUD says to slow, as gateTooFast does. */
   dockTooFast: Station | null = null;
+  /**
+   * A friendly lawful ship her stray shot went through (World.strayAt) hails her: WATCH YOUR FIRE, and she answers
+   * (World.answerStray: 0 OH, I AM SORRY, 1 DIE, VILE SCUM!; a story ship's hail has no replies, `replies` false). Open
+   * since `t` (World time); unanswered it closes after STRAY_ASK s, as sorry. A guest's copy is the host's (OwnWire.stray).
+   */
+  strayHail: { ship: Ship; replies: boolean; t: number } | null = null;
+  /** When each ship she was sorry to (or did not answer) may hail her again (World time). */
+  readonly strayQuiet = new WeakMap<Ship, number>();
   /** Set when a docking or landing completes; the caller opens the base screen and clears it. */
   dockedEvent: Station | null = null;
   /** Where the pilot last docked (sector index + station), for respawns. */

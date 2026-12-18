@@ -255,18 +255,19 @@ run(w, 150, (p) => (p === b ? { fire: true, aimX: a.ship.x, aimY: a.ship.y, aimV
 check(fired > 0, 'pilot 2 fires straight at pilot 1');
 check(a.ship.hitT >= 99 && a.ship.hull === a.ship.hullMax && a.ship.shield === a.ship.shieldMax, 'and nothing touches them: no friendly fire');
 check(!w.hostile(a.ship, b.ship) && !w.hostile(b.ship, a.ship) && b.lockOn !== a.ship, 'pilots are never hostile to each other, and cannot be locked');
-// But a pilot can still hit anyone else, and only they answer for it.
+// Nor on a friendly merchant: pilot 2's shots go through her, and she asks pilot 2 (only) what that was. Told to die,
+// she turns on pilot 2 alone, and from then on pilot 2's shots hit her (docs/superpowers/specs/2026-12-17-friendly-fire-design.md).
 const merchant = w.ships.find((s) => s.alive && s.role === ROLE_MERCHANT && !s.escortOf)!;
 const sb = b.standing[merchant.race], sa = a.standing[merchant.race];
 put(a.ship, ox - 3000 < 200 ? ox + 3000 : ox - 3000, oy);
 merchant.hitT = 99;
-// (One stray shot only draws a warning: pilot 2 keeps firing until she takes it personally.)
-for (let i = 0; i < 600 && merchant.provoked <= 0; i++) {
-  put(merchant, ox, oy + 140);
-  put(b.ship, ox, oy);
-  run(w, 1, (p) => (p === b ? { fire: true, aimX: merchant.x, aimY: merchant.y, aimValid: true } : null));
-}
-check(merchant.hitT < 1 && merchant.provokedBy === b, 'a merchant pilot 2 keeps shooting is hit, and knows who did it');
+const pinM = (): void => { put(merchant, ox, oy + 140); put(b.ship, ox, oy); };
+for (let i = 0; i < 90; i++) { pinM(); run(w, 1, (p) => (p === b ? { fire: true, aimX: merchant.x, aimY: merchant.y, aimValid: true } : null)); }
+check(merchant.hitT >= 99 && merchant.provoked === 0 && b.standing[merchant.race] === sb, 'a friendly merchant pilot 2 shoots at takes no harm, and no standing is lost');
+check(b.strayHail?.ship === merchant && a.strayHail === null, 'she hails pilot 2, and only pilot 2');
+w.answerStray(b, 1);
+for (let i = 0; i < 600 && merchant.hitT >= 1; i++) { pinM(); run(w, 1, (p) => (p === b ? { fire: true, aimX: merchant.x, aimY: merchant.y, aimValid: true } : null)); }
+check(merchant.hitT < 1 && merchant.provokedBy === b, 'told DIE, VILE SCUM!, she is pilot 2\'s to hit, and knows who did it');
 check(w.hostile(b.ship, merchant) && !w.hostile(a.ship, merchant), 'she turns on pilot 2, not on pilot 1');
 check(b.standing[merchant.race] < sb && a.standing[merchant.race] === sa, 'and it is pilot 2\'s standing that suffers');
 for (const s of w.ships) s.provoked = 0;

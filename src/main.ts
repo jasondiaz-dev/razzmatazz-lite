@@ -88,7 +88,7 @@ import { feedbackOpen, feedbackPad, feedbackType, feedbackTyping, openFeedback }
 import { chatVisible, drawChat } from './ui/chat';
 import { drawCommandConfirm } from './ui/commandConfirm';
 import {
-  DockMenu, dockPadExtras, dockPointer, beginUi, drawComms, drawShout, drawCursor, drawJumpCharge, drawJumpMenu, drawObjective, drawPrompt,
+  DockMenu, dockPadExtras, dockPointer, beginUi, drawComms, drawShout, drawStrayHail, strayRect, drawCursor, drawJumpCharge, drawJumpMenu, drawObjective, drawPrompt,
   drawSectorTitle, drawShipBars, drawTarget, drawTeammates, drawWarpStatus, hitAt, hitRects, commsRect, setHitSlop, type Pointer,
 } from './ui/menus';
 import { PAL, hex, mix } from './render/color';
@@ -1402,8 +1402,14 @@ async function boot(): Promise<void> {
       // The sector map is the nav computer: it reads the keys and the clicks itself.
       map.handle(input, world, ptr, clicked);
     } else {
-      if (input.pressed('Digit1')) rig.setMode(0);
-      if (input.pressed('Digit2')) rig.setMode(1);
+      // A friendly ship's hail over a stray shot: while it is up, 1 and 2 answer it (not the views), as does a click on a reply.
+      const answer = !me.docked && !!me.strayHail?.replies && !storyBusy(world);
+      if (answer && (input.pressed('Digit1') || clicked === 'stray:0')) world.answerStray(me, 0);
+      else if (answer && (input.pressed('Digit2') || clicked === 'stray:1')) world.answerStray(me, 1);
+      else if (!answer) {
+        if (input.pressed('Digit1')) rig.setMode(0);
+        if (input.pressed('Digit2')) rig.setMode(1);
+      }
       if (input.pressed('Digit3')) rig.setMode(2);
       if (input.pressed('Digit4')) rig.setMode(VIEW_FIRST);
       if (input.pressed('KeyC') || input.pressed('KeyV')) rig.cycle();
@@ -2160,7 +2166,9 @@ async function boot(): Promise<void> {
     const commsCockpit = dash.rects[6] > 0;
     // (An enemy pilot's shout sits where the story's words do, and never while they are up: Shouts.get.)
     const shoutNow = me.docked ? null : juice.shouts.get(performance.now(), storyBusy(world));
-    const comms = commsRect(fb, world, commsCockpit, shoutNow);
+    // (A friendly ship's hail over a stray shot takes that place before a shout, never before the story: drawStrayHail.)
+    const strayUp = !me.docked && me.strayHail !== null && !storyBusy(world);
+    const comms = strayUp ? strayRect(fb, world, me, commsCockpit) : commsRect(fb, world, commsCockpit, shoutNow);
     /** By touch the context button does the prompt: its line names the action without the key. */
     // (By touch the context button says it; by pad the prompt's button is drawn: ui/prompts.ts.)
     const say = (line: string): string => (touchLive ? line.replace(/^ENTER - /, '') : keys(line, 'flight'));
@@ -2353,7 +2361,8 @@ async function boot(): Promise<void> {
       if (!world.combatTest) drawObjective(fb, world, cam, t);
       if (world.multiplayer && flightPanels) drawTeammates(fb, world, cam);
       drawComms(fb, world, t, dtRaw, dash.rects[6] > 0);
-      if (shoutNow) drawShout(fb, world, shoutNow, performance.now(), dtRaw, dash.rects[6] > 0);
+      if (strayUp) drawStrayHail(fb, world, me, dtRaw, dash.rects[6] > 0);
+      else if (shoutNow) drawShout(fb, world, shoutNow, performance.now(), dtRaw, dash.rects[6] > 0);
       if (sim) drawSimHud(fb, sim, t, !pausedMenu, touchLive ? 12 : 0);
       drawJumpMenu(fb, world);
       if (warp.menu) map.draw(fb, world, t);

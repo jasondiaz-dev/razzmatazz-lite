@@ -497,6 +497,11 @@ export class HostSession implements WorldTap {
       else if (what === 'go') w.storyContinue(pilot);
       this.diffStory();
       this.flushOne(g);
+    } else if (m[1] === 'stray') {
+      // Their answer to a friendly ship's hail over a stray shot: 0 sorry, 1 DIE, VILE SCUM! (World.answerStray).
+      w.answerStray(pilot, num(m[2]));
+      this.diffOwn(g, true);
+      this.flushOne(g);
     } else if (m[1] === 'chat') w.chat(pilot, String(m[2] ?? ''));
   }
 

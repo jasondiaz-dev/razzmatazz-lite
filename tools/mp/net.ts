@@ -460,6 +460,40 @@ console.log('A fight');
   check(g1.world.pickups.length === hostWorld.pickups.length, 'and it is gone from the mirror');
 }
 
+// ---- 4b. a stray shot at a friendly ship (docs/superpowers/specs/2026-12-17-friendly-fire-design.md) ------------
+
+console.log('A stray shot at a friendly ship');
+{
+  quiet();
+  const p = pilotOf(g1);
+  place(hostWorld.host.ship, ox, oy);
+  place(p.ship, ox + 400, oy, 0);
+  run(1);
+  const m = hostWorld.makeShip(0, 2, ROLE_MERCHANT);
+  hid(hostWorld).placeShip(m, ox + 400, oy + 230, Math.PI);
+  m.spCd = 1e6;
+  const st = p.standing[m.race];
+  g1.fly = () => ({ fire: true, aimX: m.x, aimY: m.y, aimValid: true, steer: 0 });
+  each = () => { if (m.alive) place(m, ox + 400, oy + 230, Math.PI); };
+  run(1.5);
+  g1.fly = () => ({});
+  check(m.hull === m.hullMax && m.shield === m.shieldMax && m.provoked === 0, 'the guest\'s shots go through a friendly merchant on the host');
+  check(p.strayHail?.ship === m && p.strayHail.replies, 'she hails the guest, on the host');
+  run(0.6);
+  const mine = g1.world.local.strayHail;
+  check(mine !== null && mine.ship === g1.world.mirrorShipOf(m.inst.id) && mine.replies, 'and the guest\'s screen has the hail, with its replies');
+  check(g2.world.local.strayHail === null, 'the other guest\'s does not');
+  g1.world.answerStray(g1.world.local, 1);
+  check(g1.world.local.strayHail === null, 'the guest answers DIE, VILE SCUM!: the hail closes on their screen at once');
+  run(0.6);
+  check(m.provoked > 0 && m.provokedBy === p && p.strayHail === null, 'the host has the answer: she turns on the guest');
+  check(g1.world.local.strayHail === null, 'and the hail stays closed on the guest\'s screen');
+  check(p.standing[m.race] < st, 'at the guest\'s standing');
+  each = null;
+  m.alive = false;
+  run(0.5);
+}
+
 // ---- 5. dying and coming back ---------------------------------------------------------------------
 
 console.log('Dying and coming back');

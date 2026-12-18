@@ -28,8 +28,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-17',
+    name: 'Friendly fire',
+    changed: [
+      'Your shots no longer hurt friendly merchants or patrols by accident: they fly straight through to what is behind.',
+      'A ship you hit by mistake hails you: WATCH YOUR FIRE. Answer OH, I AM SORRY, or say nothing, and no standing is lost.',
+      'Answer DIE, VILE SCUM! and she fights you, and your shots hit her from then on. Being bad is now a choice.',
+      'While a hail is up, keys 1 and 2 answer it instead of changing the view.',
+      'Your Null Pulse spares friendly ships, and your harpoon will not grab one.',
+    ],
+  },
+  {
     date: '2026-12-16',
     name: 'Docking refusals',
+    build: 'BxkS7ioc',
     changed: [
       'Coming in to a port too fast to dock, the HUD now tells you to slow down, as it does at the jump gate.',
     ],

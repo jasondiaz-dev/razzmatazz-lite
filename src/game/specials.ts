@@ -219,10 +219,14 @@ export class Specials {
     return ok;
   }
 
-  /** Whether a special used by `owner` leaves ship `o` alone: a pilot's never touches the party, an NPC's only what it is hostile to. */
+  /**
+   * Whether a special used by `owner` leaves ship `o` alone: a pilot's never touches the party nor a friendly lawful
+   * ship (World.spares: her shots go through those too), an NPC's touches only what it is hostile to.
+   */
   private spared(owner: Ship, o: Ship): boolean {
     if (o === owner || this.h.sheltered(o)) return true;
-    if (owner.pilot ?? owner.mother?.pilot) return !!(o.pilot ?? o.mother?.pilot);
+    const p = owner.pilot ?? owner.mother?.pilot;
+    if (p) return !!(o.pilot ?? o.mother?.pilot) || this.w.spares(p, o);
     return !this.w.hostile(owner, o);
   }
 
@@ -293,12 +297,19 @@ export class Specials {
     const x0 = s.x + fx * (s.half + s.rad), y0 = s.y + fy * (s.half + s.rad);
     // The first thing on the line: a ship the slug may hit, or a rock in the way.
     let best = D.range, hit: Ship | null = null, rock: Rock | null = null;
+    // (A pilot's slug goes through a friendly lawful ship, as her shots do: the nearest one on the line hails her.)
+    let friend: Ship | null = null, friendAt = Infinity;
     for (const o of w.ships) {
-      if (o.stowed || !this.h.canHit(s, o)) continue;
+      if (o.stowed) continue;
+      const may = this.h.canHit(s, o), mate = !may && o.alive && !!s.pilot && w.spares(s.pilot, o);
+      if (!may && !mate) continue;
       const dx = o.x - x0, dy = o.y - y0, along = dx * fx + dy * fy, reach = o.half + o.rad;
       if (along < -reach || along - reach > best || Math.abs(dx * fy - dy * fx) > reach) continue;
-      for (let t = Math.max(0, along - reach); t <= Math.min(best, along + reach); t += 2)
-        if (this.h.hullDist(o, x0 + fx * t, y0 + fy * t) <= 0) { best = t; hit = o; break; }
+      for (let t = Math.max(0, along - reach); t <= Math.min(best, along + reach); t += 2) {
+        if (this.h.hullDist(o, x0 + fx * t, y0 + fy * t) > 0) continue;
+        if (may) { best = t; hit = o; } else if (t < friendAt) { friendAt = t; friend = o; }
+        break;
+      }
     }
     for (const r of w.rocks) {
       if (!r.alive) continue;
@@ -307,6 +318,7 @@ export class Specials {
       const t = Math.max(0, along - Math.sqrt(r.r * r.r - off * off));
       if (t < best) { best = t; hit = null; rock = r; }
     }
+    if (friend && s.pilot && friendAt <= best) w.strayAt(s.pilot, friend);
     const x1 = x0 + fx * best, y1 = y0 + fy * best;
     // (Shown first: the hit may be the end of her.)
     this.emit('drive', s.inst.id, Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1), hit || rock ? 1 : 0);
@@ -456,9 +468,13 @@ export class Specials {
     const w = this.w, H = SPECIALS.harpoon, pilot = s.pilot;
     const ok = (o: Ship | null): o is Ship =>
       !!o && o !== s && o.alive && !o.stowed && !o.cloaked && w.ships.includes(o) && !this.h.sheltered(o) && !(pilot && (o.pilot ?? o.mother?.pilot))
-      && this.h.hullDist(o, s.x, s.y) < H.range && !this.links.some((l) => l.kind === 'tether' && l.a === s && l.b === o);
+      && this.h.hullDist(o, s.x, s.y) < H.range && !this.links.some((l) => l.kind === 'tether' && l.a === s && l.b === o)
+      && !(pilot && w.spares(pilot, o));
     // The selected ship (an NPC: her target), else the nearest hostile in the cone ahead.
     let t: Ship | null = pilot ? pilot.selected : s.target;
+    // (A pilot's harpoon holds no friendly lawful ship: one she has selected, in reach, asks her what that was instead, as
+    // a stray shot's would.)
+    if (pilot && t && t.alive && w.spares(pilot, t) && this.h.hullDist(t, s.x, s.y) < H.range) w.strayAt(pilot, t);
     if (!ok(t)) {
       t = null;
       let bd = Infinity;
@@ -709,8 +725,10 @@ export class Specials {
         }
       } else if (!gone) {
         l.t -= dt;
-        gone = l.t <= 0;
-        if (host) {
+        // (Spores a pilot set on a ship that is a friend again let go of her.)
+        const mate = host && !!a.pilot && this.w.spares(a.pilot, b);
+        gone = l.t <= 0 || mate;
+        if (host && !mate) {
           const took = this.h.leech(b, S.drain * l.n * dt, a);
           if (a.alive) a.hull = Math.min(a.hullMax, a.hull + took * S.heal);
         }

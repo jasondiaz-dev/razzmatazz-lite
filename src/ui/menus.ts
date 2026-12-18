@@ -23,7 +23,7 @@ import { keys, touchPrompts } from './prompts';
 import type { Input } from '../core/input';
 import { sfx } from '../audio/sound';
 import type { Pilot, Ship, Station, World } from '../game/world';
-import { storyMark } from '../game/world';
+import { STRAY_LINE, STRAY_REPLIES, storyMark } from '../game/world';
 import type { Shout } from '../game/juice';
 import { GOODS, STATION_TYPE_NAMES, ST_MILITARY } from '../game/economy';
 import { CLASSES, RACES, modelId, topSpeed } from '../game/races';
@@ -1456,7 +1456,7 @@ export class DockMenu {
  * gap the dash's screens leave between them (where they were last drawn: cockpit/pages.ts dash.rects); where that
  * gap is too narrow for it, as wide as before but above the screens' tops.
  */
-export function commsRect(fb: FrameBuffer, world: World, cockpit = false, shout: Shout | null = null): { x: number; y: number; w: number; h: number; lines: string[]; tx: number; textTop: number } | null {
+export function commsRect(fb: FrameBuffer, world: World, cockpit = false, shout: { text: string } | null = null, rows = 0): { x: number; y: number; w: number; h: number; lines: string[]; tx: number; textTop: number } | null {
   const story = world.story;
   // (An enemy pilot's shout takes the same place, one line, no replies: game/juice.ts.)
   if (!shout && (!CONTACTS[story.speaker] || story.line < 0)) return null;
@@ -1475,10 +1475,11 @@ export function commsRect(fb: FrameBuffer, world: World, cockpit = false, shout:
   const pw = !cockpit ? Math.min(W - 8, 340) : inGap ? Math.min(340, x1 - x0) : Math.min(W - 8, Math.max(COMMS_MIN, Math.round(W * 0.44)));
   const tx = cockpit ? 5 : PW + 10;
   const lines = wrap(shout ? shout.text : story.text, pw - tx - 6);
-  const opts = !shout && story.choosing ? story.choices : [];
+  // (Reply rows: the story's choices, or `rows` under a shout's line: a friendly ship's hail over a stray shot.)
+  const nOpts = shout ? rows : story.choosing ? story.choices.length : 0;
   // What the pilot just said goes above the contact's answer.
   const textTop = 12 + (!shout && story.replying && story.said ? 7 : 0);
-  const h = Math.max(cockpit ? 20 : PH + 8, textTop + lines.length * 7 + 11 + (opts.length ? opts.length * 9 + 5 : 0));
+  const h = Math.max(cockpit ? 20 : PH + 8, textTop + lines.length * 7 + 11 + (nOpts ? nOpts * 9 + 5 : 0));
   const x = inGap ? x0 + Math.floor((x1 - x0 - pw) / 2) : Math.floor((W - pw) / 2);
   const y = cockpit && !inGap && top < H ? Math.max(2, top - h - 2) : H - h - 3;
   return { x, y, w: pw, h, lines, tx, textTop };
@@ -1525,6 +1526,40 @@ export function drawShout(fb: FrameBuffer, world: World, sh: Shout, now: number,
     text(fb, l.slice(0, Math.max(0, left)), rect.x + tx, rect.y + textTop + i * 7, WHITE);
     left -= l.length + 1;
   });
+}
+
+/**
+ * A friendly ship's hail over the pilot's stray shot (World.strayAt), on the comms panel where a shout goes: her face,
+ * name and race colour, WATCH YOUR FIRE typed out, and the pilot's two replies (1 OH, I AM SORRY, 2 DIE, VILE SCUM!;
+ * clicks 'stray:0' and 'stray:1'). A story ship's hail has no replies: it only warns. Never over a story contact.
+ */
+export function strayRect(fb: FrameBuffer, world: World, me: Pilot, cockpit = false): ReturnType<typeof commsRect> {
+  return me.strayHail ? commsRect(fb, world, cockpit, { text: STRAY_LINE }, me.strayHail.replies ? STRAY_REPLIES.length : 0) : null;
+}
+export function drawStrayHail(fb: FrameBuffer, world: World, me: Pilot, dt: number, cockpit = false): void {
+  const h = me.strayHail, rect = strayRect(fb, world, me, cockpit);
+  if (!h || !rect) return;
+  const s = h.ship, col = hex(RACES[s.race].color), { lines, tx, textTop } = rect;
+  const chars = Math.max(0, world.time - h.t) * 60;
+  fillRect(fb, rect.x, rect.y, rect.w, rect.h, hex(0x0c0e18));
+  border(fb, rect.x, rect.y, rect.w, rect.h, col);
+  if (!cockpit) contactPortrait(`race${s.race}`).draw(fb, rect.x + 4, rect.y + 4, col, dt, world.time, STRAY_LINE, chars);
+  text(fb, s.label, rect.x + tx, rect.y + 4, col);
+  let left = Math.floor(chars);
+  lines.forEach((l, i) => {
+    text(fb, l.slice(0, Math.max(0, left)), rect.x + tx, rect.y + textTop + i * 7, WHITE);
+    left -= l.length + 1;
+  });
+  if (!h.replies) return;
+  const oy = rect.y + textTop + lines.length * 7 + 3;
+  STRAY_REPLIES.forEach((o, i) => {
+    const ry = oy + i * 9;
+    const hot = region(rect.x + tx - 2, ry - 1, rect.w - tx - 4, 9, `stray:${i}`);
+    if (hot) fillRect(fb, rect.x + tx - 2, ry - 1, rect.w - tx - 4, 9, HOVER);
+    text(fb, clipWords(`${i + 1}  ${o}`, rect.w - tx - 6), rect.x + tx, ry + 1, hot ? WHITE : hex(0xb8c0d8));
+  });
+  const hint = keys('REPLY: 1-2');
+  if (textWidth(hint) <= rect.w - 12) text(fb, hint, rect.x + rect.w - 6 - textWidth(hint), rect.y + rect.h - 9, DIM);
 }
 
 export function drawComms(fb: FrameBuffer, world: World, time: number, dt: number, cockpit = false): void {
