@@ -728,7 +728,9 @@ export class Specials {
         // (Spores a pilot set on a ship that is a friend again let go of her.)
         const mate = host && !!a.pilot && this.w.spares(a.pilot, b);
         gone = l.t <= 0 || mate;
-        if (host && !mate) {
+        // (Said, so the guests' let go of her too: theirs would hold on until their time ran out. Showing it takes them off.)
+        if (mate) { this.emit('unlink', a.inst.id, b.inst.id, 2); continue; }
+        if (host) {
           const took = this.h.leech(b, S.drain * l.n * dt, a);
           if (a.alive) a.hull = Math.min(a.hullMax, a.hull + took * S.heal);
         }
@@ -878,9 +880,9 @@ export class Specials {
         break;
       }
       case 'unlink': {
-        // A tether parted early, or spores were shaken off in flight.
+        // A tether parted early, spores were shaken off in flight (1), or let go of a ship that is a friend again (2).
         const b = w.shipByRef(a[1]), kind2 = a[2] ? 'spore' : 'tether';
-        const i = this.links.findIndex((l) => l.kind === kind2 && l.a === s && l.b === b && (kind2 === 'tether' || l.fly > 0));
+        const i = this.links.findIndex((l) => l.kind === kind2 && l.a === s && l.b === b && (kind2 === 'tether' || (a[2] === 2 ? l.fly <= 0 : l.fly > 0)));
         if (i < 0) break;
         const l = this.links[i];
         this.links.splice(i, 1);

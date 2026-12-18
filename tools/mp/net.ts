@@ -483,14 +483,56 @@ console.log('A stray shot at a friendly ship');
   const mine = g1.world.local.strayHail;
   check(mine !== null && mine.ship === g1.world.mirrorShipOf(m.inst.id) && mine.replies, 'and the guest\'s screen has the hail, with its replies');
   check(g2.world.local.strayHail === null, 'the other guest\'s does not');
+  // (Word of the guest's own state the host sent before the answer reached it: it still has the hail.)
+  const stale = hostWorld.ownWire(p);
   g1.world.answerStray(g1.world.local, 1);
   check(g1.world.local.strayHail === null, 'the guest answers DIE, VILE SCUM!: the hail closes on their screen at once');
+  g1.world.mirrorMe(stale);
+  check(g1.world.local.strayHail === null, 'an older word from the host, still with the hail in it, does not put it back up');
   run(0.6);
   check(m.provoked > 0 && m.provokedBy === p && p.strayHail === null, 'the host has the answer: she turns on the guest');
   check(g1.world.local.strayHail === null, 'and the hail stays closed on the guest\'s screen');
   check(p.standing[m.race] < st, 'at the guest\'s standing');
   each = null;
   m.alive = false;
+  run(0.5);
+
+  // The host takes a guest's answer for the ship it names only: not one that has hailed since. One that gave up
+  // waiting a moment ago still counts.
+  const a = hostWorld.makeShip(0, 2, ROLE_MERCHANT), b = hostWorld.makeShip(0, 2, ROLE_MERCHANT);
+  hid(hostWorld).placeShip(a, ox + 400, oy + 230, Math.PI);
+  hid(hostWorld).placeShip(b, ox + 400, oy - 230, 0);
+  hostWorld.strayAt(p, b);
+  hostWorld.answerStray(p, 1, hostWorld.shipRef(a));
+  check(p.strayHail?.ship === b && b.provoked === 0 && a.provoked === 0, 'an answer meant for another ship changes nothing');
+  hostWorld.answerStray(p, 1, hostWorld.shipRef(b));
+  check(p.strayHail === null && b.provoked > 0 && b.provokedBy === p, 'the answer for her is hers');
+  hostWorld.strayAt(p, a);
+  each = () => { place(a, ox + 400, oy + 230, Math.PI); place(b, ox + 400, oy - 230, 0); };
+  run(8.4);
+  check(p.strayHail === null, 'a hail nobody answers closes');
+  hostWorld.answerStray(p, 1, hostWorld.shipRef(a));
+  check(a.provoked > 0 && a.provokedBy === p, 'but DIE, VILE SCUM! sent just before it closed still counts');
+  each = null;
+  a.alive = b.alive = false;
+  run(0.5);
+
+  // A guest's screen shows every pilot's shots at a lawful ship as they land on the host (SF_SPARES).
+  type CanHit = { canHit(owner: Ship, s: Ship, back?: Ship | null, kind?: number, by?: Pilot | null): boolean };
+  const canHit = (o: Ship, t: Ship): boolean => (g1.world as unknown as CanHit).canHit(o, t, null, 0, null);
+  const c = hostWorld.makeShip(0, 2, ROLE_MERCHANT);
+  hid(hostWorld).placeShip(c, ox + 400, oy + 230, Math.PI);
+  each = () => place(c, ox + 400, oy + 230, Math.PI);
+  run(0.6);
+  const mc = g1.world.mirrorShipOf(c.inst.id)!, mh = g1.world.mirrorShipOf(hostWorld.host.ship.inst.id)!;
+  check(!!mc && !!mh && !canHit(mh, mc) && !canHit(g1.world.local.ship, mc), 'on the guest\'s screen a friendly merchant lets the host\'s shots and the guest\'s through');
+  const keep = hostWorld.host.standing[c.race];
+  hostWorld.host.standing[c.race] = -60;
+  run(0.6);
+  check(canHit(mh, mc) && !canHit(g1.world.local.ship, mc), 'one whose people hate the host takes the host\'s shots there too, and still lets the guest\'s through');
+  hostWorld.host.standing[c.race] = keep;
+  each = null;
+  c.alive = false;
   run(0.5);
 }
 

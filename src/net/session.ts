@@ -42,7 +42,7 @@ import type { Host, Link } from './transport';
 import { ClockSync, answerPing, type Ping, type Pong } from './clock';
 import {
   BEAT_MS, FAR_EVERY, HOLD_MS, INTERP_MS, MANEUVERS, MAX_PILOTS, NEAR, OF_ALIVE, OF_AUTO, OF_BOOST, OF_MANEUVER, PROTOCOL,
-  SF_ALIVE, SF_ANGRY, SF_ATT, SF_BOOST, SF_CAPTURED, SF_CHARGE, SF_DOCK_Z, SF_FINISH, SF_HP, SF_FAUNA, SF_HUNTING, SF_MANEUVER, SF_OVERLOAD, SF_SPECIAL, SF_THROTTLE, SHOT_RANGE, SNAP_HZ,
+  SF_ALIVE, SF_ANGRY, SF_ATT, SF_BOOST, SF_CAPTURED, SF_CHARGE, SF_DOCK_Z, SF_FINISH, SF_HP, SF_FAUNA, SF_HUNTING, SF_MANEUVER, SF_OVERLOAD, SF_SPARES, SF_SPECIAL, SF_THROTTLE, SHOT_RANGE, SNAP_HZ,
   packControls, unpackControls, type ControlMsg, type Event, type FiredRec, type OwnRec, type SectorMsg, type ShipRec, type SnapshotMsg,
 } from './protocol';
 import { LABEL_MAX, PREDICTED_SFX, type BoltWire, type MirrorInput, type Pilot, type Ship, type World, type WorldTap } from '../game/world';
@@ -129,6 +129,8 @@ interface Guest {
   out: Event[];
   /** What this guest was last told of each ship's hull and shield, and how many more snapshots repeat it. */
   hp: Map<number, [number, number, number]>;
+  /** What this guest was last told of each lawful ship's mask of the pilots she lets through, and how many more snapshots repeat it. */
+  spare: Map<number, [number, number]>;
   /** What this guest was last told of each pilot's warship's turrets, and how many more snapshots repeat it. */
   yaws: Map<number, [string, number]>;
   /** What this guest was last told of their own state, their contracts and the port they are in. */
@@ -277,7 +279,7 @@ export class HostSession implements WorldTap {
   private joined(link: Link): void {
     const g: Guest = {
       link, pilot: null, ctl: { ...NEUTRAL }, seq: -1, at: -1e9, fresh: false, ack: -1, held: 0, missile: false, special: false,
-      mseq: 0, mdone: 0, mkind: 0, mdir: 1, out: [], hp: new Map(), yaws: new Map(), own: '', mine: '', port: '', snap: 0, kept: '', keptAt: -1e9,
+      mseq: 0, mdone: 0, mkind: 0, mdir: 1, out: [], hp: new Map(), spare: new Map(), yaws: new Map(), own: '', mine: '', port: '', snap: 0, kept: '', keptAt: -1e9,
       raid: null, foot: { ...FOOT_REST }, fseq: -1, fat: -1e9, ffresh: false, fheld: false,
       allow: { ctl: RATES.ctl[1], req: RATES.req[1], chat: RATES.chat[1], ping: RATES.ping[1] }, allowAt: this.opts.now(), floodFrom: 0, dropAt: -1e9,
       helloTimer: undefined,
@@ -499,7 +501,7 @@ export class HostSession implements WorldTap {
       this.flushOne(g);
     } else if (m[1] === 'stray') {
       // Their answer to a friendly ship's hail over a stray shot: 0 sorry, 1 DIE, VILE SCUM! (World.answerStray).
-      w.answerStray(pilot, num(m[2]));
+      w.answerStray(pilot, num(m[2]), num(m[3]));
       this.diffOwn(g, true);
       this.flushOne(g);
     } else if (m[1] === 'chat') w.chat(pilot, String(m[2] ?? ''));
@@ -514,6 +516,7 @@ export class HostSession implements WorldTap {
     const w = this.world, p = g.pilot;
     if (!p) return;
     g.hp.clear();
+    g.spare.clear();
     g.yaws.clear();
     g.out.length = 0;
     g.raid = null;
@@ -851,6 +854,15 @@ export class HostSession implements WorldTap {
       // A bug's state (only when it has something to show: most of a swarm sends nothing extra).
       const word = s.fauna ? bugWord(s.fauna) : 0;
       if (word) { f |= SF_FAUNA; rec.push(word); }
+      // Which pilots a lawful ship lets a shot through, when it changes (said three times) and now and then: a guest
+      // shows everyone's shots at her as they land here (World.spares).
+      const sm = w.spareMaskOf(s);
+      if (sm !== null) {
+        let se = g.spare.get(id);
+        if (!se) { se = [sm, 3]; g.spare.set(id, se); }
+        if (se[0] !== sm) { se[0] = sm; se[1] = 3; }
+        if (se[1] > 0 || (id + t) % 20 === 0) { f |= SF_SPARES; rec.push(sm); if (se[1] > 0) se[1]--; }
+      }
       rec[4] = f;
       ships.push(rec);
     }
@@ -1178,6 +1190,7 @@ export class GuestSession {
         }
       }
       if (s.fauna) s.fauna.word = fl & SF_FAUNA ? r[i++] : 0;
+      if (fl & SF_SPARES) s.spareMask = r[i++];
       const live = (fl & SF_ALIVE) !== 0;
       let list = this.samples.get(s);
       if (!list) { list = []; this.samples.set(s, list); }

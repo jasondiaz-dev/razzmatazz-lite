@@ -25,7 +25,7 @@
  *                                                          'story' ('adv' the next line, 'vote' and a reply's number, 'hail' a
  *                                                          decisive beat's contact, 'go' CONTINUE THE STORY in an interlude)
  *                                                          'stray' (their answer to a friendly ship's hail over a stray shot:
- *                                                          0 sorry, 1 DIE, VILE SCUM!; World.answerStray)
+ *                                                          0 sorry, 1 DIE, VILE SCUM!, and the ship's ref; World.answerStray)
  *   {t:'ping', c}                              unreliable  clock sync (clock.ts)
  *
  * Host to guest
@@ -76,6 +76,7 @@ import type { BoltWire, DockWire, MissionsWire, OwnWire, PickupWire, PilotWire, 
 // turrets 0), shots of kind K_AUTO (8), and a ship's yaw record carries her auto turrets' bearings after her mounts'.
 // 30: friendly fire asks before it hurts (docs/superpowers/specs/2026-12-17-friendly-fire-design.md): a pilot's shots go
 // through friendly lawful ships, OwnWire.stray carries a guest's hail over a stray shot, and a guest answers with 'stray'.
+// A ship record's SF_SPARES says which pilots a lawful ship lets through, so a guest shows every pilot's shots as the host has them.
 export const PROTOCOL = 30;
 export const MAX_PILOTS = 4;
 /** Snapshots a second. */
@@ -140,6 +141,11 @@ export const SF_MANEUVER = 32768;
 export const SF_FAUNA = 65536;
 /** Her reactor is going (a capital shot to zero or sabotaged): she burns until the host's word that she is gone. */
 export const SF_OVERLOAD = 131072;
+/**
+ * A lawful ship's mask of the pilots she lets a shot through (World.spares, World.pilotBit), after every other field:
+ * when it changes (said three times) and now and then. A guest's screen judges every pilot's shots at her by it.
+ */
+export const SF_SPARES = 262144;
 
 /**
  * The guest's own ship in a snapshot: [ack, held ms, x*100, y*100, vx*10, vy*10, heading*10000,

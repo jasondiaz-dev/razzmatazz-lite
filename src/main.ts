@@ -57,7 +57,7 @@ import { TrenchRenderer, buildTrenchImage } from './render/trench';
 import { TR_LOST, TR_RUN, TR_WON } from './game/trench';
 import { buildSectorImage } from './render/sectorImage';
 import { buildModels } from './game/models';
-import { BATTERY_NAMES, BATTERY_SHORT, B_HELM, B_PD, B_PORT, B_STARBOARD, ROLE_MERCHANT, ROLE_PATROL, BEAM_LIFE, World, dockPose, gunBatteries, gunnerOf, isBeam, mountBattery, mountReload, seatOf } from './game/world';
+import { BATTERY_NAMES, BATTERY_SHORT, B_HELM, B_PD, B_PORT, B_STARBOARD, ROLE_MERCHANT, ROLE_PATROL, BEAM_LIFE, STRAY_LINE, World, dockPose, gunBatteries, gunnerOf, isBeam, mountBattery, mountReload, seatOf } from './game/world';
 import { FOOT_REST } from './game/boarding';
 import { WEAPONS, W_FLAK, W_MISSILE } from './game/weapons';
 import { TIER_NAMES, U_TURRETS, arcOf, type Fit } from './game/outfit';
@@ -980,6 +980,13 @@ async function boot(): Promise<void> {
     const auto = me.dockSeq.phase !== 0 || me.boardSeq.phase !== 0 || me.hiveSeq.phase !== 0 || me.warp.phase > 0 || world.jump.phase > 0 || world.descent.phase !== 0;
     const sh = me.docked ? null : juice.shouts.get(performance.now(), storyBusy(world));
     feed.shout = sh; feed.shoutAge = sh ? (performance.now() - sh.born) / 1000 : 0;
+    // (A friendly ship's hail over a stray shot takes a shout's place: her face on the COM screen, as drawStrayHail has her words.)
+    const hailing = me.strayHail;
+    if (hailing && !me.docked && !storyBusy(world) && !world.jump.menu && !me.warp.menu) {
+      const hs = hailing.ship;
+      feed.shout = { text: STRAY_LINE, name: hs.label, color: RACES[hs.race].color, race: hs.race };
+      feed.shoutAge = world.time - hailing.t;
+    }
     const v = feed.fill(world, me, pl, time, dt, beat, prefs.worldPulse !== false, auto, blipColor, special, cockpitMap, head, world.time - missionFrom);
     // The missile warning sounds as the first one comes in.
     const inc = v.incoming?.n ?? 0;
@@ -1402,10 +1409,13 @@ async function boot(): Promise<void> {
       // The sector map is the nav computer: it reads the keys and the clicks itself.
       map.handle(input, world, ptr, clicked);
     } else {
-      // A friendly ship's hail over a stray shot: while it is up, 1 and 2 answer it (not the views), as does a click on a reply.
+      // A friendly ship's hail over a stray shot: while it is up, 1 and 2 answer it (not the views), as does a click on a
+      // reply (drawStrayHail: once it has been up a moment), or a pad's d-pad up and down (not the flip and the kick then).
       const answer = !me.docked && !!me.strayHail?.replies && !storyBusy(world);
-      if (answer && (input.pressed('Digit1') || clicked === 'stray:0')) world.answerStray(me, 0);
-      else if (answer && (input.pressed('Digit2') || clicked === 'stray:1')) world.answerStray(me, 1);
+      const padReply = answer && !typing ? (padF.call?.kind === 'flip' ? 0 : padF.call?.kind === 'kick' ? 1 : -1) : -1;
+      if (padReply >= 0) padF.call = null;
+      if (answer && (input.pressed('Digit1') || clicked === 'stray:0' || padReply === 0)) world.answerStray(me, 0);
+      else if (answer && (input.pressed('Digit2') || clicked === 'stray:1' || padReply === 1)) world.answerStray(me, 1);
       else if (!answer) {
         if (input.pressed('Digit1')) rig.setMode(0);
         if (input.pressed('Digit2')) rig.setMode(1);
@@ -2167,7 +2177,7 @@ async function boot(): Promise<void> {
     // (An enemy pilot's shout sits where the story's words do, and never while they are up: Shouts.get.)
     const shoutNow = me.docked ? null : juice.shouts.get(performance.now(), storyBusy(world));
     // (A friendly ship's hail over a stray shot takes that place before a shout, never before the story: drawStrayHail.)
-    const strayUp = !me.docked && me.strayHail !== null && !storyBusy(world);
+    const strayUp = !me.docked && me.strayHail !== null && !storyBusy(world) && !world.jump.menu && !me.warp.menu;
     const comms = strayUp ? strayRect(fb, world, me, commsCockpit) : commsRect(fb, world, commsCockpit, shoutNow);
     /** By touch the context button does the prompt: its line names the action without the key. */
     // (By touch the context button says it; by pad the prompt's button is drawn: ui/prompts.ts.)

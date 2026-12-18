@@ -19,7 +19,7 @@ import { projectPoint } from '../render/particles';
 import { hex, mix, PAL } from '../render/color';
 import { worldBeat } from '../render/worldBeat';
 import { drawText, drawTextScaled, textWidth, fillRect, shadeRect } from './font';
-import { keys, touchPrompts } from './prompts';
+import { keys, padPrompts, padWords, touchPrompts } from './prompts';
 import type { Input } from '../core/input';
 import { sfx } from '../audio/sound';
 import type { Pilot, Ship, Station, World } from '../game/world';
@@ -1531,8 +1531,11 @@ export function drawShout(fb: FrameBuffer, world: World, sh: Shout, now: number,
 /**
  * A friendly ship's hail over the pilot's stray shot (World.strayAt), on the comms panel where a shout goes: her face,
  * name and race colour, WATCH YOUR FIRE typed out, and the pilot's two replies (1 OH, I AM SORRY, 2 DIE, VILE SCUM!;
- * clicks 'stray:0' and 'stray:1'). A story ship's hail has no replies: it only warns. Never over a story contact.
+ * clicks 'stray:0' and 'stray:1'; by pad the d-pad's up and down). A story ship's hail has no replies: it only warns.
+ * Never over a story contact. (The replies take a click only once the hail has been up STRAY_ARM s: a click meant
+ * for the guns as it opens under the cursor is not an answer.)
  */
+const STRAY_ARM = 0.75;
 export function strayRect(fb: FrameBuffer, world: World, me: Pilot, cockpit = false): ReturnType<typeof commsRect> {
   return me.strayHail ? commsRect(fb, world, cockpit, { text: STRAY_LINE }, me.strayHail.replies ? STRAY_REPLIES.length : 0) : null;
 }
@@ -1552,13 +1555,15 @@ export function drawStrayHail(fb: FrameBuffer, world: World, me: Pilot, dt: numb
   });
   if (!h.replies) return;
   const oy = rect.y + textTop + lines.length * 7 + 3;
+  const armed = world.time - h.t >= STRAY_ARM, pad = padPrompts();
   STRAY_REPLIES.forEach((o, i) => {
     const ry = oy + i * 9;
-    const hot = region(rect.x + tx - 2, ry - 1, rect.w - tx - 4, 9, `stray:${i}`);
+    const hot = armed && region(rect.x + tx - 2, ry - 1, rect.w - tx - 4, 9, `stray:${i}`);
     if (hot) fillRect(fb, rect.x + tx - 2, ry - 1, rect.w - tx - 4, 9, HOVER);
-    text(fb, clipWords(`${i + 1}  ${o}`, rect.w - tx - 6), rect.x + tx, ry + 1, hot ? WHITE : hex(0xb8c0d8));
+    const tag = pad ? padWords(i ? 'D-PAD DOWN' : 'D-PAD UP') : String(i + 1);
+    text(fb, clipWords(`${tag}  ${o}`, rect.w - tx - 6), rect.x + tx, ry + 1, hot ? WHITE : armed ? hex(0xb8c0d8) : DIM);
   });
-  const hint = keys('REPLY: 1-2');
+  const hint = touchPrompts() ? 'TAP A REPLY' : pad ? `REPLY: ${padWords('D-PAD UP')} ${padWords('D-PAD DOWN')}` : 'REPLY: 1-2';
   if (textWidth(hint) <= rect.w - 12) text(fb, hint, rect.x + rect.w - 6 - textWidth(hint), rect.y + rect.h - 9, DIM);
 }
 

@@ -33,8 +33,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     changed: [
       'Your shots no longer hurt friendly merchants or patrols by accident: they fly straight through to what is behind.',
       'A ship you hit by mistake hails you: WATCH YOUR FIRE. Answer OH, I AM SORRY, or say nothing, and no standing is lost.',
-      'Answer DIE, VILE SCUM! and she fights you, and your shots hit her from then on. Being bad is now a choice.',
-      'While a hail is up, keys 1 and 2 answer it instead of changing the view.',
+      'Answer DIE, VILE SCUM! and she turns on you (or runs), and your shots hit her while the fight lasts.',
+      'Being bad is now a choice. Turning on a ship you were paid to escort or rescue fails that contract.',
+      'While a hail is up, keys 1 and 2 (or the d-pad up and down) answer it instead of changing the view.',
       'Your Null Pulse spares friendly ships, and your harpoon will not grab one.',
     ],
   },

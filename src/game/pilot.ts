@@ -94,6 +94,8 @@ export class Pilot {
    * since `t` (World time); unanswered it closes after STRAY_ASK s, as sorry. A guest's copy is the host's (OwnWire.stray).
    */
   strayHail: { ship: Ship; replies: boolean; t: number } | null = null;
+  /** The hail that closed unanswered last, and when (World time): a guest's answer on its way may still be for it (STRAY_LATE). */
+  strayLate: { ship: Ship; replies: boolean; t: number } | null = null;
   /** When each ship she was sorry to (or did not answer) may hail her again (World time). */
   readonly strayQuiet = new WeakMap<Ship, number>();
   /** Set when a docking or landing completes; the caller opens the base screen and clears it. */

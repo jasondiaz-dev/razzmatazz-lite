@@ -244,6 +244,10 @@ export class Ship {
   /** Seconds this lawful ship stays angry after a pilot shot at it, and at which pilot. */
   provoked = 0;
   provokedBy: Pilot | null = null;
+  /** Pilots she is fighting besides provokedBy (the one she is after now): each provoked her too, or told her to die. */
+  foes: Pilot[] = [];
+  /** Mirror only: the pilots she lets a shot through (pilotBit; World.spares), as the host last said (SF_SPARES). */
+  spareMask = 0;
   /** Grudge toward one pilot (aggro at 2.5), seconds since their last hit, world time of the last warning, seconds the provoker has been far off. */
   grudge = 0;
   grudgeBy: Pilot | null = null;
@@ -643,7 +647,9 @@ export const K_AUTO = 8;
 export const STRAY_LINE = 'WATCH YOUR FIRE';
 export const STRAY_REPLIES = ['OH, I AM SORRY', 'DIE, VILE SCUM!'] as const;
 /** How long such a hail waits for an answer (s), and how long after sorry the same ship keeps quiet (s). */
-const STRAY_ASK = 8, STRAY_QUIET = 30;
+const STRAY_ASK = 8, STRAY_QUIET = 30, STRAY_LATE = 2;
+/** A pilot's bit in a ship's mask of the pilots she lets a shot through (Ship.spareMask, ShipRec SF_SPARES). */
+export const pilotBit = (p: Pilot): number => 1 << (p.id % 30);
 
 export interface Bolt {
   x: number; y: number; z: number;
@@ -1848,7 +1854,7 @@ export class World implements StoryHost {
       this.ships.push(pilot.ship);
       pilot.docked = null;
       pilot.dockPrompt = pilot.dockRefused = pilot.dockTooFast = null;
-      pilot.strayHail = null;
+      pilot.strayHail = pilot.strayLate = null;
       pilot.lock = null;
       pilot.jammed = false;
     }
@@ -2805,7 +2811,8 @@ export class World implements StoryHost {
 
   /**
    * Whether an auto turret on `owner` may shoot `o`: only a ship already fighting a pilot (or a pilot's wing),
-   * and so not a merchant or patrol, however angry (firing back at the law is the pilot's own choice), nor a
+   * and so not a merchant or patrol, however angry (firing back at the law is the pilot's own choice: DIE, VILE SCUM!
+   * to a friendly ship's hail over a stray shot, World.answerStray), nor a
    * pilot, a wing, or a pirate that is only passing by or stalking. Fauna that can be hit is always fair game.
    */
   private autoValid(owner: Ship, o: Ship): boolean {
@@ -3249,7 +3256,7 @@ export class World implements StoryHost {
 
   /** A lawful ship has it in for this pilot: they shot at it lately, or its people are hostile to them. */
   private angryAt(s: Ship, pilot: Pilot): boolean {
-    return (s.provoked > 0 && (s.provokedBy === null || s.provokedBy === pilot)) || pilot.standing[s.race] <= -50;
+    return (s.provoked > 0 && (s.provokedBy === null || s.provokedBy === pilot || s.foes.includes(pilot))) || pilot.standing[s.race] <= -50;
   }
 
   /** How far ship `p`'s centre is from ship `s`'s hull. */
@@ -3691,17 +3698,22 @@ export class World implements StoryHost {
    * What a pilot's missile lock would build on, from ship `p` (their own, or the warship they are a
    * gunner aboard): the selected ship if it is hostile and in reach, else the hostile nearest the cursor.
    */
+  /** Whether a pilot may lock `e` from ship `p`: hostile to it, or, a gunner, hostile to her (canHit's rule for her shots). */
+  private lockable(pilot: Pilot, p: Ship, e: Ship): boolean {
+    return this.hostile(p, e) || (p !== pilot.ship && this.hostile(pilot.ship, e));
+  }
+
   private lockCandidate(pilot: Pilot, p: Ship, aimX: number, aimY: number, aimValid: boolean): Ship | null {
     let cand: Ship | null = null;
     if (!pilot.jammed) {
       const sel = pilot.selected;
       // (A lock that holds keeps a while further out than it takes to make one.)
       const reach = (2200 + p.length) * (sel && sel === pilot.lock ? 1.5 : 1);
-      if (sel && sel.alive && !sel.cloaked && this.hostile(p, sel) && Math.hypot(sel.x - p.x, sel.y - p.y) < reach && this.sector.nebulaAt(sel.x, sel.y) <= 70) cand = sel;
+      if (sel && sel.alive && !sel.cloaked && this.lockable(pilot, p, sel) && Math.hypot(sel.x - p.x, sel.y - p.y) < reach && this.sector.nebulaAt(sel.x, sel.y) <= 70) cand = sel;
       else {
         let best = 160 + p.length * 0.5;
         for (const e of this.ships) {
-          if (e === p || e.cloaked || !this.hostile(p, e) || this.sector.nebulaAt(e.x, e.y) > 70) continue;
+          if (e === p || e.cloaked || !this.lockable(pilot, p, e) || this.sector.nebulaAt(e.x, e.y) > 70) continue;
           // Distance from the cursor to the target's hull, so big ships are easy to pick.
           const d = (aimValid ? Math.hypot(e.x - aimX, e.y - aimY) : Math.hypot(e.x - p.x, e.y - p.y) * 0.4) - e.rad;
           if (d < best && Math.hypot(e.x - p.x, e.y - p.y) < reach) { best = d; cand = e; }
@@ -3889,6 +3901,7 @@ export class World implements StoryHost {
     pilot.crewMissile = 0;
     pilot.dockPrompt = pilot.dockRefused = pilot.dockTooFast = pilot.boardPrompt = pilot.commandPrompt = pilot.crewPrompt = null;
     pilot.strayHail = null;
+    pilot.strayLate = null;
     this.stow(pilot);
     const seat = BATTERY_NAMES[seatOf(pilot)];
     this.hear(pilot, 'dockClamp');
@@ -7947,7 +7960,7 @@ export class World implements StoryHost {
         s.fleeFrom = null;
         s.fleeSaid = false;
         if (s.role === ROLE_PIRATE) s.fleeing = 0;
-        else { s.provoked = 0; s.grudge = 0; }
+        else { s.provoked = 0; s.grudge = 0; s.foes.length = 0; }
       }
     }
     if (s.provoked <= 0) return;
@@ -7955,24 +7968,29 @@ export class World implements StoryHost {
     const by = s.provokedBy;
     let over = s.provoked <= 0;
     if (by) {
-      const ps = by.ship;
+      // (A gunner aboard a friend's warship is where the warship is, and away only when it is.)
+      const ps = by.crewOf ?? by.ship;
+      const away = by.crewOf ? !!by.crewOf.pilot?.berthed : by.berthed;
       s.farT = ps.alive && Math.hypot(ps.x - s.x, ps.y - s.y) > 2500 ? s.farT + dt : 0;
-      if (s.farT > 6 || !ps.alive || by.berthed || by.landed || this.jumping(by) || !this.pilots.includes(by)) over = true;
+      if (s.farT > 6 || !ps.alive || away || by.landed || this.jumping(by) || !this.pilots.includes(by)) over = true;
     }
     if (!over) return;
+    if (by && this.pilots.includes(by)) this.tell(by, `${s.label} STANDS DOWN`, C.orange);
+    // (Her quarrel with that pilot is over; one with another goes on, while its time lasts.)
+    while (s.provoked > 0 && s.foes.length) {
+      const q = s.foes.shift()!;
+      if (q !== by && this.pilots.includes(q) && q.ship.alive && !this.jumping(q)) { s.provokedBy = q; s.farT = 0; return; }
+    }
     s.provoked = 0;
     s.farT = 0;
-    if (by && this.pilots.includes(by)) this.tell(by, `${s.label} STANDS DOWN`, C.orange);
+    s.foes.length = 0;
   }
 
   /** Every patrol of her race near her takes her side against this pilot. */
   private callPatrols(s: Ship, by: Pilot): void {
     for (const o of this.ships)
-      if (o.role === ROLE_PATROL && o.race === s.race && o !== s && o.alive && Math.hypot(o.x - s.x, o.y - s.y) < 800 && !(o.provoked > 0 && o.provokedBy === by)) {
-        o.provoked = 20;
-        o.provokedBy = by;
-        o.farT = 0;
-      }
+      if (o.role === ROLE_PATROL && o.race === s.race && o !== s && o.alive && Math.hypot(o.x - s.x, o.y - s.y) < 800
+        && !(o.provoked > 0 && (o.provokedBy === by || o.foes.includes(by)))) this.turnOn(o, by);
   }
 
   /** A lawful ship that has a pilot in her sights: fight, or run if the odds are bad (unarmed ships always run). */
@@ -8414,9 +8432,10 @@ export class World implements StoryHost {
       // (Nor their own swarm drones, which fly in among what they are shooting at.)
       if (theirs !== null) return theirs === owner.pilot && !s.drone && !s.wing;
       // Nor a friendly lawful ship: the shot goes on through her, and she asks what that was (strayAt). It is judged by
-      // whose shot it is: a gunner's aboard a friend's warship by the gunner's own standing and quarrels.
+      // whose shot it is: a gunner's aboard a friend's warship by the gunner's own standing and quarrels, though it
+      // also lands on a ship fighting the warship. (A shot a prism ward turned back goes through without a word.)
       const shooter = by ?? owner.pilot;
-      if (this.spares(shooter, s)) { this.spared = shooter; return false; }
+      if (this.spares(shooter, s) && (shooter === owner.pilot || this.spares(owner.pilot, s))) { this.spared = back ? null : shooter; return false; }
       return true;
     }
     return this.hostile(owner, s);
@@ -8570,7 +8589,8 @@ export class World implements StoryHost {
     // With a boarding party aboard she cannot be shot out from under them: she holds together until they are off (or the reactor goes).
     if (s.raid && s.hull < 1) s.hull = 1;
     this.sparks(x, y, z, rest > 0 ? 8 : 4, rest > 0 ? SPARK : SHIELD_SPARK);
-    // Shooting lawful ships has consequences.
+    // Shooting lawful ships has consequences. (A pilot's shot never gets here on a friendly one: canHit lets it through
+    // and she hails instead, World.strayAt. What lands here is on a ship already hostile to her, or a captured one.)
     // (An auto turret's hits hold no grudge and make no tick: it only ever shoots at ships already fighting the pilot.)
     if (by && kind !== K_AUTO) this.grief(s, by, dmg);
     // The pilot's own shot landing on an enemy: a quiet tick in her ship, a few times a second at most (and not on a wreck already going up).
@@ -8597,7 +8617,17 @@ export class World implements StoryHost {
   spares(pilot: Pilot, s: Ship): boolean {
     if (s.role !== ROLE_MERCHANT && s.role !== ROLE_PATROL) return false;
     if (s.pilot || s.mother?.pilot || s.captured) return false;
+    // (A guest's screen has the host's word for it, for every pilot: it knows too little to judge another's.)
+    if (this.mirror) return (s.spareMask & pilotBit(pilot)) !== 0;
     return !this.hostile(pilot.ship, s);
+  }
+
+  /** The pilots `s` lets a shot through (spares), as a mask of pilotBit for the guests' screens; null: not a lawful ship. */
+  spareMaskOf(s: Ship): number | null {
+    if ((s.role !== ROLE_MERCHANT && s.role !== ROLE_PATROL) || s.pilot || s.mother?.pilot || s.captured) return null;
+    let m = 0;
+    for (const q of this.pilots) if (this.spares(q, s)) m |= pilotBit(q);
+    return m;
   }
 
   /**
@@ -8606,6 +8636,8 @@ export class World implements StoryHost {
    * One hail at a time, and not again from a ship she was sorry to lately (STRAY_QUIET). The host's to decide.
    */
   strayAt(pilot: Pilot, s: Ship): void {
+    // (A swarm drone has no voice of her own: the ship that sent her out hails.)
+    if (s.drone && s.mother && !s.mother.pilot) s = s.mother;
     if (this.mirror || pilot.strayHail || !s.alive || !pilot.ship.alive) return;
     if ((pilot.strayQuiet.get(s) ?? -Infinity) > this.time) return;
     pilot.strayHail = { ship: s, replies: !storyMark(s), t: this.time };
@@ -8615,21 +8647,46 @@ export class World implements StoryHost {
   /**
    * The pilot answers a ship's hail over her stray shot (Pilot.strayHail): 0 OH, I AM SORRY, and nothing comes of it
    * (the ship does not ask again for STRAY_QUIET s); 1 DIE, VILE SCUM!, and she turns on the pilot as a provoked ship
-   * does (provoke), from then on one the pilot's shots hit. A story ship's hail takes no answer but sorry. On a guest's
-   * screen the answer goes to the host.
+   * does (declare), and the pilot's shots hit her while the fight lasts. A story ship's hail takes no answer but sorry.
+   * On a guest's screen the answer goes to the host with the ship it is for (`ref`, World.shipRef): the host takes it
+   * for that ship's hail only, though one that closed unanswered a moment ago (STRAY_LATE) still counts.
    */
-  answerStray(pilot: Pilot, i: number): void {
-    const h = pilot.strayHail;
+  answerStray(pilot: Pilot, i: number, ref: number | null = null): void {
+    let h = pilot.strayHail;
+    if (ref !== null && !this.mirror) {
+      if (h && this.shipRef(h.ship) !== ref) h = null;
+      const late = pilot.strayLate;
+      if (!h && late && this.shipRef(late.ship) === ref && this.time - late.t < STRAY_LATE) h = late;
+    }
     if (!h) return;
-    pilot.strayHail = null;
+    if (h === pilot.strayHail) pilot.strayHail = null;
+    pilot.strayLate = null;
     if (this.mirror) {
-      this.strayAnswered = { id: h.ship.inst.id, t: this.time };
-      this.ask?.('stray', i === 1 ? 1 : 0);
+      this.strayAnswered = { id: this.shipRef(h.ship), t: this.time };
+      this.ask?.('stray', i === 1 ? 1 : 0, this.shipRef(h.ship));
       return;
     }
     const s = h.ship;
-    if (i === 1 && h.replies && s.alive && this.ships.includes(s) && this.spares(pilot, s)) this.provoke(s, pilot);
+    if (i === 1 && h.replies && s.alive && this.ships.includes(s) && this.spares(pilot, s)) this.declare(s, pilot);
     else pilot.strayQuiet.set(s, this.time + STRAY_QUIET);
+  }
+
+  /**
+   * DIE, VILE SCUM!: she turns on the pilot (provoke): a carrier's fighter or a titan's escort as her mother does, the
+   * whole group together (World.hostile goes by the mother). A contract she was part of, an escort or a call for help, fails.
+   */
+  private declare(s: Ship, by: Pilot): void {
+    let lead = s;
+    while (lead.mother && !lead.mother.pilot) lead = lead.mother;
+    this.provoke(lead, by);
+    const m = s.escortOf ?? (s.job && s.lead && s.job.kind === 'distress' ? s.job : null);
+    if (s.escortOf) s.escortOf = null;
+    if (!m || m.done || m.failed) return;
+    m.failed = true;
+    const owner = this.ownerOf(m);
+    if (!owner) return;
+    this.hear(owner, 'missionFail');
+    this.tell(owner, 'CONTRACT FAILED', C.red);
   }
 
   /** A hail over a stray shot closes unanswered after STRAY_ASK s (as sorry), or once there is nothing left to ask. */
@@ -8640,6 +8697,7 @@ export class World implements StoryHost {
     if (!s.alive || !this.ships.includes(s) || !pilot.ship.alive || pilot.docked || !this.spares(pilot, s)) pilot.strayHail = null;
     else if (this.time - h.t > STRAY_ASK) {
       pilot.strayHail = null;
+      pilot.strayLate = { ship: s, replies: h.replies, t: this.time };
       pilot.strayQuiet.set(s, this.time + STRAY_QUIET);
     }
   }
@@ -8648,11 +8706,20 @@ export class World implements StoryHost {
   private provoke(s: Ship, by: Pilot): void {
     s.grudge = 0;
     this.tell(by, `${s.label} RETURNS FIRE`, C.orange, s);
+    this.turnOn(s, by);
+    this.adjustStanding(by, s.race, -0.6, '');
+    this.callPatrols(s, by);
+  }
+
+  /** She goes after `by` now (20 s, kept going by every hit), still fighting any other pilot she was (Ship.foes). */
+  private turnOn(s: Ship, by: Pilot): void {
+    if (s.provoked <= 0) s.foes.length = 0;
+    else if (s.provokedBy && s.provokedBy !== by && !s.foes.includes(s.provokedBy)) s.foes.push(s.provokedBy);
+    const k = s.foes.indexOf(by);
+    if (k >= 0) s.foes.splice(k, 1);
     s.provoked = 20;
     s.provokedBy = by;
     s.farT = 0;
-    this.adjustStanding(by, s.race, -0.6, '');
-    this.callPatrols(s, by);
   }
 
   /**
@@ -8663,23 +8730,29 @@ export class World implements StoryHost {
   private grief(s: Ship, by: Pilot, dmg: number): void {
     // (A swarm drone holds no grudges of her own.)
     if ((s.role !== ROLE_MERCHANT && s.role !== ROLE_PATROL) || s.drone || s.wing) return;
-    if (s.provoked > 0 && s.provokedBy === by) {
-      // Already fighting: every hit keeps it going, and costs.
-      s.provoked = 20;
-      s.farT = 0;
-      s.grudgeT = 0;
+    // (A carrier's fighter or a titan's escort fights as her mother does: the quarrel is the mother's.)
+    let r = s;
+    while (r.mother && !r.mother.pilot) r = r.mother;
+    if (r.provoked > 0 && (r.provokedBy === by || r.foes.includes(by))) {
+      // Already fighting: every hit keeps it going, and costs. (One running from her is still under fire: not away yet.)
+      r.provoked = 20;
+      r.farT = 0;
+      r.grudgeT = 0;
+      if (r.fleeFrom) r.fleeT = Math.max(r.fleeT, 15);
       this.adjustStanding(by, s.race, -0.6, '');
       return;
     }
+    // (A gunner's hit on a ship fighting the warship she works aboard is the helm's quarrel, not hers.)
+    if (by.crewOf && this.hostile(by.crewOf, s)) return;
     // One stray shot is not a quarrel: the grudge has to build (a big hit counts for more).
-    if (s.grudgeBy !== by) { s.grudgeBy = by; s.grudge = 0; s.grudgeT = 99; }
+    if (r.grudgeBy !== by) { r.grudgeBy = by; r.grudge = 0; r.grudgeT = 99; }
     // (Hits landing together, a flak shell's pellets or a twin mount's pair, are one shot: their damage still adds up.)
-    s.grudge += (s.grudgeT < 0.15 ? 0 : 1) + (4 * dmg) / (s.hullMax + s.shieldMax);
-    s.grudgeT = 0;
-    if (s.grudge >= 2.5) this.provoke(s, by);
+    r.grudge += (r.grudgeT < 0.15 ? 0 : 1) + (4 * dmg) / (s.hullMax + s.shieldMax);
+    r.grudgeT = 0;
+    if (r.grudge >= 2.5) this.provoke(r, by);
     else {
-      // (Not from a ship whose people already count her hostile: that one is shooting at her as it is.)
-      if (this.time - s.warnAt > 10 && by.standing[s.race] > -50) { s.warnAt = this.time; this.tell(by, `${s.label}: WATCH YOUR FIRE`, C.orange, s); }
+      // (Not from a ship already hostile to her: that one is shooting at her as it is.)
+      if (this.time - s.warnAt > 10 && !this.hostile(by.ship, s)) { s.warnAt = this.time; this.tell(by, `${s.label}: WATCH YOUR FIRE`, C.orange, s); }
       this.adjustStanding(by, s.race, -0.1, '');
     }
   }

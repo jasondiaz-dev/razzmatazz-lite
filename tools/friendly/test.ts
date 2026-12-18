@@ -15,6 +15,7 @@ import { StackRenderer } from '../../src/render/stack';
 import { addVoxelFile } from '../../src/game/shipModels';
 import { buildModels } from '../../src/game/models';
 import { ROLE_MERCHANT, ROLE_PATROL, World, type Controls, type Pilot, type Ship } from '../../src/game/world';
+import type { Mission } from '../../src/game/quests';
 import { SECTOR, SECTORS } from '../../src/world/sector';
 
 class NodeImageData { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } }
@@ -119,6 +120,12 @@ function shoot(t: Ship, n: number, pin: () => void): number {
 const full = (s: Ship): boolean => s.hull === s.hullMax && s.shield === s.shieldMax && s.hitT >= 99;
 const fresh = (s: Ship): void => { s.hull = s.hullMax; s.shield = s.shieldMax; s.hitT = 99; s.provoked = 0; s.grudge = 0; };
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.05;
+type Private = { canHit(owner: Ship, s: Ship, back?: Ship | null, kind?: number, by?: Pilot | null): boolean; lockable(pilot: Pilot, p: Ship, e: Ship): boolean; spared: Pilot | null };
+const priv = (w: World): Private => w as unknown as Private;
+/** Some seconds of the world with nobody at the controls, `pin` holding everyone where the scene put them. */
+function idle(sec: number, pin: () => void): void {
+  for (let i = 0; i < Math.round(sec * 60); i++) { for (const p of w.pilots) if (!p.auto) w.control(p, IDLE); pin(); keepWell(); w.update(1 / 60); }
+}
 
 console.log('A stray shot at a friendly merchant:');
 {
@@ -150,11 +157,21 @@ console.log('No answer at all:');
   const st0 = me.standing[m.race];
   shoot(m, 40, pin);
   check(me.strayHail?.ship === m, 'she hails');
-  for (let i = 0; i < 60 * 8.6; i++) { for (const p of w.pilots) if (!p.auto) w.control(p, IDLE); pin(); w.update(1 / 60); }
+  const opened = me.strayHail!.t;
+  idle(7.6 - (w.time - opened), pin);
+  check(me.strayHail?.ship === m, 'and is still asking at 7.6 s');
+  idle(1, pin);
   check(me.strayHail === null, 'after 8 s unanswered the hail closes');
   check(full(m) && m.provoked === 0 && near(me.standing[m.race], st0), 'and that is the same as sorry: nothing happens');
   shoot(m, 60, pin);
   check(me.strayHail === null && full(m), 'she does not ask again within 30 s, and still takes no harm');
+  idle(28.5 - (w.time - opened - 8), pin);
+  shoot(m, 30, pin);
+  check(me.strayHail === null, 'not at 29 s either');
+  idle(1.5, pin);
+  shoot(m, 30, pin);
+  check(me.strayHail?.ship === m && full(m), 'but once the 30 s are up, a stray shot has her asking again');
+  w.answerStray(me, 0);
   retire(m);
 }
 
@@ -184,6 +201,7 @@ console.log('The shot carries on through her:');
   const pin = (): void => { put(me.ship, ox, oy); put(m, ox, oy + 170); put(pr, ox, oy + 360, Math.PI / 2); };
   pin(); fresh(m); fresh(pr);
   shoot(pr, 120, pin);
+  check(full(m) && me.strayHail?.ship === m, 'the shots meet the merchant on their way (she hails), and leave her unhurt');
   check(pr.hull + pr.shield < pr.hullMax + pr.shieldMax, 'a pirate behind the merchant is hit by the shots that went through her');
   retire(m, pr);
   w.answerStray(me, 0);
@@ -239,6 +257,154 @@ console.log('A missile at a ship no longer hers to hit:');
   for (let i = 0; i < 3; i++) { for (const p of w.pilots) if (!p.auto) w.control(p, IDLE); pin(); w.update(1 / 60); }
   check(mis.target === null, 'stops homing on a friendly ship');
   retire(m);
+}
+
+console.log('One hail at a time, and only while there is someone to ask:');
+{
+  const m = lawful(C_TRANSPORT, ROLE_MERCHANT, 0), n = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
+  const pin = (): void => { put(me.ship, ox, oy); put(m, ox, oy + 200); put(n, ox + 2000, oy); };
+  pin(); fresh(m); fresh(n);
+  shoot(m, 40, pin);
+  check(me.strayHail?.ship === m, 'the first ship hails');
+  const pinN = (): void => { put(me.ship, ox, oy); put(n, ox, oy + 200); put(m, ox + 2000, oy); };
+  pinN(); fresh(n);
+  shoot(n, 40, pinN);
+  check(me.strayHail?.ship === m && full(n), 'a second friendly ship hit meanwhile does not take over the hail, and takes no harm');
+  idle(1.5, pinN);
+  m.alive = false;
+  idle(0.1, pinN);
+  check(me.strayHail === null, 'the hail closes when the ship asking is gone');
+  shoot(n, 40, pinN);
+  check(me.strayHail?.ship === n, 'and the next stray shot has the other one asking');
+  w.answerStray(me, 0);
+  retire(n);
+}
+
+console.log("A carrier's fighter, and a swarm drone:");
+{
+  const c = lawful(C_FRIGATE, ROLE_PATROL, 4000);
+  const f = lawful(C_FIGHTER, ROLE_PATROL, 0);
+  f.mother = c;
+  const pin = (): void => { put(me.ship, ox, oy); put(f, ox, oy + 200); put(c, ox + 4000, oy); };
+  pin(); fresh(f); fresh(c);
+  shoot(f, 60, pin);
+  check(full(f) && me.strayHail?.ship === f, 'a friendly carrier\'s fighter lets the shots through, and hails');
+  me.messages.length = 0;
+  w.answerStray(me, 1);
+  check(c.provoked > 0 && c.provokedBy === me && w.hostile(me.ship, f), 'DIE, VILE SCUM!: her carrier turns on the pilot, and the fighter with her');
+  check(said(me, `${c.label} RETURNS FIRE`), 'and the carrier says so');
+  shoot(f, 90, pin);
+  check(!full(f) && me.strayHail === null, "the pilot's shots hit the fighter now, with no hail");
+  idle(1.5, pin);
+  const st = me.standing[c.race];
+  me.messages.length = 0;
+  hurt(f);
+  check(near(me.standing[c.race], st - 0.6) && c.provoked > 19 && !said(me, 'WATCH YOUR FIRE'), 'each hit on her is the quarrel with her carrier: -0.6, kept going, no warning');
+  retire(f);
+
+  const c2 = lawful(C_FRIGATE, ROLE_PATROL, 4000);
+  const d = lawful(C_FIGHTER, ROLE_PATROL, 0);
+  d.mother = c2; d.drone = true; d.droneT = 999;
+  const pinD = (): void => { put(me.ship, ox, oy); put(d, ox, oy + 200); put(c2, ox + 4000, oy); };
+  pinD(); fresh(d); fresh(c2);
+  shoot(d, 60, pinD);
+  check(full(d) && me.strayHail?.ship === c2, 'a swarm drone has no voice of her own: the ship that sent her hails');
+  w.answerStray(me, 0);
+  retire(c, c2, d);
+}
+
+console.log('Two pilots who both tell her to die:');
+{
+  const bee = w.addPilot({ name: 'BEE' });
+  const m = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
+  const pin = (): void => { put(me.ship, ox, oy); put(bee.ship, ox + 300, oy); put(m, ox, oy + 200); };
+  pin(); fresh(m);
+  w.strayAt(me, m);
+  w.answerStray(me, 1);
+  check(w.hostile(me.ship, m) && w.spares(bee, m), 'she fights the pilot who told her to die, and still lets the other through');
+  w.strayAt(bee, m);
+  check(bee.strayHail?.ship === m, 'the other pilot is hailed in turn');
+  w.answerStray(bee, 1);
+  check(w.hostile(me.ship, m) && w.hostile(bee.ship, m), 'when she tells her to die too, she fights them both');
+  check(!w.spares(me, m) && !w.spares(bee, m), "and both pilots' shots hit her");
+  const pinFar = (): void => { put(me.ship, ox, oy); put(bee.ship, ox + 6000, oy + 6000); put(m, ox, oy + 200); };
+  idle(7, pinFar);
+  check(m.provoked > 0 && m.provokedBy === me && w.hostile(me.ship, m), 'the one she was after gets away: she goes back to the other');
+  m.provoked = 0;
+  idle(0.1, pin);
+  check(!w.hostile(me.ship, m) && !w.hostile(bee.ship, m) && m.foes.length === 0, 'and once it is all over she fights neither');
+  retire(m);
+  w.removePilot(bee);
+  run(w, 2);
+}
+
+console.log('A ship running from the pilot is still under fire:');
+{
+  const m = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
+  const pin = (): void => { put(me.ship, ox, oy); put(m, ox, oy + 300); };
+  pin(); fresh(m);
+  w.strayAt(me, m);
+  w.answerStray(me, 1);
+  m.fleeFrom = me.ship; m.fleeT = 1;
+  let lapsed = false;
+  for (let i = 0; i < 180; i++) {
+    for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
+    pin(); keepWell();
+    if (i % 15 === 0) { hid(w).damage(m, 3, m.x, m.y, 0, me.ship); m.hull = m.hullMax; m.shield = m.shieldMax; }
+    w.update(1 / 60);
+    if (m.provoked <= 0) lapsed = true;
+  }
+  check(!lapsed && w.hostile(me.ship, m), 'chased and shot at, she has not got away: the fight goes on past her running time');
+  retire(m);
+}
+
+console.log('A contract ship:');
+{
+  const m = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
+  const pin = (): void => { put(me.ship, ox, oy); put(m, ox, oy + 200); };
+  pin(); fresh(m);
+  const job = { kind: 'escort', name: 'TEST CARGO', done: false, failed: false } as unknown as Mission;
+  me.missions.push(job);
+  m.escortOf = job;
+  shoot(m, 40, pin);
+  check(full(m) && me.strayHail?.ship === m && me.strayHail.replies, 'an escorted freighter lets the shots through, and hails with both replies');
+  me.messages.length = 0;
+  w.answerStray(me, 1);
+  check(job.failed && m.escortOf === null && said(me, 'CONTRACT FAILED'), 'told to die, she is no longer escorted: the contract fails');
+  check(w.hostile(me.ship, m), 'and she turns on the pilot');
+  me.missions.splice(me.missions.indexOf(job), 1);
+  retire(m);
+}
+
+console.log("A gunner aboard a friend's warship:");
+{
+  const ann = w.addPilot({ name: 'ANN' });
+  const c = me.credits; me.credits = 1e8; w.buyShip(me, me.ship.race, 5); me.credits = c;
+  put(me.ship, ox, oy); put(ann.ship, ox + me.ship.rad + ann.ship.rad + 30, oy);
+  run(w, 3);
+  w.joinCrew(ann, me.ship);
+  check(ann.crewOf === me.ship, 'a friend takes a seat at a battery');
+  const p = lawful(C_FRIGATE, ROLE_PATROL, 0);
+  const pin = (): void => { put(me.ship, ox, oy); put(p, ox, oy + 600); };
+  pin(); fresh(p);
+  const keep = me.standing[p.race], annSt = ann.standing[p.race];
+  me.standing[p.race] = -60;
+  check(priv(w).canHit(me.ship, p, null, 0, ann), "a ship fighting the warship: the gunner's shots land on her");
+  check(priv(w).lockable(ann, me.ship, p), 'and she can lock her');
+  ann.messages.length = 0;
+  hid(w).damage(p, 3, p.x, p.y, 0, me.ship, 0, ann);
+  run(w, 12);
+  check(near(ann.standing[p.race], annSt) && !said(ann, 'WATCH YOUR FIRE'), "that is the helm's quarrel: no cost to the gunner, no warning");
+  me.standing[p.race] = keep;
+  fresh(p);
+  check(!priv(w).canHit(me.ship, p, null, 0, ann) && priv(w).spared === ann, "friendly to both: the gunner's shots go through her, and it is the gunner she asks");
+  w.strayAt(ann, p);
+  w.answerStray(ann, 1);
+  check(p.provokedBy === ann && w.hostile(ann.ship, p), 'the gunner tells her to die: she fights the gunner');
+  idle(2, pin);
+  check(p.provoked > 0 && w.hostile(ann.ship, p) && priv(w).canHit(me.ship, p, null, 0, ann), 'and keeps fighting her while she works the battery');
+  check(priv(w).lockable(ann, me.ship, p), 'so the gunner can lock her too');
+  retire(p);
 }
 
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

@@ -285,7 +285,7 @@ Nineteen stations across the five sectors: trading posts, military outposts, res
 
 Standing with each race runs from -100 to +100. It moves prices by up to 20%, drops when you fight or kill that race's ships, and rises when you complete their contracts or clear pirates near their stations. At -50 that race's patrols attack you on sight and its stations refuse docking.
 
-Your guns never hurt a friendly merchant or patrol by accident: a stray shot goes straight through her, and she hails you (WATCH YOUR FIRE) with two replies. OH, I AM SORRY, or no answer, and nothing comes of it. DIE, VILE SCUM! and she fights you, and your shots hit her from then on, at the usual cost to your standing. Ships already fighting you, or whose race counts you hostile, take hits as before. Story ships only warn.
+Your guns never hurt a friendly merchant or patrol by accident: a stray shot goes straight through her, and she hails you (WATCH YOUR FIRE) with two replies. OH, I AM SORRY, or no answer, and nothing comes of it. DIE, VILE SCUM! and she turns on you (or runs), and your shots hit her while the fight lasts, at the usual cost to your standing; turning on a ship you were paid to escort or rescue fails that contract. Ships already fighting you, or whose race counts you hostile, take hits as before. Story ships only warn.
 
 ### The Inheritance
 

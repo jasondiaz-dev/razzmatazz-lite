@@ -19,8 +19,11 @@ accident.
 - SORRY, or no answer within 8 s: nothing happens. No standing is lost; her hull is untouched; the pilot's shots keep
   passing through her. The same ship does not ask this pilot again for 30 s.
 - DIE, VILE SCUM!: she turns on the pilot as a provoked ship does today: `<SHIP> RETURNS FIRE`, -0.6 standing, nearby
-  patrols of her race join (callPatrols). From then on the pilot's shots hit her, at the usual costs (-0.6 a hit, -15 a
-  kill), and she can be boarded and seized once her shields are down.
+  patrols of her race join (callPatrols). While the fight lasts the pilot's shots hit her, at the usual costs (-0.6 a
+  hit, -15 a kill), and she can be boarded and seized once her shields are down. The fight ends as a provoked ship's
+  does (20 s without a hit, the pilot long gone or far off), though a ship running from the pilot is not away while the
+  pilot's shots still land on her. Then she is friendly again, and a stray shot has her asking again. A carrier's
+  fighter or a titan's escort told to die takes her whole group with her (the mother is provoked).
 
 ## Which ships
 
@@ -37,11 +40,17 @@ accident.
 
 - Null Pulse spares friendly lawful ships (no shields stripped, no standing). Harpoon will not latch onto a friendly
   ship: it hails instead.
-- A gunner aboard a friend's warship is judged by her own standing and grudges, and is hailed herself.
+- A gunner aboard a friend's warship is judged by her own standing and grudges, and is hailed herself; her shots also
+  land on a ship fighting the warship (that is the helm's quarrel: it costs the gunner nothing), and she can lock it.
+  A quarrel she starts herself lasts while she works the battery.
 - A missile whose target is no longer one its pilot may hit stops homing.
 - Auto turrets still never shoot lawful ships (unchanged).
-- Co-op: each pilot is hailed and answers for herself (a guest's answer goes to the host as a request); a ship one pilot
-  declared war on is hostile to that pilot only, as provocation is today.
+- Co-op: each pilot is hailed and answers for herself (a guest's answer goes to the host as a request naming the ship,
+  taken for that ship's hail only); a ship one pilot declared war on is hostile to that pilot only, and one that two
+  pilots told to die fights both (Ship.foes). Guests are told which pilots each lawful ship lets through (SF_SPARES),
+  so everyone's shots show on their screens as they land on the host.
+- By pad the d-pad's up and down answer while the hail is up (not the flip and the kick then); by touch, a tap on a
+  reply. A click or tap counts only once the hail has been up a moment, so a click meant for the guns is not an answer.
 
 ## Approaches considered
 
