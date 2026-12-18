@@ -635,7 +635,7 @@ export class HostSession implements WorldTap {
       this.knownShips.delete(id);
       this.states.delete(id);
       this.all(['-', id]);
-      for (const g of this.guests) { g.hp.delete(id); g.yaws.delete(id); }
+      for (const g of this.guests) { g.hp.delete(id); g.yaws.delete(id); g.spare.delete(id); }
     }
     const ps = JSON.stringify(w.pilotWire());
     if (ps !== this.pilotsSig) { this.pilotsSig = ps; this.all(['P', w.pilotWire()]); }
@@ -833,7 +833,7 @@ export class HostSession implements WorldTap {
       const near = s.pilot !== null || (Math.abs(s.x - me.x) < NEAR + s.half && Math.abs(s.y - me.y) < NEAR + s.half);
       if (!near && (id + t) % FAR_EVERY !== 0) continue;
       let f = (s.alive ? SF_ALIVE : 0) | (s.boosting ? SF_BOOST : 0) | (s.captured ? SF_CAPTURED : 0)
-        | (s.provoked > 0 && (s.provokedBy === null || s.provokedBy === pilot) ? SF_ANGRY : 0) | (s.target === me ? SF_HUNTING : 0)
+        | (s.provoked > 0 && (s.provokedBy === null || s.provokedBy === pilot || s.foes.includes(pilot)) ? SF_ANGRY : 0) | (s.target === me ? SF_HUNTING : 0)
         | (Math.min(7, Math.round(s.throttle * 4)) << SF_THROTTLE) | (s.spT > 0 ? SF_SPECIAL : 0) | (s.spCharge >= 0 ? SF_CHARGE : 0) | (s.finish << SF_FINISH) | (s.overloadT >= 0 ? SF_OVERLOAD : 0);
       const rec: ShipRec = [id, Math.round(s.x * 4), Math.round(s.y * 4), Math.round(wrapAngle(s.heading) * 100), 0];
       // Hull and shield when they change (said three times, since a snapshot may be lost), and now and then regardless.

@@ -881,8 +881,9 @@ export class Specials {
       }
       case 'unlink': {
         // A tether parted early, spores were shaken off in flight (1), or let go of a ship that is a friend again (2).
+        // (A guest's spores may still be a frame short of landing when the host's let go: they go all the same.)
         const b = w.shipByRef(a[1]), kind2 = a[2] ? 'spore' : 'tether';
-        const i = this.links.findIndex((l) => l.kind === kind2 && l.a === s && l.b === b && (kind2 === 'tether' || (a[2] === 2 ? l.fly <= 0 : l.fly > 0)));
+        const i = this.links.findIndex((l) => l.kind === kind2 && l.a === s && l.b === b && (kind2 === 'tether' || (a[2] === 2 ? w.mirror || l.fly <= 0 : l.fly > 0)));
         if (i < 0) break;
         const l = this.links[i];
         this.links.splice(i, 1);

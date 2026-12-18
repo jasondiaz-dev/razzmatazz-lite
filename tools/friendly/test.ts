@@ -311,6 +311,19 @@ console.log("A carrier's fighter, and a swarm drone:");
   check(full(d) && me.strayHail?.ship === c2, 'a swarm drone has no voice of her own: the ship that sent her hails');
   w.answerStray(me, 0);
   retire(c, c2, d);
+
+  const c3 = lawful(C_FRIGATE, ROLE_PATROL, 4000);
+  const g = lawful(C_FIGHTER, ROLE_PATROL, 0);
+  g.mother = c3;
+  const pinG = (): void => { put(me.ship, ox, oy); put(g, ox, oy + 200); put(c3, ox + 4000, oy); };
+  pinG(); fresh(g); fresh(c3);
+  w.strayAt(me, g);
+  c3.alive = false;
+  w.answerStray(me, 1);
+  check(g.provoked > 0 && g.provokedBy === me && c3.provoked <= 0, 'her carrier gone while she asked: DIE, VILE SCUM! turns the fighter herself');
+  idle(3, pinG);
+  check(g.mother === null && w.hostile(me.ship, g), 'and she still fights the pilot once she flies on her own');
+  retire(g);
 }
 
 console.log('Two pilots who both tell her to die:');
@@ -330,6 +343,26 @@ console.log('Two pilots who both tell her to die:');
   const pinFar = (): void => { put(me.ship, ox, oy); put(bee.ship, ox + 6000, oy + 6000); put(m, ox, oy + 200); };
   idle(7, pinFar);
   check(m.provoked > 0 && m.provokedBy === me && w.hostile(me.ship, m), 'the one she was after gets away: she goes back to the other');
+  pin();
+  w.strayAt(bee, m);
+  w.answerStray(bee, 1);
+  check(m.provokedBy === bee && m.foes.includes(me), 'the other comes back and tells her to die again');
+  const pinMeFar = (): void => { put(me.ship, ox + 6000, oy + 6000); put(bee.ship, ox + 300, oy); put(m, ox, oy + 200); };
+  for (let i = 0; i < 60; i++) {
+    for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
+    pinMeFar(); keepWell();
+    if (i % 15 === 0) { hid(w).damage(m, 3, m.x, m.y, 0, bee.ship); m.hull = m.hullMax; m.shield = m.shieldMax; }
+    w.update(1 / 60);
+  }
+  check(!m.foes.includes(me) && w.spares(me, m) && w.hostile(bee.ship, m), 'a pilot who leaves the fight is out of it, though the other keeps it going');
+  pin();
+  w.strayAt(me, m);
+  w.answerStray(me, 1);
+  check(m.provokedBy === me && m.foes.includes(bee), 'both told her to die again, the pilot last');
+  m.fleeFrom = me.ship; m.fleeT = 15;
+  const pinRun = (): void => { put(me.ship, ox + 6000, oy + 6000); put(bee.ship, ox + 300, oy); put(m, ox, oy + 200); };
+  idle(0.2, pinRun);
+  check(m.provokedBy === bee && w.hostile(bee.ship, m) && !w.spares(bee, m), 'she gets away from the one she ran from: the fight with the other goes on');
   m.provoked = 0;
   idle(0.1, pin);
   check(!w.hostile(me.ship, m) && !w.hostile(bee.ship, m) && m.foes.length === 0, 'and once it is all over she fights neither');
@@ -399,11 +432,20 @@ console.log("A gunner aboard a friend's warship:");
   fresh(p);
   check(!priv(w).canHit(me.ship, p, null, 0, ann) && priv(w).spared === ann, "friendly to both: the gunner's shots go through her, and it is the gunner she asks");
   w.strayAt(ann, p);
+  check(ann.strayHail?.ship === p && !ann.strayHail.replies, 'a gunner is only warned: she does not start a war for the warship she rides in');
   w.answerStray(ann, 1);
-  check(p.provokedBy === ann && w.hostile(ann.ship, p), 'the gunner tells her to die: she fights the gunner');
-  idle(2, pin);
-  check(p.provoked > 0 && w.hostile(ann.ship, p) && priv(w).canHit(me.ship, p, null, 0, ann), 'and keeps fighting her while she works the battery');
-  check(priv(w).lockable(ann, me.ship, p), 'so the gunner can lock her too');
+  check(p.provoked <= 0 && !w.hostile(ann.ship, p) && !w.hostile(me.ship, p), 'so DIE, VILE SCUM! from her does nothing');
+  me.standing[p.race] = -60;
+  const tick = ann.tickAt;
+  hid(w).damage(p, 3, p.x, p.y, 0, me.ship, 0, ann);
+  check(ann.tickAt !== tick, "her hit on a ship fighting the warship ticks in her ears as any hit on an enemy does");
+  const helmSt = me.standing[p.race], gunSt = ann.standing[p.race];
+  me.messages.length = 0;
+  hid(w).damage(p, 1e6, p.x, p.y, 0, me.ship, 0, ann);
+  run(w, 2);
+  check(!p.alive && near(ann.standing[p.race], gunSt) && near(me.standing[p.race], helmSt - 15) && said(me, 'YOU DESTROYED A'),
+    "her kill of that ship is the helm's to answer for, not hers");
+  me.standing[p.race] = keep;
   retire(p);
 }
 

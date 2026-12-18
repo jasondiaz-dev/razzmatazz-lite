@@ -40,15 +40,18 @@ accident.
 
 - Null Pulse spares friendly lawful ships (no shields stripped, no standing). Harpoon will not latch onto a friendly
   ship: it hails instead.
-- A gunner aboard a friend's warship is judged by her own standing and grudges, and is hailed herself; her shots also
-  land on a ship fighting the warship (that is the helm's quarrel: it costs the gunner nothing), and she can lock it.
-  A quarrel she starts herself lasts while she works the battery.
+- A gunner aboard a friend's warship is judged by her own standing and grudges. A friendly ship her shot went through
+  only warns her (no replies, as a story ship): a gunner does not start a war for the warship she rides in. Her shots
+  also land on a ship fighting the warship, she can lock it, and it ticks as any enemy hit does; that is the helm's
+  quarrel, so her hits cost her nothing, and her kill of such a ship costs the helm the usual standing.
 - A missile whose target is no longer one its pilot may hit stops homing.
 - Auto turrets still never shoot lawful ships (unchanged).
 - Co-op: each pilot is hailed and answers for herself (a guest's answer goes to the host as a request naming the ship,
   taken for that ship's hail only); a ship one pilot declared war on is hostile to that pilot only, and one that two
-  pilots told to die fights both (Ship.foes). Guests are told which pilots each lawful ship lets through (SF_SPARES),
-  so everyone's shots show on their screens as they land on the host.
+  pilots told to die fights both (Ship.foes). Each of those quarrels ends on its own: a pilot who dies, docks, lands,
+  jumps out or goes far off is out of it, and a ship that gets away from the pilot she ran from goes on fighting the
+  other. Guests are told which pilots each lawful ship lets through (SF_SPARES), and which of them she is fighting
+  (SF_ANGRY), so everyone's shots show on their screens as they land on the host.
 - By pad the d-pad's up and down answer while the hail is up (not the flip and the kick then); by touch, a tap on a
   reply. A click or tap counts only once the hail has been up a moment, so a click meant for the guns is not an answer.
 

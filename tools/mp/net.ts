@@ -534,6 +534,22 @@ console.log('A stray shot at a friendly ship');
   each = null;
   c.alive = false;
   run(0.5);
+
+  // A ship the guest told to die, and the host after: she fights both, and the guest's screen shows her angry still.
+  const d = hostWorld.makeShip(0, 2, ROLE_MERCHANT);
+  hid(hostWorld).placeShip(d, ox + 400, oy + 230, Math.PI);
+  each = () => place(d, ox + 400, oy + 230, Math.PI);
+  hostWorld.strayAt(p, d);
+  hostWorld.answerStray(p, 1, hostWorld.shipRef(d));
+  hostWorld.strayAt(hostWorld.host, d);
+  hostWorld.answerStray(hostWorld.host, 1);
+  check(d.provokedBy === hostWorld.host && d.foes.includes(p), 'told to die by the guest and then the host, she fights both');
+  run(0.6);
+  const md = g1.world.mirrorShipOf(d.inst.id)!;
+  check(!!md && md.provoked > 0 && g1.world.hostile(g1.world.local.ship, md), 'and the guest\'s screen shows her angry with the guest still');
+  each = null;
+  d.alive = false;
+  run(0.5);
 }
 
 // ---- 5. dying and coming back ---------------------------------------------------------------------
