@@ -204,7 +204,7 @@ console.log('Single player and the sandbox, as before:');
     'single player: no party vote, Razz alone, nothing scaled, nothing on a wire');
   const sb = new World(models, stacks, { multiplayer: true });
   check(!sb.story.active && sb.coop === null && sb.storyWire() === null, 'a session world without the story (the tests\' sandbox) has none');
-  check(PROTOCOL === 29, `PROTOCOL is ${PROTOCOL} (29: auto turrets; 28 was the expanded campaign in a session)`);
+  check(PROTOCOL === 30, `PROTOCOL is ${PROTOCOL} (30: friendly-fire hails; 29 auto turrets; 28 was the expanded campaign in a session)`);
 }
 
 // The same campaign keys govern the host and the guest's menus.
