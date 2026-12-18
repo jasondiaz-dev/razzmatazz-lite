@@ -182,6 +182,22 @@ finger('up', 25, 61, 120, 10310);
 f = pad.frame(10.9);
 check(f.double && f.page === -1, 'two quick taps on it: the jink, and no page');
 pad.screens!.fill(0);
+// A quick tap by the stick's thumb says where it landed (main.ts: a hail's reply drawn there answers); a thumb held
+// there, or moved, is the stick's and says nothing.
+finger('down', 26, 70, 150, 11000);
+finger('up', 26, 70, 150, 11080);
+f = pad.frame(11.1);
+check(f.tap !== null && f.tap.x === 70 && f.tap.y === 150, 'a quick tap on the stick: where it landed, once');
+check(pad.frame(11.2).tap === null, 'and only that frame');
+finger('down', 27, 70, 150, 12000);
+f = pad.frame(12.3);
+check(f.tap === null && f.stickBase !== null, 'a thumb held there is the stick');
+finger('up', 27, 70, 150, 12600);
+check(pad.frame(12.7).tap === null, 'and lifting it later is no tap');
+finger('down', 28, 70, 150, 13000);
+finger('move', 28, 70 + R, 150, 13050);
+finger('up', 28, 70 + R, 150, 13100);
+check(pad.frame(13.2).tap === null, 'nor is a quick push of the stick');
 // Pinch and twist: two fingers landing together on one side.
 finger('down', 30, 60, 100, 10000);
 finger('down', 31, 100, 100, 10100);

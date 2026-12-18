@@ -369,7 +369,7 @@ console.log('Two pilots who both tell her to die:');
   w.strayAt(me, m);
   w.answerStray(me, 1);
   check(m.provokedBy === me && m.foes.includes(bee), 'both told her to die again, the pilot last');
-  m.fleeFrom = me.ship; m.fleeT = 15; m.grudgeT = 99;
+  m.fleeFrom = me.ship; m.fleeT = 15; m.fleeHitT = 99;
   const pinRun = (): void => { put(me.ship, ox + 6000, oy + 6000); put(bee.ship, ox + 300, oy); put(m, ox, oy + 200); };
   idle(0.2, pinRun);
   check(m.provokedBy === bee && w.hostile(bee.ship, m) && !w.spares(bee, m), 'she gets away from the one she ran from: the fight with the other goes on');
@@ -377,6 +377,25 @@ console.log('Two pilots who both tell her to die:');
   idle(0.1, pin);
   check(!w.hostile(me.ship, m) && !w.hostile(bee.ship, m) && m.foes.length === 0, 'and once it is all over she fights neither');
   retire(m);
+
+  const m3 = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
+  const pin3 = (): void => { put(me.ship, ox, oy); put(bee.ship, ox + 300, oy); put(m3, ox, oy + 200); };
+  pin3(); fresh(m3);
+  w.strayAt(bee, m3);
+  w.answerStray(bee, 1);
+  w.strayAt(me, m3);
+  w.answerStray(me, 1);
+  m3.fleeFrom = me.ship; m3.fleeT = 15; m3.fleeHitT = 0;
+  const pinAway = (): void => { put(me.ship, ox + 2700, oy); put(bee.ship, ox + 300, oy); put(m3, ox, oy + 200); };
+  for (let i = 0; i < 8 * 60; i++) {
+    for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
+    pinAway(); keepWell();
+    if (i % 15 === 0) { hid(w).damage(m3, 3, m3.x, m3.y, 0, bee.ship); m3.hull = m3.hullMax; m3.shield = m3.shieldMax; }
+    w.update(1 / 60);
+  }
+  check(m3.fleeFrom !== me.ship && w.hostile(bee.ship, m3) && m3.provokedBy === bee,
+    "running from one pilot, far off now, she gets away from her though the other keeps hitting her, and fights that one");
+  retire(m3);
 
   const m2 = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
   const pin2 = (): void => { put(me.ship, ox, oy); put(bee.ship, ox + 300, oy); put(m2, ox, oy + 200); };

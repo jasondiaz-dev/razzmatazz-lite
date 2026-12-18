@@ -56,6 +56,8 @@ export interface TouchFrame {
   spots: { x: number; y: number }[];
   /** A quick tap on one of the cockpit's screens turns its page (0 the left, 1 the right; -1 none): told once no second tap came (a double tap on the stick is still a jink). */
   page: number;
+  /** A quick tap by the stick's thumb this frame: where it landed (main.ts reads what is drawn there: a hail's replies). */
+  tap: { x: number; y: number } | null;
 }
 
 /** The right thumb's drag moves the aim this many times as far. */
@@ -109,6 +111,7 @@ export class TouchPad {
    */
   screens: Int16Array | null = null;
   private pageAt = -1;
+  private stickTap: { x: number; y: number } | null = null;
   private pageT = 0;
   private spots: { x: number; y: number }[] = [];
   private stickMax = 0;
@@ -191,7 +194,7 @@ export class TouchPad {
   }
 
   /** The stick's half of the screen. */
-  private stickSide(x: number): boolean {
+  stickSide(x: number): boolean {
     return this.lefty ? x > this.W * 0.58 : x < this.W * 0.42;
   }
 
@@ -280,6 +283,7 @@ export class TouchPad {
       if (this.deck) { if (dur <= TAP_TIME && f.moved < this.stickR * 0.35) this.spots.push({ x: f.x0, y: f.y0 }); }
       else if (dur <= FLICK_TIME && this.stickMax >= 0.7) this.flick = this.stickAngle;
       else if (dur <= TAP_TIME && f.moved < this.stickR * 0.35) {
+        this.stickTap = { x: f.x0, y: f.y0 };
         if (t - this.lastStickTap <= DOUBLE_GAP) { this.dbl = true; this.lastStickTap = -Infinity; this.pageAt = -1; }
         else {
           this.lastStickTap = t;
@@ -315,6 +319,7 @@ export class TouchPad {
     this.fingers.clear();
     this.taps.length = 0;
     this.spots.length = 0;
+    this.stickTap = null;
   }
 
   private aimOf(f: Finger): { x: number; y: number } {
@@ -343,8 +348,9 @@ export class TouchPad {
     }
     const out: TouchFrame = {
       stick, stickBase, aim, fire: aim !== null, held, taps: this.taps.slice(), flick: this.flick, double: this.dbl,
-      zoom: this.zoom, rotate: this.rot, select: this.select, spots: this.spots.slice(), page: -1,
+      zoom: this.zoom, rotate: this.rot, select: this.select, spots: this.spots.slice(), page: -1, tap: this.stickTap,
     };
+    this.stickTap = null;
     if (this.pageAt >= 0 && now - this.pageT > DOUBLE_GAP) { out.page = this.pageAt; this.pageAt = -1; }
     this.spots.length = 0;
     this.taps.length = 0;

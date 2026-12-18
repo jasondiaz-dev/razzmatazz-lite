@@ -248,6 +248,8 @@ export class Ship {
   foes: Pilot[] = [];
   /** Seconds each of those foes has been far off (over 2500), as farT is for provokedBy: her hits reset it. */
   foeFar = new Map<Pilot, number>();
+  /** Seconds since the pilot she runs from (fleeFrom) last landed a hit on her: far off, she has got away only once they stop. */
+  fleeHitT = 99;
   /** Mirror only: the pilots she lets a shot through (pilotBit; World.spares), as the host last said (SF_SPARES). */
   spareMask = 0;
   /** Grudge toward one pilot (aggro at 2.5), seconds since their last hit, world time of the last warning, seconds the provoker has been far off. */
@@ -7959,8 +7961,9 @@ export class World implements StoryHost {
     if (s.fleeing > 0) s.fleeing -= dt;
     if (s.fleeFrom) {
       s.fleeT -= dt;
-      // (A lawful ship far off but still being hit, from long range, has not got away: grief keeps her grudgeT at 0.)
-      const far = Math.hypot(s.fleeFrom.x - s.x, s.fleeFrom.y - s.y) > 2500 && (s.role === ROLE_PIRATE || s.grudgeT > 6);
+      // (A lawful ship far off but still being hit by the one she runs from, from long range, has not got away: keepUp.)
+      s.fleeHitT += dt;
+      const far = Math.hypot(s.fleeFrom.x - s.x, s.fleeFrom.y - s.y) > 2500 && (s.role === ROLE_PIRATE || s.fleeHitT > 6);
       if (s.fleeT <= 0 || !s.fleeFrom.alive || s.fleeFrom.cloaked || far) {
         // She got away: back to her business, and her quarrel with the one she ran from is over. (One with another
         // pilot she was fighting goes on.)
@@ -8019,13 +8022,16 @@ export class World implements StoryHost {
     s.foeFar.clear();
   }
 
-  /** A hit in her quarrel with pilot `q` keeps it going (20 s more), and she is not away from `q` while she takes them. */
+  /**
+   * A hit in her quarrel with pilot `q` keeps it going (20 s more), and she is not away from `q` while she takes them:
+   * running from `q`, she has not got away yet. (Another pilot's hits do not keep her running from `q`.)
+   */
   private keepUp(r: Ship, q: Pilot): void {
     r.provoked = 20;
     r.grudgeT = 0;
     if (r.provokedBy === q) r.farT = 0;
     else r.foeFar.set(q, 0);
-    if (r.fleeFrom) r.fleeT = Math.max(r.fleeT, 15);
+    if (r.fleeFrom && r.fleeFrom === q.ship) { r.fleeT = Math.max(r.fleeT, 15); r.fleeHitT = 0; }
   }
 
   /** Is she an enemy to this pilot: hostile to her own ship, or (a gunner) to the warship she works aboard? */
@@ -8056,6 +8062,7 @@ export class World implements StoryHost {
     if (!flee) return;
     s.fleeFrom = foe;
     s.fleeT = 15;
+    s.fleeHitT = 99;
     if (!s.fleeSaid) { s.fleeSaid = true; this.tell(by, `${s.label}: BREAKING OFF`, C.orange); }
     this.callPatrols(s, by);
   }

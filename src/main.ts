@@ -1295,7 +1295,9 @@ async function boot(): Promise<void> {
     if (touchOn) touchLiveAt = tickNo;
     touch.live = touchOn;
     input.touch = touchOn ? touch : null;
-    touch.hit = (x, y) => hitAt(x, y) !== null;
+    // (A hail's reply rows are not the controls' on the stick's half: a thumb coming down there steers, and a quick tap
+    // on a reply answers it, through tf.tap.)
+    touch.hit = (x, y) => { const id = hitAt(x, y); return id !== null && !(id.startsWith('stray:') && touch.stickSide(x)); };
     // (A quick tap on a cockpit screen turns its page: the touch layer reads where they were last drawn.)
     touch.screens = dash.rects;
     // (The WING button shows on a carrier or dreadnought, with the launch bay's recharge on it.)
@@ -1428,6 +1430,8 @@ async function boot(): Promise<void> {
           if (now - strayTap.at < 0.35 && hitAt(mx, my) === strayTap.id) reply = strayTap.id;
           strayTap = null;
         }
+        const st = touchOn && tf.tap ? hitAt(tf.tap.x, tf.tap.y) : null;
+        if (st === 'stray:0' || st === 'stray:1') reply = st;
       } else strayTap = null;
       if (armed && (input.pressed('Digit1') || reply === 'stray:0' || padReply === 0)) world.answerStray(me, 0);
       else if (armed && (input.pressed('Digit2') || reply === 'stray:1' || padReply === 1)) world.answerStray(me, 1);
