@@ -1,0 +1,54 @@
+# Friendly fire: a stray shot asks, it does not hurt (2026-12-17)
+
+## Why
+
+A pilot's own guns could hit any lawful ship, and every hit cost standing. A dreadnought's spread of turrets, flak and
+rails near a busy station drained a race's standing to -100 without the player meaning any of it, and then that race's
+stations refused to dock her. Players who want to be bad should still be able to: being bad becomes a choice, not an
+accident.
+
+## What the player sees
+
+- A pilot's shot (nose guns, mounts and their flak, rails, lasers, missiles, the mass driver) that meets a FRIENDLY lawful
+  ship does no harm and flies on through, to whatever is behind her.
+- That ship hails the pilot on the comms strip (where pirate shouts show): `<SHIP>: WATCH YOUR FIRE` (the line players
+  already know), with two replies, in the user's words:
+  - `1  OH, I AM SORRY`
+  - `2  DIE, VILE SCUM!`
+  Answered with 1 or 2 (while the hail is up those keys answer it, not the camera views), a click or a tap.
+- SORRY, or no answer within 8 s: nothing happens. No standing is lost; her hull is untouched; the pilot's shots keep
+  passing through her. The same ship does not ask this pilot again for 30 s.
+- DIE, VILE SCUM!: she turns on the pilot as a provoked ship does today: `<SHIP> RETURNS FIRE`, -0.6 standing, nearby
+  patrols of her race join (callPatrols). From then on the pilot's shots hit her, at the usual costs (-0.6 a hit, -15 a
+  kill), and she can be boarded and seized once her shields are down.
+
+## Which ships
+
+- FRIENDLY means: role merchant or patrol, not a pilot's (nor a pilot's wing or drone), not captured or a wreck, and not
+  hostile to the shooting pilot (World.hostile: not provoked by her, her race's standing above -50). Through hostile(), an
+  NPC carrier's fighters and a titan's escorts follow their mother.
+- A ship already hostile (fighting her, or her race hates the pilot) takes hits as before: no hail, and no
+  "WATCH YOUR FIRE" line from a ship that is already shooting at her.
+- Story ships (tag 'vip': Mara's LANTERN; 'ally': the finale's allies) only warn: the hail has no replies, so the story
+  cannot be broken. Contract ships (an escort, a distress call) get both replies; betraying one fails the contract.
+- Pirates, bosses, fauna, captured ships and debug wrecks: unchanged.
+
+## Around the edges
+
+- Null Pulse spares friendly lawful ships (no shields stripped, no standing). Harpoon will not latch onto a friendly
+  ship: it hails instead.
+- A gunner aboard a friend's warship is judged by her own standing and grudges, and is hailed herself.
+- A missile whose target is no longer one its pilot may hit stops homing.
+- Auto turrets still never shoot lawful ships (unchanged).
+- Co-op: each pilot is hailed and answers for herself (a guest's answer goes to the host as a request); a ship one pilot
+  declared war on is hostile to that pilot only, as provocation is today.
+
+## Approaches considered
+
+1. Hostile-only pass-through, no way to turn on a friendly ship (rejected: players who want to be bad could not be).
+2. The T-selected ship is always fair game (rejected by the user: a selected escort would still eat strays).
+3. Chosen (the user's): a stray asks, and the pilot's answer decides.
+
+## Text
+
+No new dialogue: `WATCH YOUR FIRE` and `RETURNS FIRE` are live lines; the two replies are the user's own words.
