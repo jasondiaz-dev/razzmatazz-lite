@@ -246,6 +246,8 @@ export class Ship {
   provokedBy: Pilot | null = null;
   /** Pilots she is fighting besides provokedBy (the one she is after now): each provoked her too, or told her to die. */
   foes: Pilot[] = [];
+  /** Seconds each of those foes has been far off (over 2500), as farT is for provokedBy: her hits reset it. */
+  foeFar = new Map<Pilot, number>();
   /** Mirror only: the pilots she lets a shot through (pilotBit; World.spares), as the host last said (SF_SPARES). */
   spareMask = 0;
   /** Grudge toward one pilot (aggro at 2.5), seconds since their last hit, world time of the last warning, seconds the provoker has been far off. */
@@ -280,6 +282,8 @@ export class Ship {
   /** A capital shot to zero hull goes up after her countdown (overload): whose shot it was (the kill and the bounty are theirs). */
   sunkBy: Ship | null = null;
   sunkGun: Pilot | null = null;
+  /** Who answers for her loss to the law, decided as she was shot down (World.answersFor); undefined: decided as she goes up. */
+  sunkPays: Pilot | null | undefined = undefined;
   /**
    * In a session: her interior while a boarding party is aboard, one for everyone who boards her
    * (the host's world steps it; space does not stop). Null in single player, where the interior is
@@ -5402,7 +5406,7 @@ export class World implements StoryHost {
     if (s.overloadT <= 0) {
       s.overloadT = -1;
       // The kill is the boarders'.
-      this.kill(s, s.saboteur ? s.saboteur.ship : s.sunkBy, s.saboteur ? null : s.sunkGun);
+      this.kill(s, s.saboteur ? s.saboteur.ship : s.sunkBy, s.saboteur ? null : s.sunkGun, s.saboteur ? undefined : s.sunkPays);
     }
   }
 
@@ -7955,24 +7959,33 @@ export class World implements StoryHost {
     if (s.fleeing > 0) s.fleeing -= dt;
     if (s.fleeFrom) {
       s.fleeT -= dt;
-      if (s.fleeT <= 0 || !s.fleeFrom.alive || s.fleeFrom.cloaked || Math.hypot(s.fleeFrom.x - s.x, s.fleeFrom.y - s.y) > 2500) {
+      // (A lawful ship far off but still being hit, from long range, has not got away: grief keeps her grudgeT at 0.)
+      const far = Math.hypot(s.fleeFrom.x - s.x, s.fleeFrom.y - s.y) > 2500 && (s.role === ROLE_PIRATE || s.grudgeT > 6);
+      if (s.fleeT <= 0 || !s.fleeFrom.alive || s.fleeFrom.cloaked || far) {
         // She got away: back to her business, and her quarrel with the one she ran from is over. (One with another
         // pilot she was fighting goes on.)
-        const from = s.fleeFrom.pilot;
+        const fled = s.fleeFrom;
         s.fleeFrom = null;
         s.fleeSaid = false;
         if (s.role === ROLE_PIRATE) s.fleeing = 0;
         else {
           s.grudge = 0;
-          if (from && from !== s.provokedBy) { const k = s.foes.indexOf(from); if (k >= 0) s.foes.splice(k, 1); }
-          else this.nextFoe(s, s.provokedBy);
+          if (!s.provokedBy || s.provokedBy.ship === fled) this.nextFoe(s, s.provokedBy);
+          else { const k = s.foes.findIndex((q) => q.ship === fled); if (k >= 0) s.foes.splice(k, 1); }
         }
       }
     }
     if (s.provoked <= 0) return;
     s.provoked -= dt;
-    // (Another pilot she is fighting drops out of it on her own once she is gone, docked or far off.)
-    for (let i = s.foes.length - 1; i >= 0; i--) if (!this.inFight(s, s.foes[i], 2500)) s.foes.splice(i, 1);
+    // (Another pilot she is fighting drops out of it on her own: at once when she is gone or docked, and after the
+    // same 6 s far off that ends the quarrel with the one she is after, every hit of hers starting it again.)
+    for (let i = s.foes.length - 1; i >= 0; i--) {
+      const q = s.foes[i];
+      if (!this.inFight(s, q, Infinity)) { s.foes.splice(i, 1); continue; }
+      const t = Math.hypot(q.ship.x - s.x, q.ship.y - s.y) > 2500 ? (s.foeFar.get(q) ?? 0) + dt : 0;
+      s.foeFar.set(q, t);
+      if (t > 6) { s.foes.splice(i, 1); this.tell(q, `${s.label} STANDS DOWN`, C.orange); }
+    }
     const by = s.provokedBy;
     let over = s.provoked <= 0;
     if (by) {
@@ -7998,11 +8011,21 @@ export class World implements StoryHost {
   private nextFoe(s: Ship, by: Pilot | null): void {
     while (s.provoked > 0 && s.foes.length) {
       const q = s.foes.shift()!;
-      if (q !== by && this.inFight(s, q, 2500)) { s.provokedBy = q; s.farT = 0; return; }
+      if (q !== by && this.inFight(s, q, Infinity)) { s.provokedBy = q; s.farT = s.foeFar.get(q) ?? 0; return; }
     }
     s.provoked = 0;
     s.farT = 0;
     s.foes.length = 0;
+    s.foeFar.clear();
+  }
+
+  /** A hit in her quarrel with pilot `q` keeps it going (20 s more), and she is not away from `q` while she takes them. */
+  private keepUp(r: Ship, q: Pilot): void {
+    r.provoked = 20;
+    r.grudgeT = 0;
+    if (r.provokedBy === q) r.farT = 0;
+    else r.foeFar.set(q, 0);
+    if (r.fleeFrom) r.fleeT = Math.max(r.fleeT, 15);
   }
 
   /** Is she an enemy to this pilot: hostile to her own ship, or (a gunner) to the warship she works aboard? */
@@ -8738,8 +8761,8 @@ export class World implements StoryHost {
 
   /** She goes after `by` now (20 s, kept going by every hit), still fighting any other pilot she was (Ship.foes). */
   private turnOn(s: Ship, by: Pilot): void {
-    if (s.provoked <= 0) s.foes.length = 0;
-    else if (s.provokedBy && s.provokedBy !== by && !s.foes.includes(s.provokedBy)) s.foes.push(s.provokedBy);
+    if (s.provoked <= 0) { s.foes.length = 0; s.foeFar.clear(); }
+    else if (s.provokedBy && s.provokedBy !== by && !s.foes.includes(s.provokedBy)) { s.foes.push(s.provokedBy); s.foeFar.set(s.provokedBy, s.farT); }
     const k = s.foes.indexOf(by);
     if (k >= 0) s.foes.splice(k, 1);
     s.provoked = 20;
@@ -8760,15 +8783,17 @@ export class World implements StoryHost {
     while (r.mother && r.mother.alive && !r.mother.pilot) r = r.mother;
     if (r.provoked > 0 && (r.provokedBy === by || r.foes.includes(by))) {
       // Already fighting: every hit keeps it going, and costs. (One running from her is still under fire: not away yet.)
-      r.provoked = 20;
-      r.farT = 0;
-      r.grudgeT = 0;
-      if (r.fleeFrom) r.fleeT = Math.max(r.fleeT, 15);
+      this.keepUp(r, by);
       this.adjustStanding(by, s.race, -0.6, '');
       return;
     }
-    // (A gunner's hit on a ship fighting the warship she works aboard is the helm's quarrel, not hers.)
-    if (by.crewOf && this.hostile(by.crewOf, s)) return;
+    // (A gunner's hit on a ship fighting the warship she works aboard is the helm's quarrel, not hers: it keeps that
+    // quarrel going as the helm's own hits do, and costs nobody.)
+    if (by.crewOf && this.hostile(by.crewOf, s)) {
+      const helm = by.crewOf.pilot;
+      if (helm && r.provoked > 0 && (r.provokedBy === helm || r.foes.includes(helm))) this.keepUp(r, helm);
+      return;
+    }
     // One stray shot is not a quarrel: the grudge has to build (a big hit counts for more).
     if (r.grudgeBy !== by) { r.grudgeBy = by; r.grudge = 0; r.grudgeT = 99; }
     // (Hits landing together, a flak shell's pellets or a twin mount's pair, are one shot: their damage still adds up.)
@@ -8807,11 +8832,26 @@ export class World implements StoryHost {
     s.overloadT = 3 + clamp((s.length - CAPITAL_LEN) / 240, 0, 1);
     s.sunkBy = attacker;
     s.sunkGun = gunner;
+    s.sunkPays = this.answersFor(s, this.shooterOf(attacker, gunner), gunner);
     // She hunts no one while she burns.
     s.target = null;
   }
 
-  private kill(s: Ship, killer: Ship | null, gunner: Pilot | null = null): void {
+  /** The pilot whose shot it was: a gunner's, the ship's pilot's, or (a swarm drone's) the pilot who called her. */
+  private shooterOf(killer: Ship | null, gunner: Pilot | null): Pilot | null {
+    return gunner ?? (killer ? killer.pilot ?? (killer.drone || killer.wing ? killer.mother?.pilot ?? null : null) : null);
+  }
+
+  /**
+   * Who answers to the law for killing lawful `s`: the pilot whose shot it was, except that a gunner's kill of a ship
+   * fighting the warship she works aboard, and not her, is the helm's quarrel and the helm's to answer for (grief).
+   */
+  private answersFor(s: Ship, pilot: Pilot | null, gunner: Pilot | null): Pilot | null {
+    return gunner?.crewOf && !this.hostile(gunner.ship, s) && this.hostile(gunner.crewOf, s) ? gunner.crewOf.pilot : pilot;
+  }
+
+  /** `pays`: who answers to the law for her, if that was decided as she was shot down (Ship.sunkPays). */
+  private kill(s: Ship, killer: Ship | null, gunner: Pilot | null = null, pays?: Pilot | null): void {
     s.alive = false;
     this.tap?.killed(s);
     // A bug dies as a bug: chitin and acid, its bounty, no standing, no grudge, no capture (bugs.ts).
@@ -8850,7 +8890,7 @@ export class World implements StoryHost {
     if (s.drone || s.wing) return;
     // The kill, its bounty and what the locals think of it belong to the pilot whose shot it was.
     // (A swarm drone's kill is the pilot's who called her.)
-    const pilot = gunner ?? (killer ? killer.pilot ?? (killer.drone || killer.wing ? killer.mother?.pilot ?? null : null) : null);
+    const pilot = this.shooterOf(killer, gunner);
     const byPlayer = pilot !== null;
     const hostileShip = s.role >= ROLE_PIRATE;
     if (hostileShip && (byPlayer || s.tag)) this.story.onKill(s.tag, 'destroyed');
@@ -8904,9 +8944,9 @@ export class World implements StoryHost {
         this.say(`PIRATE ACTIVITY RISING (THREAT ${this.wave})`, C.orange);
       }
     } else {
-      // (A gunner's kill of a ship fighting the warship, not her, is the helm's quarrel and the helm's to answer for: grief.)
-      const helm = gunner?.crewOf && !this.hostile(gunner.ship, s) && this.hostile(gunner.crewOf, s) ? gunner.crewOf.pilot : pilot;
-      if (!helm) return;
+      // (A gunner's kill of a ship fighting the warship, not her, is the helm's to answer for: answersFor.)
+      const helm = pays !== undefined ? pays : this.answersFor(s, pilot, gunner);
+      if (!helm || !this.pilots.includes(helm)) return;
       this.adjustStanding(helm, s.race, -15, `KILLED A ${RACES[s.race].name} SHIP`);
       this.tell(helm, `YOU DESTROYED A ${s.label}`, C.red);
     }
@@ -9595,6 +9635,8 @@ export class World implements StoryHost {
       }
     }
     this.bolts.push({
+      // (Whose shot it was, a gunner's: canHit judges it here as the host does, by her and not the helm.)
+      by: by ? this.mPilots.get(by - 1) ?? null : null,
       x, y, z, vx, vy, vz, life: life / 100, dmg: 0, pen: 0, thick: thick === 1, len: len / 1000, owner: s,
       core: BOLT_COLORS[ci] ?? 0, glow: BOLT_COLORS[gi] ?? 0, missile, target: this.mShips.get(tid) ?? null, k,
       arc: k === K_ACID ? life / 100 : undefined,

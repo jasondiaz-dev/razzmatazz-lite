@@ -43,17 +43,22 @@ accident.
 - A gunner aboard a friend's warship is judged by her own standing and grudges. A friendly ship her shot went through
   only warns her (no replies, as a story ship): a gunner does not start a war for the warship she rides in. Her shots
   also land on a ship fighting the warship, she can lock it, and it ticks as any enemy hit does; that is the helm's
-  quarrel, so her hits cost her nothing, and her kill of such a ship costs the helm the usual standing.
+  quarrel, so her hits cost her nothing and keep it going as the helm's own would, and her kill of such a ship costs
+  the helm the usual standing (decided as she is shot down, for a capital that burns a while before she goes up).
 - A missile whose target is no longer one its pilot may hit stops homing.
 - Auto turrets still never shoot lawful ships (unchanged).
 - Co-op: each pilot is hailed and answers for herself (a guest's answer goes to the host as a request naming the ship,
   taken for that ship's hail only); a ship one pilot declared war on is hostile to that pilot only, and one that two
   pilots told to die fights both (Ship.foes). Each of those quarrels ends on its own: a pilot who dies, docks, lands,
-  jumps out or goes far off is out of it, and a ship that gets away from the pilot she ran from goes on fighting the
-  other. Guests are told which pilots each lawful ship lets through (SF_SPARES), and which of them she is fighting
+  jumps out or leaves is out of it at once, one who stays far off (over 2500) for 6 s without landing a hit is out
+  of it and told she STANDS DOWN, as the pilot the ship is after is, and a ship that gets away from the pilot she ran
+  from goes on fighting the other. A ship running from a pilot has not got away while that pilot's shots still land
+  on her, from however far. Guests are told which pilots each lawful ship lets through (SF_SPARES), and which of them she is fighting
   (SF_ANGRY), so everyone's shots show on their screens as they land on the host.
 - By pad the d-pad's up and down answer while the hail is up (not the flip and the kick then); by touch, a tap on a
-  reply. A click or tap counts only once the hail has been up a moment, so a click meant for the guns is not an answer.
+  reply (a finger that lands on it and lifts there within a moment: a thumb coming down on the row and held there
+  answers nothing). Every answer, key, click, tap or d-pad, counts only once the hail has been up a moment (0.75 s),
+  so a click, a key or a kick meant for the fight is not an answer.
 
 ## Approaches considered
 

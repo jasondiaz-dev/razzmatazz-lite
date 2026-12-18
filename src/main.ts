@@ -88,7 +88,7 @@ import { feedbackOpen, feedbackPad, feedbackType, feedbackTyping, openFeedback }
 import { chatVisible, drawChat } from './ui/chat';
 import { drawCommandConfirm } from './ui/commandConfirm';
 import {
-  DockMenu, dockPadExtras, dockPointer, beginUi, drawComms, drawShout, drawStrayHail, strayRect, drawCursor, drawJumpCharge, drawJumpMenu, drawObjective, drawPrompt,
+  DockMenu, dockPadExtras, dockPointer, beginUi, drawComms, drawShout, drawStrayHail, strayRect, STRAY_ARM, drawCursor, drawJumpCharge, drawJumpMenu, drawObjective, drawPrompt,
   drawSectorTitle, drawShipBars, drawTarget, drawTeammates, drawWarpStatus, hitAt, hitRects, commsRect, setHitSlop, type Pointer,
 } from './ui/menus';
 import { PAL, hex, mix } from './render/color';
@@ -136,6 +136,8 @@ let fineGaveWay = false, slowAvg = 0, slowRun = 0;
  */
 const menuFrame = document.createElement('canvas');
 let menuFrameOk = false;
+/** A finger down on a reply to a ship's hail (drawStrayHail), when (seconds): by touch a reply is a tap, lifted on it. */
+let strayTap: { id: string; at: number } | null = null;
 function grabMenuFrame(): void {
   const tw = Math.min(1280, textCanvas.width), th = Math.round(textCanvas.height * (tw / Math.max(1, textCanvas.width)));
   if (tw < 2 || th < 2) { menuFrameOk = false; return; }
@@ -1410,12 +1412,25 @@ async function boot(): Promise<void> {
       map.handle(input, world, ptr, clicked);
     } else {
       // A friendly ship's hail over a stray shot: while it is up, 1 and 2 answer it (not the views), as does a click on a
-      // reply (drawStrayHail: once it has been up a moment), or a pad's d-pad up and down (not the flip and the kick then).
+      // reply, or a pad's d-pad up and down (not the flip and the kick then); each only once it has been up a moment
+      // (STRAY_ARM), so a key, a click or a kick meant for the fight is not an answer. By touch a reply is a tap: a finger
+      // that lands on it and lifts there within a moment (a thumb coming down on the row to steer and held there is not).
       const answer = !me.docked && !!me.strayHail?.replies && !storyBusy(world);
-      const padReply = answer && !typing ? (padF.call?.kind === 'flip' ? 0 : padF.call?.kind === 'kick' ? 1 : -1) : -1;
+      const armed = answer && world.time - me.strayHail!.t >= STRAY_ARM;
+      const padReply = armed && !typing ? (padF.call?.kind === 'flip' ? 0 : padF.call?.kind === 'kick' ? 1 : -1) : -1;
       if (padReply >= 0) padF.call = null;
-      if (answer && (input.pressed('Digit1') || clicked === 'stray:0' || padReply === 0)) world.answerStray(me, 0);
-      else if (answer && (input.pressed('Digit2') || clicked === 'stray:1' || padReply === 1)) world.answerStray(me, 1);
+      let reply = clicked === 'stray:0' || clicked === 'stray:1' ? clicked : null;
+      if (input.source === 'touch') {
+        const now = performance.now() / 1000;
+        if (reply) strayTap = { id: reply, at: now };
+        reply = null;
+        if (strayTap && input.mouseReleased(0)) {
+          if (now - strayTap.at < 0.35 && hitAt(mx, my) === strayTap.id) reply = strayTap.id;
+          strayTap = null;
+        }
+      } else strayTap = null;
+      if (armed && (input.pressed('Digit1') || reply === 'stray:0' || padReply === 0)) world.answerStray(me, 0);
+      else if (armed && (input.pressed('Digit2') || reply === 'stray:1' || padReply === 1)) world.answerStray(me, 1);
       else if (!answer) {
         if (input.pressed('Digit1')) rig.setMode(0);
         if (input.pressed('Digit2')) rig.setMode(1);

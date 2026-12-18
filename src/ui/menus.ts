@@ -1535,7 +1535,7 @@ export function drawShout(fb: FrameBuffer, world: World, sh: Shout, now: number,
  * Never over a story contact. (The replies take a click only once the hail has been up STRAY_ARM s: a click meant
  * for the guns as it opens under the cursor is not an answer.)
  */
-const STRAY_ARM = 0.75;
+export const STRAY_ARM = 0.75;
 export function strayRect(fb: FrameBuffer, world: World, me: Pilot, cockpit = false): ReturnType<typeof commsRect> {
   return me.strayHail ? commsRect(fb, world, cockpit, { text: STRAY_LINE }, me.strayHail.replies ? STRAY_REPLIES.length : 0) : null;
 }

@@ -347,19 +347,29 @@ console.log('Two pilots who both tell her to die:');
   w.strayAt(bee, m);
   w.answerStray(bee, 1);
   check(m.provokedBy === bee && m.foes.includes(me), 'the other comes back and tells her to die again');
-  const pinMeFar = (): void => { put(me.ship, ox + 6000, oy + 6000); put(bee.ship, ox + 300, oy); put(m, ox, oy + 200); };
-  for (let i = 0; i < 60; i++) {
-    for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
-    pinMeFar(); keepWell();
-    if (i % 15 === 0) { hid(w).damage(m, 3, m.x, m.y, 0, bee.ship); m.hull = m.hullMax; m.shield = m.shieldMax; }
-    w.update(1 / 60);
-  }
-  check(!m.foes.includes(me) && w.spares(me, m) && w.hostile(bee.ship, m), 'a pilot who leaves the fight is out of it, though the other keeps it going');
+  const pinMeFar = (): void => { put(me.ship, ox + 2600, oy); put(bee.ship, ox + 300, oy); put(m, ox, oy + 200); };
+  const beeFires = (sec: number): void => {
+    for (let i = 0; i < Math.round(sec * 60); i++) {
+      for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
+      pinMeFar(); keepWell();
+      if (i % 15 === 0) { hid(w).damage(m, 3, m.x, m.y, 0, bee.ship); m.hull = m.hullMax; m.shield = m.shieldMax; }
+      w.update(1 / 60);
+    }
+  };
+  me.messages.length = 0;
+  beeFires(3);
+  check(m.foes.includes(me) && !w.spares(me, m), 'a pilot just out of reach for a moment is still in the fight (as the one she is after would be)');
+  hid(w).damage(m, 3, m.x, m.y, 0, me.ship);
+  beeFires(5);
+  check(m.foes.includes(me), 'and her own long shots keep her in it');
+  beeFires(1.5);
+  check(!m.foes.includes(me) && w.spares(me, m) && w.hostile(bee.ship, m) && said(me, `${m.label} STANDS DOWN`),
+    'a pilot who stays out of the fight 6 s is out of it, and told so, though the other keeps it going');
   pin();
   w.strayAt(me, m);
   w.answerStray(me, 1);
   check(m.provokedBy === me && m.foes.includes(bee), 'both told her to die again, the pilot last');
-  m.fleeFrom = me.ship; m.fleeT = 15;
+  m.fleeFrom = me.ship; m.fleeT = 15; m.grudgeT = 99;
   const pinRun = (): void => { put(me.ship, ox + 6000, oy + 6000); put(bee.ship, ox + 300, oy); put(m, ox, oy + 200); };
   idle(0.2, pinRun);
   check(m.provokedBy === bee && w.hostile(bee.ship, m) && !w.spares(bee, m), 'she gets away from the one she ran from: the fight with the other goes on');
@@ -367,7 +377,20 @@ console.log('Two pilots who both tell her to die:');
   idle(0.1, pin);
   check(!w.hostile(me.ship, m) && !w.hostile(bee.ship, m) && m.foes.length === 0, 'and once it is all over she fights neither');
   retire(m);
+
+  const m2 = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
+  const pin2 = (): void => { put(me.ship, ox, oy); put(bee.ship, ox + 300, oy); put(m2, ox, oy + 200); };
+  pin2(); fresh(m2);
+  w.strayAt(bee, m2);
+  w.answerStray(bee, 1);
+  m2.fleeFrom = bee.ship; m2.fleeT = 15;
+  w.strayAt(me, m2);
+  w.answerStray(me, 1);
+  check(m2.provokedBy === me && m2.foes.includes(bee) && m2.fleeFrom === bee.ship, 'running from one pilot, she is told to die by the other');
   w.removePilot(bee);
+  idle(0.2, (): void => { put(me.ship, ox, oy); put(m2, ox, oy + 200); });
+  check(m2.provokedBy === me && w.hostile(me.ship, m2) && !m2.foes.includes(bee), 'the one she ran from leaves: her fight with the other goes on');
+  retire(m2);
   run(w, 2);
 }
 
@@ -388,6 +411,19 @@ console.log('A ship running from the pilot is still under fire:');
     if (m.provoked <= 0) lapsed = true;
   }
   check(!lapsed && w.hostile(me.ship, m), 'chased and shot at, she has not got away: the fight goes on past her running time');
+  const pinFar = (): void => { put(me.ship, ox, oy); put(m, ox, oy + 2700); };
+  m.fleeFrom = me.ship; m.fleeT = 15;
+  let gone = false;
+  for (let i = 0; i < 480; i++) {
+    for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
+    pinFar(); keepWell();
+    if (i % 15 === 0) { hid(w).damage(m, 3, m.x, m.y, 0, me.ship); m.hull = m.hullMax; m.shield = m.shieldMax; }
+    w.update(1 / 60);
+    if (m.provoked <= 0 || !m.fleeFrom) gone = true;
+  }
+  check(!gone && w.hostile(me.ship, m), 'past 2500 but still hit from long range, she has not got away either');
+  idle(7, pinFar);
+  check(!m.fleeFrom && !w.hostile(me.ship, m), 'once the shots stop, far off, she has');
   retire(m);
 }
 
@@ -447,6 +483,39 @@ console.log("A gunner aboard a friend's warship:");
     "her kill of that ship is the helm's to answer for, not hers");
   me.standing[p.race] = keep;
   retire(p);
+
+  const q = lawful(C_FRIGATE, ROLE_PATROL, 0);
+  const pinQ = (): void => { put(me.ship, ox, oy); put(q, ox, oy + 600); };
+  pinQ(); fresh(q);
+  w.strayAt(me, q);
+  w.answerStray(me, 1);
+  check(q.provokedBy === me, 'the helm tells a patrol to die');
+  let ended = false;
+  for (let i = 0; i < 25 * 60; i++) {
+    for (const o of w.pilots) if (!o.auto) w.control(o, IDLE);
+    pinQ(); keepWell();
+    if (i % 30 === 0) { hid(w).damage(q, 3, q.x, q.y, 0, me.ship, 0, ann); q.hull = q.hullMax; q.shield = q.shieldMax; }
+    w.update(1 / 60);
+    if (q.provoked <= 0) ended = true;
+  }
+  check(!ended && w.hostile(me.ship, q), "only the gunner firing, 25 s on: her hits keep the helm's fight going");
+  retire(q);
+
+  const cr = lawful(C_CRUISER, ROLE_PATROL, 0);
+  const pinC = (): void => { put(me.ship, ox, oy); put(cr, ox, oy + 900); };
+  pinC(); fresh(cr);
+  check(cr.length >= 120, 'a lawful cruiser is a capital: she burns before she goes up');
+  me.standing[cr.race] = -60;
+  const helm0 = me.standing[cr.race], gun0 = ann.standing[cr.race];
+  me.messages.length = 0;
+  hid(w).damage(cr, 1e7, cr.x, cr.y, 0, me.ship, 0, ann);
+  check(cr.alive && cr.overloadT >= 0, "the gunner's shot sinks her");
+  w.leaveCrew(ann);
+  idle(6, pinC);
+  check(!cr.alive && near(ann.standing[cr.race], gun0) && near(me.standing[cr.race], helm0 - 15) && said(me, 'YOU DESTROYED A'),
+    "the gunner gone from the battery as she goes up: her loss is still the helm's to answer for");
+  me.standing[cr.race] = keep;
+  retire(cr);
 }
 
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
