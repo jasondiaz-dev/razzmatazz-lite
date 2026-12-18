@@ -79,7 +79,7 @@ import { landPrompt } from './ui/landPrompt';
 import { KICKS } from './core/rumble';
 import { BUZZES, Buzz } from './core/vibrate';
 import { Juice, storyBusy } from './game/juice';
-import { PREF_NAMES, PREF_ORDER, askToTurn, assistAim, assistCone, classicStick, cleanPad, fitScale, flickManeuver, loadPrefs, noseError, padFlick, pointToFly, savePrefs } from './core/controls';
+import { PREF_NAMES, PREF_ORDER, REPLY_TAP, askToTurn, assistAim, assistCone, classicStick, cleanPad, fitScale, flickManeuver, loadPrefs, noseError, padFlick, pointToFly, savePrefs } from './core/controls';
 import { fullscreenOnce, lockLandscape, safeInsets } from './core/screen';
 import { drawTouchHud } from './ui/touchHud';
 import type { ManeuverCall } from './game/maneuvers';
@@ -1295,9 +1295,12 @@ async function boot(): Promise<void> {
     if (touchOn) touchLiveAt = tickNo;
     touch.live = touchOn;
     input.touch = touchOn ? touch : null;
-    // (A hail's reply rows are not the controls' on the stick's half: a thumb coming down there steers, and a quick tap
-    // on a reply answers it, through tf.tap.)
-    touch.hit = (x, y) => { const id = hitAt(x, y); return id !== null && !(id.startsWith('stray:') && touch.stickSide(x)); };
+    // (A hail's reply rows on the stick's half are not the controls' while no thumb holds the stick: a thumb coming down
+    // there steers, and a quick tap on a reply answers it, through tf.tap. With the stick held, a finger there taps.)
+    touch.hit = (x, y) => {
+      const id = hitAt(x, y);
+      return id !== null && !(id.startsWith('stray:') && touch.stickSide(x) && !touch.stickDown());
+    };
     // (A quick tap on a cockpit screen turns its page: the touch layer reads where they were last drawn.)
     touch.screens = dash.rects;
     // (The WING button shows on a carrier or dreadnought, with the launch bay's recharge on it.)
@@ -1427,11 +1430,12 @@ async function boot(): Promise<void> {
         if (reply) strayTap = { id: reply, at: now };
         reply = null;
         if (strayTap && input.mouseReleased(0)) {
-          if (now - strayTap.at < 0.35 && hitAt(mx, my) === strayTap.id) reply = strayTap.id;
+          if (now - strayTap.at < REPLY_TAP && hitAt(mx, my) === strayTap.id) reply = strayTap.id;
           strayTap = null;
         }
         const st = touchOn && tf.tap ? hitAt(tf.tap.x, tf.tap.y) : null;
-        if (st === 'stray:0' || st === 'stray:1') reply = st;
+        // (A tap that answers is no jink, nor half of one.)
+        if (st === 'stray:0' || st === 'stray:1') { reply = st; tf.double = false; touch.forgetTap(); }
       } else strayTap = null;
       if (armed && (input.pressed('Digit1') || reply === 'stray:0' || padReply === 0)) world.answerStray(me, 0);
       else if (armed && (input.pressed('Digit2') || reply === 'stray:1' || padReply === 1)) world.answerStray(me, 1);

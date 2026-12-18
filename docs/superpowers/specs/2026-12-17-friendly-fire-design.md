@@ -57,7 +57,8 @@ accident.
   (SF_ANGRY), so everyone's shots show on their screens as they land on the host.
 - By pad the d-pad's up and down answer while the hail is up (not the flip and the kick then); by touch, a tap on a
   reply (a finger that lands on it and lifts there within a moment: a thumb coming down on the row and held there
-  answers nothing, and on the stick's half of the screen it is the stick, as ever). Every answer, key, click, tap or d-pad, counts only once the hail has been up a moment (0.75 s),
+  answers nothing, and on the stick's half of the screen it is the stick, as ever, unless a thumb already holds the
+  stick: then a finger there taps the reply). A tap that answers is never half of a double-tap jink. Every answer, key, click, tap or d-pad, counts only once the hail has been up a moment (0.75 s),
   so a click, a key or a kick meant for the fight is not an answer.
 
 ## Approaches considered

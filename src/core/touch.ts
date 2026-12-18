@@ -21,7 +21,7 @@
  * Coordinates are framebuffer pixels. A touch on one of the game's own click regions (the comms
  * panel, a menu) is not taken: it goes on as a tap (core/input.ts).
  */
-import { DOUBLE_GAP, FLICK_TIME, TAP_TIME } from './controls';
+import { DOUBLE_GAP, FLICK_TIME, REPLY_TAP, TAP_TIME } from './controls';
 import type { KeySink } from './gamepad';
 import type { FootDevice } from '../game/boarding';
 
@@ -198,6 +198,17 @@ export class TouchPad {
     return this.lefty ? x > this.W * 0.58 : x < this.W * 0.42;
   }
 
+  /** Whether a thumb holds the stick now. */
+  stickDown(): boolean {
+    return this.find('stick') !== null;
+  }
+
+  /** A tap that answered something (a hail's reply) is no half of a double tap, and turns no screen's page. */
+  forgetTap(): void {
+    this.lastStickTap = -Infinity;
+    this.pageAt = -1;
+  }
+
   private find(role: Role): Finger | null {
     for (const f of this.fingers.values()) if (f.role === role) return f;
     return null;
@@ -282,13 +293,16 @@ export class TouchPad {
       // (On the deck a quick tap on the stick's side is a shot at that spot, as on the other side.)
       if (this.deck) { if (dur <= TAP_TIME && f.moved < this.stickR * 0.35) this.spots.push({ x: f.x0, y: f.y0 }); }
       else if (dur <= FLICK_TIME && this.stickMax >= 0.7) this.flick = this.stickAngle;
-      else if (dur <= TAP_TIME && f.moved < this.stickR * 0.35) {
-        this.stickTap = { x: f.x0, y: f.y0 };
-        if (t - this.lastStickTap <= DOUBLE_GAP) { this.dbl = true; this.lastStickTap = -Infinity; this.pageAt = -1; }
-        else {
-          this.lastStickTap = t;
-          const sc = this.screenOf(f.x0, f.y0);
-          if (sc >= 0) { this.pageAt = sc; this.pageT = t; }
+      else {
+        // (Where a quick, still tap landed: main.ts answers a hail's reply drawn there, as quick as a mouse's tap.)
+        if (dur <= REPLY_TAP && f.moved < this.stickR * 0.35) this.stickTap = { x: f.x0, y: f.y0 };
+        if (dur <= TAP_TIME && f.moved < this.stickR * 0.35) {
+          if (t - this.lastStickTap <= DOUBLE_GAP) { this.dbl = true; this.lastStickTap = -Infinity; this.pageAt = -1; }
+          else {
+            this.lastStickTap = t;
+            const sc = this.screenOf(f.x0, f.y0);
+            if (sc >= 0) { this.pageAt = sc; this.pageT = t; }
+          }
         }
       }
     } else if (f.role === 'aim') {

@@ -8062,7 +8062,9 @@ export class World implements StoryHost {
     if (!flee) return;
     s.fleeFrom = foe;
     s.fleeT = 15;
-    s.fleeHitT = 99;
+    // (Starting to run close in, she has got away once she is far off: unless that pilot's shots go on landing. Already
+    // far off, she has been under fire for as long as the quarrel's far clock says: farT, which that pilot's hits reset.)
+    s.fleeHitT = Math.hypot(foe.x - s.x, foe.y - s.y) > 2500 ? s.farT : 99;
     if (!s.fleeSaid) { s.fleeSaid = true; this.tell(by, `${s.label}: BREAKING OFF`, C.orange); }
     this.callPatrols(s, by);
   }

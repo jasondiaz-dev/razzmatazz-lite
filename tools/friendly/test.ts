@@ -397,6 +397,27 @@ console.log('Two pilots who both tell her to die:');
     "running from one pilot, far off now, she gets away from her though the other keeps hitting her, and fights that one");
   retire(m3);
 
+  // She starts to run while the pilot is already far off and still hitting her (a long gun): she has not got away.
+  const m4 = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
+  const pin4 = (): void => { put(me.ship, ox + 2800, oy); put(bee.ship, ox + 2800, oy + 400); put(m4, ox, oy); };
+  pin4(); fresh(m4);
+  w.strayAt(me, m4);
+  w.answerStray(me, 1);
+  m4.down.push('weapons');
+  let m4Ran = false;
+  for (let i = 0; i < 5 * 60; i++) {
+    for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
+    pin4(); keepWell();
+    if (i % 30 === 0) { hid(w).damage(m4, 3, m4.x, m4.y, 0, me.ship); m4.hull = m4.hullMax; m4.shield = m4.shieldMax; }
+    w.update(1 / 60);
+    if (m4.fleeFrom === me.ship) m4Ran = true;
+  }
+  check(m4Ran && m4.fleeFrom === me.ship && m4.provoked > 0 && w.hostile(me.ship, m4),
+    'starting to run with the pilot far off and still hitting her, she has not got away');
+  for (let i = 0; i < 8 * 60; i++) { for (const p of w.pilots) if (!p.auto) w.control(p, IDLE); pin4(); keepWell(); w.update(1 / 60); }
+  check(m4.fleeFrom === null, 'once those shots stop, she gets away');
+  retire(m4);
+
   const m2 = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
   const pin2 = (): void => { put(me.ship, ox, oy); put(bee.ship, ox + 300, oy); put(m2, ox, oy + 200); };
   pin2(); fresh(m2);

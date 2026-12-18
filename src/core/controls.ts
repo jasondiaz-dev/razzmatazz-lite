@@ -59,6 +59,8 @@ export function assistAim(x: number, y: number, targets: readonly { x: number; y
  * FLICK_TIME) gives its screen angle; a double tap (two short touches close together) is the jink.
  */
 export const FLICK_TIME = 0.25, TAP_TIME = 0.2, DOUBLE_GAP = 0.35;
+/** A tap on a reply (a friendly ship's hail) is a press and a lift within this (s), by mouse or by any finger. */
+export const REPLY_TAP = 0.35;
 export class Flick {
   private t0 = -1;
   private maxPush = 0;
