@@ -1557,6 +1557,8 @@ async function boot(): Promise<void> {
     // Where the guns point, on screen and on the flight plane: the mouse; the right thumb (pulled
     // onto a hostile near it); a pad's right stick, out from the ship. Without any, straight ahead.
     // (By touch, a finger that came down on a hail's reply is a tap until it lifts: it neither aims nor fires.)
+    // (A reply finger that lifted while a menu had the input is gone all the same.)
+    if (strayTap && !input.mouseDown(0)) strayTap = null;
     const replyFinger = input.source === 'touch' && strayTap !== null;
     let aimSx = mx, aimSy = my, aimOn = mouseOn && !replyFinger;
     /** The hostiles on screen, for aim assist (touch and pad). */

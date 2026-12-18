@@ -397,50 +397,42 @@ console.log('Two pilots who both tell her to die:');
     "running from one pilot, far off now, she gets away from her though the other keeps hitting her, and fights that one");
   retire(m3);
 
-  // She starts to run while the pilot is already far off and still hitting her (a long gun): she has not got away.
-  const m4 = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
-  const pin4 = (): void => { put(me.ship, ox + 2800, oy); put(bee.ship, ox + 2800, oy + 400); put(m4, ox, oy); };
-  pin4(); fresh(m4);
-  w.strayAt(me, m4);
-  w.answerStray(me, 1);
-  m4.down.push('weapons');
-  let m4Ran = false, m4Lost = false;
-  for (let i = 0; i < 5 * 60; i++) {
-    for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
-    pin4(); keepWell();
-    if (i % 30 === 0) { hid(w).damage(m4, 3, m4.x, m4.y, 0, me.ship); m4.hull = m4.hullMax; m4.shield = m4.shieldMax; }
-    w.update(1 / 60);
-    if (m4Ran && m4.fleeFrom !== me.ship) m4Lost = true;
-    if (m4.fleeFrom === me.ship) m4Ran = true;
+  // She turns to run from a pilot with a long gun, far off or just inside 2,500 and soon past it, after DIE: whether a
+  // hit landed before she turned or the first lands 1.5 s later, she has not got away while those shots land; once
+  // they stop, she has.
+  const longGun = (from: number, then: number, firstHit: number): { ran: boolean; lost: boolean; held: boolean; away: boolean } => {
+    const m = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
+    const keep = me.standing[m.race];
+    let at = from;
+    const pin = (): void => { put(me.ship, ox + at, oy); put(bee.ship, ox + at, oy + 400); put(m, ox, oy); };
+    pin(); fresh(m);
+    w.strayAt(me, m);
+    w.answerStray(me, 1);
+    m.down.push('weapons');
+    let ran = false, lost = false;
+    for (let i = 0; i < 5 * 60; i++) {
+      for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
+      pin(); keepWell();
+      if (i >= firstHit * 60 && i % 30 === 0) { hid(w).damage(m, 3, m.x, m.y, 0, me.ship); m.hull = m.hullMax; m.shield = m.shieldMax; }
+      w.update(1 / 60);
+      if (ran && m.fleeFrom !== me.ship) lost = true;
+      if (m.fleeFrom === me.ship && !ran) { ran = true; at = then; }
+    }
+    const held = m.fleeFrom === me.ship && m.provoked > 0 && w.hostile(me.ship, m);
+    for (let i = 0; i < 8 * 60; i++) { for (const p of w.pilots) if (!p.auto) w.control(p, IDLE); pin(); keepWell(); w.update(1 / 60); }
+    const away = m.fleeFrom === null;
+    me.standing[m.race] = keep;
+    retire(m);
+    return { ran, lost, held, away };
+  };
+  for (const [from, then, firstHit, what] of [
+    [2800, 2800, 0, 'far off, hit from the start'], [2450, 2600, 0, 'just inside 2,500 and then past it, hit from the start'],
+    [2800, 2800, 1.5, 'far off, first hit 1.5 s after DIE'], [2450, 2600, 1.5, 'just inside 2,500 and then past it, first hit 1.5 s after DIE'],
+  ] as const) {
+    const r = longGun(from, then, firstHit);
+    check(r.ran && !r.lost && r.held, `running from a long gun (${what}), she has not got away while the shots land (${JSON.stringify(r)})`);
+    check(r.away, `and once they stop, she has (${what})`);
   }
-  check(m4Ran && !m4Lost && m4.fleeFrom === me.ship && m4.provoked > 0 && w.hostile(me.ship, m4),
-    'starting to run with the pilot far off and still hitting her, she has not got away');
-  for (let i = 0; i < 8 * 60; i++) { for (const p of w.pilots) if (!p.auto) w.control(p, IDLE); pin4(); keepWell(); w.update(1 / 60); }
-  check(m4.fleeFrom === null, 'once those shots stop, she gets away');
-  retire(m4);
-
-  // She starts to run just inside 2,500 under the same long gun and is soon past it: still not got away.
-  const m5 = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
-  let m5At = 2450;
-  const pin5 = (): void => { put(me.ship, ox + m5At, oy); put(bee.ship, ox + m5At, oy + 400); put(m5, ox, oy); };
-  pin5(); fresh(m5);
-  w.strayAt(me, m5);
-  w.answerStray(me, 1);
-  m5.down.push('weapons');
-  let m5Ran = false, m5Lost = false;
-  for (let i = 0; i < 5 * 60; i++) {
-    for (const p of w.pilots) if (!p.auto) w.control(p, IDLE);
-    pin5(); keepWell();
-    if (i % 30 === 0) { hid(w).damage(m5, 3, m5.x, m5.y, 0, me.ship); m5.hull = m5.hullMax; m5.shield = m5.shieldMax; }
-    w.update(1 / 60);
-    if (m5Ran && m5.fleeFrom !== me.ship) m5Lost = true;
-    if (m5.fleeFrom === me.ship && !m5Ran) { m5Ran = true; m5At = 2600; }
-  }
-  check(m5Ran && !m5Lost && m5.fleeFrom === me.ship && m5.provoked > 0 && w.hostile(me.ship, m5),
-    'starting to run just inside 2,500 under fire and then past it, she has not got away while the shots land');
-  for (let i = 0; i < 8 * 60; i++) { for (const p of w.pilots) if (!p.auto) w.control(p, IDLE); pin5(); keepWell(); w.update(1 / 60); }
-  check(m5.fleeFrom === null, 'once they stop, she has');
-  retire(m5);
 
   const m2 = lawful(C_TRANSPORT, ROLE_MERCHANT, 0);
   const pin2 = (): void => { put(me.ship, ox, oy); put(bee.ship, ox + 300, oy); put(m2, ox, oy + 200); };

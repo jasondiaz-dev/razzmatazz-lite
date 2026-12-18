@@ -8781,6 +8781,8 @@ export class World implements StoryHost {
     s.provoked = 20;
     s.provokedBy = by;
     s.farT = 0;
+    // (Turned on, by DIE or by a patrol's call, is where a flight's clock starts when no hit of that pilot's has landed.)
+    s.hitBy.set(by, this.time);
   }
 
   /**
