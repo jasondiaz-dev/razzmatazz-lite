@@ -871,6 +871,8 @@ export interface MusicPos {
 export class Music {
   private ac: AudioContext | null = null;
   private out: GainNode | null = null;
+  /** The dip under a spoken line (audio/voice.ts), after the volume. */
+  private talk: GainNode | null = null;
   private master: BiquadFilterNode | null = null;
   private k: Instruments | null = null;
   private t0 = 0;
@@ -911,7 +913,8 @@ export class Music {
     const air = ac.createBiquadFilter();
     air.type = 'highshelf'; air.frequency.value = 6500; air.gain.value = 4;
     this.pumpG = ac.createGain();
-    this.master.connect(air).connect(comp).connect(this.pumpG).connect(this.out).connect(dest);
+    this.talk = ac.createGain();
+    this.master.connect(air).connect(comp).connect(this.pumpG).connect(this.out).connect(this.talk).connect(dest);
     this.k = new Instruments(ac);
     this.t0 = ac.currentTime + 0.12;
     this.step = 0;
@@ -943,6 +946,12 @@ export class Music {
     if (on === this.muffled || !this.ac || !this.master) return;
     this.muffled = on;
     this.master.frequency.setTargetAtTime(on ? 650 : 20000, this.ac.currentTime, on ? 0.12 : 0.25);
+  }
+
+  /** Dip the music while a character speaks over the comm (audio/voice.ts), and bring it back after. */
+  underVoice(on: boolean): void {
+    if (!this.ac || !this.talk) return;
+    this.talk.gain.setTargetAtTime(on ? 0.5 : 1, this.ac.currentTime, on ? 0.08 : 0.4);
   }
 
   /** Music volume 0..1. */

@@ -10,6 +10,7 @@
  * line. Story contacts are human; station traders take their race's alien look.
  */
 import { sound } from '../audio/sound';
+import { voiceMouth } from '../audio/voice';
 import type { FrameBuffer } from '../render/framebuffer';
 import { hex, mix, shade } from '../render/color';
 import { BAYER4 } from '../core/math';
@@ -349,9 +350,14 @@ export class Portrait {
       eye = this.blinkT < 0.05 ? 1 : this.blinkT < 0.12 ? 2 : this.blinkT < 0.17 ? 1 : 0;
       if (this.blinkT >= 0.17) this.blinkT = -1;
     }
-    // Lip-sync to the character being typed.
+    // Lip-sync: to the recording while the line is spoken aloud (the babble then keeps quiet), else to
+    // the character being typed.
     let mouth = 0;
-    if (line && chars < line.length) {
+    const spoken = voiceMouth(line);
+    if (spoken >= 0) {
+      const flap = Math.floor(time * 14) % 2;
+      mouth = spoken > 0.45 ? 2 - flap : spoken > 0.18 ? 1 : 0;
+    } else if (line && chars < line.length) {
       const ch = line[Math.max(0, Math.floor(chars) - 1)]?.toUpperCase() ?? ' ';
       const flap = Math.floor(time * 14) % 3;
       mouth = VOWELS.has(ch) ? (flap === 0 ? 1 : 2) : /[A-Z0-9]/.test(ch) ? (flap === 2 ? 0 : 1) : 0;

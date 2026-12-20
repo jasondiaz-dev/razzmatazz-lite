@@ -493,6 +493,8 @@ class Engine {
   /** The audio context, and where the music plays in: the same limiter, but not the effects' volume (each has its own). */
   get context(): AudioContext | null { return this.ac; }
   get output(): AudioNode | null { return this.bus; }
+  /** Where a spoken line plays in (audio/voice.ts): the effects' volume and mute, without their reverb. */
+  get speech(): AudioNode | null { return this.dry; }
   /** MUSICAL WEAPONS: on, the shots are pitched to the chord and accented with the bar; off, the plain sounds (on the same beat). */
   get musical(): boolean { return this.tuned; }
   musicalToggle(): boolean { this.tuned = !this.tuned; this.save(); return this.tuned; }

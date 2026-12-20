@@ -35,6 +35,7 @@ import { drawWarp } from './render/warp';
 import { SunFx } from './render/sun';
 import { sfx, sound } from './audio/sound';
 import { BPM, lookAhead, music, type Song } from './audio/music';
+import { followVoice, voiceNow } from './audio/voice';
 import { setWorldBeat } from './render/worldBeat';
 import { Intro } from './ui/intro';
 import { GameMenu, type MenuAction } from './ui/gameMenu';
@@ -964,6 +965,8 @@ async function boot(): Promise<void> {
     prey: (cls = 4, armed = false) => world.spawnPrey(world.local, cls, armed),
     // Drop the party at the mouth of the Seam on the Spindle (game/trench.ts), the run started (on the host, or in single player).
     trench: () => world.practiceTrench(),
+    // The comm line being spoken aloud, if any, and its loudness (audio/voice.ts).
+    voice: voiceNow,
   };
 
   /** What the cockpit or bridge instruments show this frame (ui/cockpit/feed.ts: one view, kept and filled). */
@@ -1757,6 +1760,8 @@ async function boot(): Promise<void> {
     if (me.docked || !p.alive) missionFrom = world.time;
     sound.engine(flying ? p.throttle : -1, p.length);
     sound.ambience(me.boarding ? 'ship' : me.docked ? (menu.view === 'bar' ? 'bar' : 'port') : 'space');
+    // A main character's recorded line is spoken over the comm as it comes up (audio/voice.ts).
+    followVoice(world.story.line >= 0 ? world.story.speaker : '', world.story.text);
     // The music follows the scene: a boarded warship, the bar, a port, a fight, or open space.
     // Danger is an enemy with the pilot as its target close by, or a hit in the last second.
     let threat = p.alive && p.hitT < 1;
