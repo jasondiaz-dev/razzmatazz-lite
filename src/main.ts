@@ -35,7 +35,7 @@ import { drawWarp } from './render/warp';
 import { SunFx } from './render/sun';
 import { sfx, sound } from './audio/sound';
 import { BPM, lookAhead, music, type Song } from './audio/music';
-import { followVoice, preloadVoices, skipVoice, stopVoice, voiceCovers, voiceNow, voiceProgress } from './audio/voice';
+import { followVoice, preloadVoices, skipVoice, stopVoice, voiceCovers, voiceNow, voiceProgress, voiceSpeaker } from './audio/voice';
 import { setWorldBeat } from './render/worldBeat';
 import { Intro } from './ui/intro';
 import { GameMenu, type MenuAction } from './ui/gameMenu';
@@ -617,10 +617,11 @@ async function boot(): Promise<void> {
     // (The difficulty picked in the opening goes with Razz into the real game.)
     const diff = world.difficulty;
     fresh(null);
-    beginReal(world, sim.real ?? sim.ship, sim.flags, sim.log);
-    world.difficulty = diff;
+    // (Razz's look first: the story's first call is written out as it begins, and names Rasputin or Rasputina.)
     world.local.razzLook = razzLook;
     world.local.razzTone = razzTone === RAZZ_TONE_DEFAULT ? undefined : razzTone;
+    beginReal(world, sim.real ?? sim.ship, sim.flags, sim.log);
+    world.difficulty = diff;
     campaignLive = true;
     cutFade = 1;
   };
@@ -976,7 +977,7 @@ async function boot(): Promise<void> {
 
   function storyNext(me: Pilot): void {
     const story = world.story;
-    if (!commTextShown(prefs.subtitles, voiceCovers(story.speaker, story.text)) && story.chars < story.text.length) {
+    if (!commTextShown(prefs.subtitles, voiceCovers(voiceSpeaker(story.speaker, razzLook), story.text)) && story.chars < story.text.length) {
       skipVoice();
       story.chars = story.text.length;
     }
@@ -1189,12 +1190,21 @@ async function boot(): Promise<void> {
       sound.ambience(arcade ? 'bar' : 'ship');
       // (By pad, B steps back where there is a step back, but never skips the whole opening: START does.)
       if (input.source === 'pad' && padF.edges.includes(PB.B) && !padF.edges.includes(PB.START) && (arcade || opening?.phase !== 'ship')) input.unpress('Escape');
-      scene.handle(input, clicked);
+      if (opening) opening.handle(input, clicked, prefs.subtitles);
+      else scene.handle(input, clicked);
       scene.update(dtRaw);
+      let hideWords = false;
+      if (opening) {
+        const { who, text } = opening.voice;
+        // An empty speaker closes the channel here too, including when the opening is skipped.
+        followVoice(who, text, opening.serial, opening.nextVoice);
+        hideWords = opening.hidesWords(prefs.subtitles);
+        if (hideWords) opening.paceVoice(voiceProgress(text));
+      }
       fb.beginFrame();
       sharpTextBegin(fb);
       beginUi(ptr);
-      scene.draw(fb, stacks, dtRaw);
+      scene.draw(fb, stacks, dtRaw, hideWords);
       drawCursor(fb, ptr);
       showPointer(false);
       sharpTextResolve(fb);
@@ -1775,8 +1785,11 @@ async function boot(): Promise<void> {
     sound.engine(flying ? p.throttle : -1, p.length);
     sound.ambience(me.boarding ? 'ship' : me.docked ? (menu.view === 'bar' ? 'bar' : 'port') : 'space');
     // A main character's recorded line is spoken over the comm as it comes up (audio/voice.ts).
-    followVoice(story.line >= 0 ? story.speaker : '', story.text, story.serial);
-    const hideComm = !commTextShown(prefs.subtitles, voiceCovers(story.speaker, story.text));
+    const who = voiceSpeaker(story.speaker, razzLook);
+    const next = story.nextComm;
+    followVoice(story.line >= 0 ? who : '', story.text, story.serial,
+      next && { who: voiceSpeaker(next.who, razzLook), text: next.text });
+    const hideComm = !commTextShown(prefs.subtitles, voiceCovers(who, story.text));
     if (hideComm) {
       const progress = voiceProgress(story.text);
       // Rounding up must not give the last character to a take that is still playing.

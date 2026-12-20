@@ -13,6 +13,7 @@
  *
  *   npx rolldown tools/audio/voicelines.ts --file .gallery/voicelines.mjs --platform node && node .gallery/voicelines.mjs
  */
+import { ANSWER, call, GRUMBLE, THINK } from '../../src/ui/openingLines';
 import { BEAT, BEATS, CONTACTS, INTERLUDES, type Line, type Route } from '../../src/game/story';
 import { EPISODES, SIDE_BEATS } from '../../src/game/sidestory';
 
@@ -24,7 +25,19 @@ const SCRIPT = /^(lines|reply|ask|again|\w+Reply)$/;
 /** An interlude's scripts said by its own contact (its `close` is said by whoever ended the beat before it). */
 const IL_SCRIPTS = ['busy', 'call', 'gate', 'check', 'goReply', 'waitReply'] as const;
 
-const out: Script[] = [];
+const openingScript: Script = {
+  beat: 'opening',
+  path: 'opening',
+  lines: [
+    GRUMBLE, ANSWER,
+    ...call('{fullname}').flatMap((item) => 'ask' in item
+      ? item.ask.flatMap((option) => option.reply.map((text) => ({ who: 'telk', text })))
+      : [item]),
+    ...Object.values(THINK).map((text) => ({ who: 'razz', text })),
+  ].map(({ who, text }) => ({ who, say: text })),
+};
+
+const out: Script[] = [openingScript];
 
 function spoken(l: Line, contact: string): Spoken {
   if (typeof l === 'string') return { who: contact, say: l };

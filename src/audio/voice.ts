@@ -20,7 +20,7 @@ const LATE = 1.2;
 /** The recordings' level into the effects' volume (they are made peaking near full scale). */
 const LEVEL = 0.9;
 /** Decoded recordings kept for replays (a second of one is about 200 kB decoded: the oldest go). */
-const KEEP = 12;
+const KEEP = 16;
 
 let manifest: Manifest | null = null;
 let asked = false;
@@ -31,7 +31,12 @@ let line: Line | null = null;
 let now: { key: string; text: string; src: AudioBufferSourceNode; g: GainNode; meter: AnalyserNode; started: number; duration: number } | null = null;
 const wave = new Float32Array(512);
 
-/** How a line is listed in the manifest: its speaker's contact id and its words, exactly as the comm shows them. */
+/** The recording uses Razz's current look to pick the speaker id. */
+export function voiceSpeaker(who: string, look: 'm' | 'f'): string {
+  return who === 'razz' ? `razz-${look}` : who;
+}
+
+/** How a line is listed in the manifest: its voice id and its words, exactly as the comm shows them. */
 export function voiceKey(who: string, text: string): string {
   return `${who}|${text}`;
 }
@@ -46,14 +51,15 @@ export function preloadVoices(): void {
 
 function take(file: string, ac: BaseAudioContext): Promise<AudioBuffer | null> {
   let p = takes.get(file);
-  if (!p) {
+  if (p) takes.delete(file);
+  else {
     p = fetch(base() + file).then((r) => {
       if (!r.ok) throw new Error('Voice take unavailable');
       return r.arrayBuffer();
     }).then((b) => ac.decodeAudioData(b)).catch(() => null);
-    takes.set(file, p);
-    if (takes.size > KEEP) takes.delete(takes.keys().next().value!);
   }
+  takes.set(file, p);
+  if (takes.size > KEEP) takes.delete(takes.keys().next().value!);
   return p;
 }
 
@@ -98,7 +104,7 @@ function late(current: Line): boolean {
 }
 
 /** Call every frame with who is on the comm channel, the line they are saying ('' when it is closed) and the story's serial for it. */
-export function followVoice(who: string, text: string, serial = 0): void {
+export function followVoice(who: string, text: string, serial = 0, next?: { who: string; text: string }): void {
   preloadVoices();
   const key = who && text ? voiceKey(who, text) : '';
   const id = key ? `${key}#${serial}` : '';
@@ -113,18 +119,21 @@ export function followVoice(who: string, text: string, serial = 0): void {
     stop();
   }
   if ((current.state === 'waiting' || current.state === 'loading') && late(current)) current.state = 'failed';
-  if (current.state !== 'waiting' || !manifest) return;
+  if (!manifest) return;
   const file = manifest[key], ac = sound.context, out = sound.speech;
-  if (!file || !ac || !out || !audible()) {
-    current.state = 'failed';
-    return;
+  if (current.state === 'waiting') {
+    if (!file || !ac || !out || !audible()) current.state = 'failed';
+    else {
+      current.state = 'loading';
+      void take(file, ac).then((buf) => {
+        if (line !== current || current.state !== 'loading') return;
+        if (buf && !late(current) && audible()) play(buf, current, ac, out);
+        else current.state = 'failed';
+      });
+    }
   }
-  current.state = 'loading';
-  void take(file, ac).then((buf) => {
-    if (line !== current || current.state !== 'loading') return;
-    if (buf && !late(current) && audible()) play(buf, current, ac, out);
-    else current.state = 'failed';
-  });
+  const nextFile = next && manifest[voiceKey(next.who, next.text)];
+  if (nextFile && ac && audible() && !takes.has(nextFile)) void take(nextFile, ac);
 }
 
 function covered(current: Line): boolean {

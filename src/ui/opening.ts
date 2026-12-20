@@ -26,9 +26,11 @@ import { Camera } from '../render/camera';
 import { makeInstance, type StackRenderer } from '../render/stack';
 import { hex, mix, shade } from '../render/color';
 import { sfx } from '../audio/sound';
+import { skipVoice, voiceCovers, voiceProgress, voiceSpeaker } from '../audio/voice';
+import { ANSWER, CALL, GRUMBLE, THINK, type Item, type Option, type Say, type Who } from './openingLines';
 import { drawText, fillRect, textWidth } from './font';
 import { keys } from './prompts';
-import { border, region, text, wrap } from './menus';
+import { border, commTextShown, region, text, wrap } from './menus';
 import { CONTACT_LOOKS, Portrait, PH, PW } from './portraits';
 import { CONTACTS } from '../game/story';
 import { CLASSES, C_FRIGATE, RACES, modelId, starterCredits, topSpeed } from '../game/races';
@@ -39,72 +41,10 @@ import { voxelModel } from '../game/shipModels';
 import { INK, bayer, disc, glow, line, poly, put, rect, type Surf } from './scenes/kit';
 import { RAZZ, RazzPen, drawCase, drawRazz, razzLook, setRazzLook, razzTone, setRazzTone, RAZZ_TONES, type RazzArm, type RazzLookId } from './scenes/razz';
 
+export { ANSWER, CALL, GRUMBLE, THINK } from './openingLines';
+
 const H_ = hex;
 const WHITE = H_(0xeef2f6), GOLD = H_(0xf2d36b), DIM = H_(0x6b7288), SEL = H_(0x2a3150), HOVER = H_(0x222842), CYAN = H_(0x6ff3ff), RED = H_(0xff5d5d);
-
-type Who = 'razz' | 'telk';
-interface Say { who: Who; text: string }
-interface Option { text: string; set: string; log: string; reply: string[] }
-type Item = Say | { ask: Option[] };
-
-/** The call, in Telk's voice: fussy, formal, and frightened of something he does not name. */
-export const CALL = (look: RazzLookId): Item[] => [
-  { who: 'telk', text: "Oh! Oh, good, you're there. I was about to give up and try again at a civilised hour. Good morning. I do apologise for calling so early. I know it's barely six where you are, and I can see I've got you out of bed." },
-  { who: 'telk', text: "My name is Ambrose Telk. I'm a lawyer, with Telk and Marrow. We look after wills and estates, and I'm afraid that is why I'm calling, though I'd like to do this properly and in order, if you'll bear with me." },
-  { who: 'telk', text: "First I have to be certain I've reached the right person. The form insists that I read the name exactly as it is filed, so forgive me, and please don't take it personally." },
-  { who: 'telk', text: look === 'f' ? 'Rasputina Vann?' : 'Rasputin Vann?' },
-  { who: 'razz', text: "Razz. Just Razz, please. The only person who ever used the long version was my mother, and she saved it for when I'd broken something. What does a lawyer want with me at this hour?" },
-  { who: 'telk', text: "Razz. Yes, of course. I'll make a note of it, so that nobody at the firm makes the same mistake. One more question and then I'll explain myself, I promise. You are the Razz Vann who holds courier licence four-four-nine?" },
-  { who: 'razz', text: "That's me. Four-four-nine, and I've never lost a parcel yet. Dented one or two. If one of my customers has decided to sue me over a dent, Mr Telk, could it please wait until after breakfast?" },
-  { who: 'telk', text: "Sue you? No, no, goodness, nobody is suing anybody. This has nothing to do with your work at all. I rather wish it had, that would be a much easier call to make. I'm afraid I have bad news about your family." },
-  { who: 'telk', text: "It's your uncle, Corwin Vann. He died nine days ago at Outpost Korrex. I'm so very sorry. I only met him a handful of times, but he was the sort of client one remembers, and I'm sorry to be the one telling you." },
-  { who: 'telk', text: "The station's report calls it a docking accident. A clamp failed while his ship was coming in to berth, and that, I'm afraid, is very nearly everything the report says." },
-  {
-    ask: [
-      { text: "WE HADN'T SPOKEN IN YEARS.", set: 'cold', log: "CORWIN AND RAZZ HADN'T SPOKEN IN YEARS.", reply: [
-        "Yes, so he told me, and I don't think he was proud of it. He never stopped asking after you, though. Every year he had me check that your licence was still current, and every year he seemed relieved to hear that it was.",
-        "And every year he left his will exactly as it stood. He crossed out a good many names in the time I knew him, you understand. Yours is the only one he never touched.",
-      ] },
-      { text: 'HE WAS FAMILY. WHAT HAPPENED?', set: 'warm', log: 'RAZZ TOOK THE NEWS OF CORWIN HARD.', reply: [
-        "I wish I could tell you more than I can. The whole report comes to half a page, and most of that is the date and the berth number. A clamp failed, his ship was under it, and there the report stops.",
-        "I did ask them whether it was quick, because it seemed to me that somebody in the family would want to know. Nobody at Korrex could tell me. Or perhaps nobody there cared to tell a lawyer. I couldn't say which.",
-      ] },
-      { text: 'A DOCKING ACCIDENT? CORWIN?', set: 'doubt', log: "RAZZ DIDN'T BELIEVE IN THE DOCKING ACCIDENT.", reply: [
-        "I thought much the same, if I'm honest. Thirty years a pilot, and he is killed bringing his own ship in to dock? So I called Korrex myself and asked for the full report, thinking there must be more of it.",
-        "They read me the same two lines over again. Then they asked for my name, and where I was calling from, and who had asked me to look into it. I, ah. I told them I would call back, and I haven't.",
-      ] },
-    ],
-  },
-  { who: 'telk', text: "Now, the will, which is the reason I'm allowed to bother you at this hour. I should say plainly that your uncle owed a good deal of money to a good many people, so please don't picture a fortune." },
-  { who: 'telk', text: "Once his debts are paid there is a small sum left over, and that comes to you. There is also one sealed case, which he kept aboard his ship and named separately in the will. That is yours as well." },
-  { who: 'telk', text: "The case went out by bonded courier last night. I have the receipt in front of me, and it says the case was left at your hatch a little before six this morning. You should be able to see it from where you're sitting." },
-  { who: 'razz', text: "I can, it's got a little lamp on it, blinking away at me. Huh. All these years carrying other people's boxes around, and that's the first one anybody ever sent to me." },
-  { who: 'telk', text: "There is a card tucked under the strap as well. He put it there himself, and it isn't on my inventory, so I can't tell you what it says. I didn't think it was mine to read." },
-  { who: 'telk', text: "He left a single instruction, which is that the case is to stay sealed. I asked whether I ought to put that to you in writing, and he laughed at me. He said you were the last person alive who would need telling." },
-  { who: 'razz', text: "He had that much right. I carry them, I don't open them. It's most of the reason people hire me, and the rest of the reason is that I'm cheap." },
-  { who: 'telk', text: "Then may I give you some advice? Not as his lawyer, only as someone who has had a peculiar week. Keep that case close to you. And if I were you, I wouldn't tell anyone that you have it." },
-  {
-    ask: [
-      { text: 'YOU SEEM NERVOUS, MR TELK.', set: 'suspicious', log: 'TELK WAS NERVOUS ABOUT SOMETHING, AND RAZZ NOTICED.', reply: [
-        "Nervous? Me? No, no, not in the least. It's the hour, that's all. I am never at my best before breakfast, anyone at the firm will tell you so, and I've had a great many forms to get through this week.",
-        "Well. I've kept you long enough. Good day, Razz, and I am sorry about your uncle. Do lock your hatch once the case is inside, won't you? It's only sensible, with something valuable aboard.",
-      ] },
-      { text: 'THANK YOU, MR TELK.', set: 'trusting', log: 'RAZZ TRUSTED THE ESTATE ATTORNEY.', reply: [
-        "Oh. Not at all, it's what the firm is for. That is kind of you, though. Most of the people I call at this hour have a few words for me, and \"thank you\" isn't generally among them.",
-        "One last thing, Razz, and then I'll let you get on with your morning. If anyone should come to your door asking about that case, you needn't open the hatch to them, whoever they say they are. Good day.",
-      ] },
-    ],
-  },
-];
-
-export const GRUMBLE: Say = { who: 'razz', text: "Mmf. No. Go away. It's six in the morning, and everybody I'd actually want to hear from knows better than to call before the coffee's on." };
-export const ANSWER: Say = { who: 'razz', text: "Lights. ...Lights! Ow, not that bright. All right, all right, I'm up, you win. Put the call through. And if this is the dock office chasing berth fees again, I paid those. Mostly." };
-export const THINK = {
-  cold: "Years without so much as a word, and then he sends me a box and a rule about not opening it. That's Corwin all over. ...Fine. Come on, box, you're with me now.",
-  warm: "Oh, Corwin. You could have just called, you know. I'd have picked up. I'd have complained about it the whole time, but I'd have picked up. ...All right. Let's see what you sent me.",
-  doubt: "A docking accident. People said plenty about Corwin over the years, but nobody ever said he couldn't fly. A man like that doesn't get himself killed parking. ...Come on, box.",
-  fallback: "A little money and a sealed case I'm not allowed to open. Well. I've carried stranger things for people I liked a good deal less. Come on, box.",
-};
 
 /** The three hulls Razz might have been scraping by in. */
 export interface Starter { race: number; cls: number; role: string; blurb: string; flag: string }
@@ -207,6 +147,7 @@ export class Opening {
   private queue: Item[] = [];
   private cur: Say | null = null;
   private chars = 0;
+  serial = 0;
   private asking: Option[] | null = null;
   private sel = 0;
   private said = '';
@@ -267,6 +208,7 @@ export class Opening {
     if ('ask' in it) { this.asking = it.ask; this.sel = 0; return; }
     this.cur = it;
     this.chars = 0;
+    this.serial++;
     if (it.who === 'telk' && this.phase === 'call' && !this.said) sfx('comm');
   }
 
@@ -275,12 +217,44 @@ export class Opening {
     this.go(after[this.phase] ?? 'ship');
   }
 
+  /** The line on the channel: a question keeps the last one there (its take, played or skipped, still covers its
+   *  words, as on the story's comm). */
+  get voice(): { who: string; text: string } {
+    return this.cur
+      ? { who: voiceSpeaker(this.cur.who, this.look), text: this.cur.text }
+      : { who: '', text: '' };
+  }
+
+  get nextVoice(): { who: string; text: string } | undefined {
+    const next = this.queue[0];
+    if (this.cur && !this.asking && next && 'who' in next)
+      return { who: voiceSpeaker(next.who, this.look), text: next.text };
+  }
+
+  hidesWords(subtitles?: boolean): boolean {
+    const { who, text } = this.voice;
+    return !commTextShown(subtitles, voiceCovers(who, text));
+  }
+
+  /** Keep the last character for the end of the take. */
+  paceVoice(progress: number): void {
+    if (this.cur) {
+      const length = this.cur.text.length;
+      this.chars = Math.min(this.chars, Math.ceil(progress * length), length - (progress < 1 ? 1 : 0));
+    }
+  }
+
   /** Enter or a click: finish the line, the next line, or the rest of a timed moment. */
-  advance(): void {
+  advance(subtitles?: boolean): void {
     if (this.phase === 'look') { this.confirmLook(); return; }
     if (this.phase === 'ship' || this.phase === 'done') return;
     if (this.asking) return;
     if (this.cur) {
+      if (this.hidesWords(subtitles) && voiceProgress(this.cur.text) < 1) {
+        skipVoice();
+        this.chars = this.cur.text.length;
+        return;
+      }
       if (this.chars < this.cur.text.length) { this.chars = this.cur.text.length; return; }
       this.said = '';
       this.next();
@@ -404,7 +378,7 @@ export class Opening {
   }
 
   /** Keys and last frame's click (an id from menus' click regions). */
-  handle(input: OpeningInput, clicked: string | null): void {
+  handle(input: OpeningInput, clicked: string | null, subtitles?: boolean): void {
     const ok = input.pressed('Enter') || input.pressed('Space');
     if (this.phase === 'look') {
       // Left and right choose the look, up and down the skin tone (the d-pad and stick do both).
@@ -455,7 +429,7 @@ export class Opening {
       if (ok) this.choose(this.sel);
       return;
     }
-    if (ok || clicked === 'op:panel' || clicked === 'op:scene') this.advance();
+    if (ok || clicked === 'op:panel' || clicked === 'op:scene') this.advance(subtitles);
   }
 
   update(dt: number): void {
@@ -490,7 +464,7 @@ export class Opening {
 
   // ---- drawing ----------------------------------------------------------------------------------
 
-  draw(fb: FrameBuffer, stacks: StackRenderer | null, dt: number): void {
+  draw(fb: FrameBuffer, stacks: StackRenderer | null, dt: number, hideWords = false): void {
     if (fb.width !== this.W || fb.height !== this.H) this.build(fb.width, fb.height);
     const W = this.W, Hh = this.H;
     region(0, 0, W, Hh, 'op:scene');
@@ -526,7 +500,7 @@ export class Opening {
       for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if (bayer(x, y) < a) px[y * W + x] = INK;
     }
     this.drawCaption(fb);
-    this.drawPanel(fb, dt);
+    this.drawPanel(fb, dt, hideWords);
     // SKIP, quietly in the corner.
     const sk = keys('ESC  SKIP');
     const sx = W - textWidth(sk) - 6;
@@ -1020,18 +994,21 @@ export class Opening {
   }
 
   /** The talking box along the bottom, in the comms panel's style: who, the line, Razz's replies. */
-  private drawPanel(fb: FrameBuffer, dt: number): void {
+  private drawPanel(fb: FrameBuffer, dt: number, hideWords: boolean): void {
     const cur = this.cur;
     if (!cur && !this.asking) return;
     const W = this.W, H = this.H;
     const who: Who = cur?.who ?? 'telk';
     const contact = CONTACTS[who];
     const col = H_(contact.color);
-    const pw = Math.min(W - 8, 340), tx = PW + 10;
-    const full = cur?.text ?? '';
-    const lines = wrap(full, pw - tx - 6);
+    const tx = PW + 10;
     const opts = this.asking ?? [];
-    const saidRow = this.said && who === 'telk' ? 7 : 0;
+    // (A card just wide enough for the face and name while a voiced line's words are hidden; Razz's replies, when
+    // there are some to pick, still get the full width.)
+    const pw = Math.min(W - 8, hideWords && !opts.length ? tx + Math.max(textWidth(contact.name), 36) + 8 : 340);
+    const full = cur?.text ?? '';
+    const lines = hideWords ? [] : wrap(full, pw - tx - 6);
+    const saidRow = !hideWords && this.said && who === 'telk' ? 7 : 0;
     const textTop = 12 + saidRow;
     const ph = Math.max(PH + 8, textTop + lines.length * 7 + 11 + (opts.length ? opts.length * 9 + 5 : 0));
     const px = Math.floor((W - pw) / 2), py = H - ph - 3;

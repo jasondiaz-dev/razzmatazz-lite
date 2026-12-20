@@ -3734,7 +3734,11 @@ export class Story {
 
   /** Who is on the channel (or would be): the beat's contact; in an interlude, the side contact, who says why, or who calls. */
   get speaker(): string {
-    const own = this.line >= 0 ? this.scriptWho[this.line] : '';
+    return this.speakerAt(this.line);
+  }
+
+  private speakerAt(line: number): string {
+    const own = this.scriptWho[line];
     if (own && Object.prototype.hasOwnProperty.call(CONTACTS, own)) return own;
     if (this.il) {
       if (this.sideBeat) return this.sideBeat.contact;
@@ -3886,6 +3890,13 @@ export class Story {
   /** The line on the channel right now ('' when closed). */
   get text(): string {
     return this.line >= 0 ? this.script[this.line] ?? '' : '';
+  }
+
+  /** The next line in the current script, when it is known before the player advances. */
+  get nextComm(): { who: string; text: string } | undefined {
+    const next = this.line + 1;
+    if (this.line >= 0 && next < this.script.length)
+      return { who: this.speakerAt(next), text: this.script[next] };
   }
 
   /** True while the contact is answering one of Razz's replies. */
