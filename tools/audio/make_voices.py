@@ -14,7 +14,7 @@ ELEVENLABS_API_KEY set:
 writes tools/audio/voices/test/: for each candidate voice, Mara's test lines through the medium channel,
 and one line through every strength of the channel (clean, light, medium, heavy), as .wav and .mp3.
 
-  ... make_voices.py scene --who mara --beats call [--first N] [--buy]
+  ... make_voices.py scene --who mara [--beats call il:deacon_price ep:locker side:ep_locker_dock ...] [--first N] [--buy]
 voices a character's lines in those story beats for the game (src/audio/voice.ts plays them). The lines
 come from the game itself (tools/audio/voicelines.ts), so the words are exactly what the comm shows. A
 sentence the comm spreads over several lines is spoken as one take, so it keeps its flow, bought with a
@@ -22,6 +22,11 @@ timestamp for every character, put through the channel as one transmission, and 
 ends: public/voice/<who>/<file>.mp3, listed in public/voice/manifest.json by speaker and exact words.
 A line naming the pilot is made twice (Rasputin, Rasputina); a line naming the crew cannot be voiced and
 keeps the babble. Without --buy it only says what it would buy.
+
+  ... make_voices.py ab --voice valory-warm [--buy]
+the same test lines in one voice on the full model and on the half-price Turbo model, back to back
+through the same channel (one beep before the full model, two before Turbo), to hear whether Turbo is
+good enough under the static.
 
 Shipping: lines made on a paid ElevenLabs plan carry its commercial licence (docs/hosting.md); the free
 plan's are non-commercial. The key in use cannot read the plan, so check it on the account before
@@ -51,6 +56,9 @@ PUBLIC = os.path.join(ROOT, "public", "voice")
 
 SR = 24000
 MODEL = "eleven_v4"
+# The half-price model, and what each model costs in credits per character.
+TURBO = "eleven_v4_turbo"
+CREDITS = {"eleven_v4": 1.0, "eleven_v4_turbo": 0.5}
 SETTINGS = dict(stability=0.5, similarity_boost=0.75)
 
 # ElevenLabs' stock voices (their ids are the same on every account).
@@ -72,8 +80,9 @@ MARA = [
     ("minute", "I heard that voice every day for six years, and I needed a minute myself."),
 ]
 
-# Who speaks in which voice, and over how rough a channel, in the game.
-CAST = {"mara": "sarah"}
+# Who speaks in which voice and model, and over how rough a channel, in the game. Changing any of these
+# drops that character's clips made otherwise (scene says how many lines then need voicing again).
+CAST = {"mara": ("valory-warm", "eleven_v4")}
 CHANNEL = "medium"
 # The pilot's name, by look ({fullname} in the story).
 NAMES = {"m": "Rasputin", "f": "Rasputina"}
@@ -91,12 +100,18 @@ LEVELS = {
 }
 
 
-def speak(key: str, voice_id: str, text: str) -> np.ndarray:
+def raw_path(voice_id: str, text: str, model: str = MODEL) -> str:
+    """Where speak() keeps a take."""
+    tag = hashlib.sha1(json.dumps([voice_id, model, SETTINGS, text]).encode()).hexdigest()[:14]
+    return os.path.join(RAW, tag + ".pcm")
+
+
+def speak(key: str, voice_id: str, text: str, model: str = MODEL) -> np.ndarray:
     """A line in this voice (float, SR), bought once and kept."""
-    tag = hashlib.sha1(json.dumps([voice_id, MODEL, SETTINGS, text]).encode()).hexdigest()[:14]
-    path = os.path.join(RAW, tag + ".pcm")
+    path = raw_path(voice_id, text, model)
+    tag = os.path.basename(path)[:-4]
     if not os.path.exists(path):
-        body = json.dumps(dict(text=text, model_id=MODEL, voice_settings=SETTINGS)).encode()
+        body = json.dumps(dict(text=text, model_id=model, voice_settings=SETTINGS)).encode()
         url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}?output_format=pcm_{SR}"
         req = urllib.request.Request(url, data=body, headers={"xi-api-key": key, "content-type": "application/json"})
         try:
@@ -108,21 +123,22 @@ def speak(key: str, voice_id: str, text: str) -> np.ndarray:
         with open(path, "wb") as f:
             f.write(data)
         with open(path[:-4] + ".json", "w") as f:
-            json.dump(dict(voice_id=voice_id, model=MODEL, settings=SETTINGS, text=text, chars=len(text),
+            json.dump(dict(voice_id=voice_id, model=model, settings=SETTINGS, text=text, chars=len(text),
                            bought=time.strftime("%Y-%m-%d"), format=f"pcm_{SR} s16le mono"), f, indent=1)
         print(f"  bought {len(text)} chars -> {tag}")
     with open(path, "rb") as f:
         return np.frombuffer(f.read(), "<i2").astype(np.float64) / 32768.0
 
 
-def speak_timed(key: str, voice_id: str, text: str, buy: bool) -> tuple[np.ndarray, list[float], list[float]] | None:
+def speak_timed(key: str, voice_id: str, text: str, buy: bool,
+                model: str = MODEL) -> tuple[np.ndarray, list[float], list[float]] | None:
     """A take in this voice (float, SR) with each character's start and end (s), bought once and kept."""
-    tag = hashlib.sha1(json.dumps(["timed", voice_id, MODEL, SETTINGS, text]).encode()).hexdigest()[:14]
+    tag = hashlib.sha1(json.dumps(["timed", voice_id, model, SETTINGS, text]).encode()).hexdigest()[:14]
     path = os.path.join(RAW, tag + ".timed.json")
     if not os.path.exists(path):
         if not buy:
             return None
-        body = json.dumps(dict(text=text, model_id=MODEL, voice_settings=SETTINGS)).encode()
+        body = json.dumps(dict(text=text, model_id=model, voice_settings=SETTINGS)).encode()
         url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/with-timestamps?output_format=pcm_{SR}"
         req = urllib.request.Request(url, data=body, headers={"xi-api-key": key, "content-type": "application/json"})
         try:
@@ -130,7 +146,7 @@ def speak_timed(key: str, voice_id: str, text: str, buy: bool) -> tuple[np.ndarr
                 data = json.loads(r.read())
         except urllib.error.HTTPError as e:
             sys.exit(f"ElevenLabs refused ({e.code}): {e.read()[:300]!r}")
-        data["_made"] = dict(voice_id=voice_id, model=MODEL, settings=SETTINGS, text=text, chars=len(text),
+        data["_made"] = dict(voice_id=voice_id, model=model, settings=SETTINGS, text=text, chars=len(text),
                              bought=time.strftime("%Y-%m-%d"), format=f"pcm_{SR} s16le mono, base64")
         os.makedirs(RAW, exist_ok=True)
         with open(path, "w") as f:
@@ -252,6 +268,37 @@ def test(key: str, ladder_voice: str, ladder_line: str) -> None:
     assert ladder_line in lines
 
 
+def beeps(n: int) -> np.ndarray:
+    """n short beeps, to mark which take follows in a comparison."""
+    t = np.arange(int(0.08 * SR)) / SR
+    one = 0.25 * np.sin(2 * np.pi * 880 * t) * np.hanning(len(t))
+    out = []
+    for _ in range(n):
+        out += [one, gap(0.07)]
+    return np.concatenate(out + [gap(0.3)])
+
+
+def ab(key: str, voice: str, buy: bool) -> None:
+    """Each test line on the full model, then on Turbo, through the same channel (and clean, for reference)."""
+    vid = VOICES[voice][0]
+    need = [(m, t) for m in (MODEL, TURBO) for _, t in MARA if not os.path.exists(raw_path(vid, t, m))]
+    credits = round(sum(len(t) * CREDITS[m] for m, t in need))
+    print(f"{voice}: {len(need)} takes to buy, about {credits} credits")
+    if need and not buy:
+        print("  (run again with --buy to buy them)")
+        return
+    radioed, clean = [], []
+    for i, (_, t) in enumerate(MARA):
+        for n, m in enumerate((MODEL, TURBO)):
+            x = speak(key, vid, t, m)
+            radioed += [beeps(n + 1), radio(x, CHANNEL, seed=300 + i), gap(0.6)]
+            clean += [beeps(n + 1), x * 0.9 / np.max(np.abs(x)), gap(0.6)]
+        radioed.append(gap(0.6))
+        clean.append(gap(0.6))
+    save(f"mara-{voice}-full-vs-turbo-{CHANNEL}", np.concatenate(radioed))
+    save(f"mara-{voice}-full-vs-turbo-clean", np.concatenate(clean))
+
+
 def story_scripts() -> list[dict]:
     """Every script the story's beats can put on the comm (tools/audio/voicelines.ts), as the game has them."""
     out = os.path.join(ROOT, ".gallery", "voicelines.mjs")
@@ -297,23 +344,38 @@ def filled(lines: list[str]) -> list[list[str]]:
 
 
 def cuts(x: np.ndarray, starts: list[float], ends: list[float], lines: list[str]) -> list[float]:
-    """Where a take moves from one comm line to the next (s): the quietest moment between the two."""
+    """
+    Where a take moves from one comm line to the next (s): the quietest moment around the timestamps' boundary,
+    no further out than the middle of the line's last word and the middle of the next line's first word (the
+    timestamps can sit a tenth of a second or more off the real pause, so the gap they give is not searched alone).
+    """
     env = np.convolve(np.abs(x), np.ones(240) / 240, "same")
     out, at = [], 0
-    for line in lines[:-1]:
-        a, b = ends[at + len(line) - 1], starts[at + len(line) + 1]
-        if b - a > 0.025:
-            i0, i1 = int(a * SR), int(b * SR)
+    for i, line in enumerate(lines[:-1]):
+        nxt = at + len(line) + 1
+        a, b = ends[at + len(line) - 1], starts[nxt]
+        last = at + line.rstrip().rfind(" ") + 1
+        lo = max((starts[last] + a) / 2, a - 0.2, 0.0)
+        first = lines[i + 1].find(" ")
+        first = nxt + (first if first > 0 else len(lines[i + 1])) - 1
+        hi = min((b + ends[first]) / 2, b + 0.2, len(x) / SR)
+        if hi - lo > 0.01:
+            i0, i1 = int(lo * SR), int(hi * SR)
             out.append((i0 + int(np.argmin(env[i0:i1]))) / SR)
         else:
             out.append((a + b) / 2)
-        at += len(line) + 1
+        at = nxt
     return out
 
 
 def scene(key: str, who: str, beats: list[str], first: int, buy: bool) -> None:
-    voice = CAST[who]
+    voice, model = CAST[who]
     vid = VOICES[voice][0]
+
+    def made(k: str) -> str:
+        """The file a comm line's clip has in this character's voice, model and channel."""
+        return f"{who}/{hashlib.sha1((vid + model + CHANNEL + k).encode()).hexdigest()[:12]}.mp3"
+
     scripts = story_scripts()
     every = takes_of(scripts, who)
     wanted = [t for t in every if not beats or t["beat"] in beats]
@@ -326,20 +388,25 @@ def scene(key: str, who: str, beats: list[str], first: int, buy: bool) -> None:
     if first:
         todo = todo[:first]
     skipped = [t for t in wanted if not filled(t["lines"])]
-    new = [lines for _, lines in todo if speak_timed(key, vid, " ".join(lines), False) is None]
+    new = [lines for _, lines in todo if speak_timed(key, vid, " ".join(lines), False, model) is None]
     chars = sum(len(" ".join(lines)) for lines in new)
-    print(f"{who} in {voice}: {len(todo)} takes ({sum(len(l) for _, l in todo)} comm lines), "
-          f"{len(new)} to buy ({chars} chars); {len(skipped)} cannot be voiced (they name the crew)")
+    print(f"{who} in {voice} on {model}: {len(todo)} takes ({sum(len(l) for _, l in todo)} comm lines), "
+          f"{len(new)} to buy ({chars} chars, about {round(chars * CREDITS.get(model, 1))} credits); "
+          f"{len(skipped)} cannot be voiced (they name the crew)")
+    mpath = os.path.join(PUBLIC, "manifest.json")
+    manifest = json.load(open(mpath, encoding="utf-8")) if os.path.exists(mpath) else {}
+    other = [k for k, v in manifest.items() if k.startswith(who + "|") and v != made(k)]
+    if other:
+        print(f"  {len(other)} of {who}'s voiced lines were made in another voice, model or channel: "
+              f"{'they will be dropped (voice them again)' if not new or buy else 'they are dropped when this runs'}")
     if new and not buy:
         print("  (run again with --buy to buy them)")
         return
 
     os.makedirs(os.path.join(PUBLIC, who), exist_ok=True)
-    mpath = os.path.join(PUBLIC, "manifest.json")
-    manifest = json.load(open(mpath, encoding="utf-8")) if os.path.exists(mpath) else {}
     reel = []
     for t, lines in todo:
-        x, starts, ends = speak_timed(key, vid, " ".join(lines), True)
+        x, starts, ends = speak_timed(key, vid, " ".join(lines), True, model)
         bounds = cuts(x, starts, ends, lines)
         y = radio(x, CHANNEL, seed=int(hashlib.sha1(" ".join(lines).encode()).hexdigest()[:8], 16))
         at = [0] + [int((b + lead(CHANNEL)) * SR) for b in bounds] + [len(y)]
@@ -351,7 +418,7 @@ def scene(key: str, who: str, beats: list[str], first: int, buy: bool) -> None:
             if i < len(lines) - 1:
                 piece[-fade:] *= np.linspace(1, 0, fade)
             k = f"{who}|{line}"
-            name = f"{who}/{hashlib.sha1((vid + CHANNEL + k).encode()).hexdigest()[:12]}.mp3"
+            name = made(k)
             wav = os.path.join(TEST, "piece.wav")
             os.makedirs(TEST, exist_ok=True)
             sf.write(wav, piece, SR, subtype="PCM_16")
@@ -361,9 +428,10 @@ def scene(key: str, who: str, beats: list[str], first: int, buy: bool) -> None:
             reel += [piece, gap(0.5)]
         os.remove(wav)
 
-    # Lines whose words have changed since they were voiced are dropped, and so are files nothing lists.
+    # Lines whose words have changed since they were voiced are dropped, and so are clips in another voice, model
+    # or channel (one character never speaks in two voices), and files nothing lists.
     live = {f"{who}|{line}" for t in every for lines in filled(t["lines"]) for line in lines}
-    manifest = {k: v for k, v in manifest.items() if not k.startswith(who + "|") or k in live}
+    manifest = {k: v for k, v in manifest.items() if not k.startswith(who + "|") or (k in live and v == made(k))}
     with open(mpath, "w", encoding="utf-8", newline="\n") as f:
         json.dump(dict(sorted(manifest.items())), f, indent=1, ensure_ascii=False)
         f.write("\n")
@@ -378,7 +446,8 @@ def scene(key: str, who: str, beats: list[str], first: int, buy: bool) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["test", "scene"])
+    ap.add_argument("what", choices=["test", "scene", "ab"])
+    ap.add_argument("--voice", default="valory-warm", choices=list(VOICES), help="for ab")
     ap.add_argument("--ladder-voice", default="sarah", choices=list(VOICES))
     ap.add_argument("--ladder-line", default="lantern", choices=[k for k, _ in MARA])
     ap.add_argument("--who", default="mara", choices=list(CAST))
@@ -391,6 +460,8 @@ def main() -> None:
         sys.exit("ELEVENLABS_API_KEY is not set")
     if a.what == "test":
         test(key, a.ladder_voice, a.ladder_line)
+    elif a.what == "ab":
+        ab(key, a.voice, a.buy)
     else:
         scene(key, a.who, a.beats, a.first, a.buy)
 

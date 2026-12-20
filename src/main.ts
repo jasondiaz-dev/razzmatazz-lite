@@ -35,7 +35,7 @@ import { drawWarp } from './render/warp';
 import { SunFx } from './render/sun';
 import { sfx, sound } from './audio/sound';
 import { BPM, lookAhead, music, type Song } from './audio/music';
-import { followVoice, voiceNow } from './audio/voice';
+import { followVoice, stopVoice, voiceNow } from './audio/voice';
 import { setWorldBeat } from './render/worldBeat';
 import { Intro } from './ui/intro';
 import { GameMenu, type MenuAction } from './ui/gameMenu';
@@ -650,6 +650,8 @@ async function boot(): Promise<void> {
     music.want('title');
     // (The title's screens return before the frame's sound section: a pause menu or the map that muffled the music would keep it so.)
     music.muffle(false);
+    // (And a line being spoken over the comm stops: the voice hook is in that sound section too.)
+    stopVoice();
     if (!intro.active || intro.stage === 'leave') intro.restart(bar);
     titleMenu.reset();
     if (why) titleMenu.notice(why);

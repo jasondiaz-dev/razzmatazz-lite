@@ -29,6 +29,8 @@ const takes = new Map<string, Promise<AudioBuffer | null>>();
 let key = '';
 let since = 0;
 let tried = false;
+/** The line whose recording is on its way (fetched, decoding): its portrait already keeps the babble quiet. */
+let pending = '';
 let now: { key: string; text: string; src: AudioBufferSourceNode; g: GainNode; meter: AnalyserNode } | null = null;
 const wave = new Float32Array(512);
 
@@ -91,16 +93,30 @@ export function followVoice(who: string, text: string): void {
     key = k;
     since = performance.now();
     tried = false;
+    pending = '';
   }
+  // Effects switched off or turned right down mid-line: the voice goes, and the music's dip with it.
+  if (now && (sound.muted || sound.level <= 0)) stop();
   // (Until the manifest has arrived, a line keeps waiting, up to LATE.)
   if (!k || tried || !manifest) return;
   tried = true;
   const file = manifest[k], ac = sound.context, out = sound.speech;
   // (Effects switched off or turned right down: no voice, and no dip in the music for one.)
   if (!file || !ac || !out || sound.muted || sound.level <= 0) return;
+  pending = text;
   void take(file, ac).then((buf) => {
-    if (buf && key === k && !now && performance.now() - since < LATE * 1000) play(buf, k, text, ac, out);
+    if (key !== k) return;
+    pending = '';
+    if (buf && !now && performance.now() - since < LATE * 1000) play(buf, k, text, ac, out);
   });
+}
+
+/** Silence the comm at once and forget its line (leaving the game for the title: the frame's voice hook stops running). */
+export function stopVoice(): void {
+  stop();
+  key = '';
+  tried = false;
+  pending = '';
 }
 
 /** Debug (window.razz.voice()): the line being spoken aloud ('' when none), and how loud it is right now. */
@@ -110,10 +126,12 @@ export function voiceNow(): { line: string; level: number } {
 
 /**
  * How open the speaker's mouth is (0..1) while the recording of `text` plays, from how loud it is right now;
- * -1 when that line is not being spoken aloud (the portrait then lip-syncs to the typing, with the babble).
+ * 0 while its recording is still on its way; -1 when that line is not being spoken aloud (the portrait then
+ * lip-syncs to the typing, with the babble).
  */
 export function voiceMouth(text: string): number {
-  if (!now || !text || now.text !== text) return -1;
+  if (!now) return text && text === pending && performance.now() - since < LATE * 1000 ? 0 : -1;
+  if (!text || now.text !== text) return -1;
   now.meter.getFloatTimeDomainData(wave);
   let s = 0;
   for (let i = 0; i < wave.length; i++) s += wave[i] * wave[i];
