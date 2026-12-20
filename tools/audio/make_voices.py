@@ -82,7 +82,7 @@ MARA = [
 
 # Who speaks in which voice and model, and over how rough a channel, in the game. Changing any of these
 # drops that character's clips made otherwise (scene says how many lines then need voicing again).
-CAST = {"mara": ("valory-warm", "eleven_v4")}
+CAST = {"mara": ("valory-warm", TURBO)}
 CHANNEL = "medium"
 # The pilot's name, by look ({fullname} in the story).
 NAMES = {"m": "Rasputin", "f": "Rasputina"}
