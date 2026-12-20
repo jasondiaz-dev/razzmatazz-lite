@@ -25,3 +25,4 @@ dist/
 
 # Trailer captures and renders (tools/trailer)
 clips/
+/tools/audio/voices/
