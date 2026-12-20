@@ -1450,13 +1450,17 @@ export class DockMenu {
 // Story comms + objective
 // --------------------------------------------------------------------------------------------
 
+export function commTextShown(subtitles: boolean | undefined, covered: boolean): boolean {
+  return subtitles === true || !covered;
+}
+
 /**
  * Where the comms panel sits (along the bottom, so it doesn't cover the view), or null. `cockpit`: in first person
  * the speaker's face is on the dash's COM screen (ui/cockpit/screens.ts), so the panel is the words alone, in the
  * gap the dash's screens leave between them (where they were last drawn: cockpit/pages.ts dash.rects); where that
  * gap is too narrow for it, as wide as before but above the screens' tops.
  */
-export function commsRect(fb: FrameBuffer, world: World, cockpit = false, shout: { text: string } | null = null, rows = 0): { x: number; y: number; w: number; h: number; lines: string[]; tx: number; textTop: number } | null {
+export function commsRect(fb: FrameBuffer, world: World, cockpit = false, shout: { text: string } | null = null, rows = 0, hide = false): { x: number; y: number; w: number; h: number; lines: string[]; tx: number; textTop: number } | null {
   const story = world.story;
   // (An enemy pilot's shout takes the same place, one line, no replies: game/juice.ts.)
   if (!shout && (!CONTACTS[story.speaker] || story.line < 0)) return null;
@@ -1472,13 +1476,17 @@ export function commsRect(fb: FrameBuffer, world: World, cockpit = false, shout:
     }
   }
   const inGap = cockpit && x1 - x0 >= COMMS_MIN;
-  const pw = !cockpit ? Math.min(W - 8, 340) : inGap ? Math.min(340, x1 - x0) : Math.min(W - 8, Math.max(COMMS_MIN, Math.round(W * 0.44)));
+  const full = !cockpit ? Math.min(W - 8, 340) : inGap ? Math.min(340, x1 - x0) : Math.min(W - 8, Math.max(COMMS_MIN, Math.round(W * 0.44)));
   const tx = cockpit ? 5 : PW + 10;
-  const lines = wrap(shout ? shout.text : story.text, pw - tx - 6);
+  // The words hidden (a voiced line, subtitles off) and no replies to pick: a card just wide enough for the face, the
+  // name (and a recording's tag) and the ENTER prompt.
+  const card = hide && !shout && !story.choosing;
+  const pw = card ? Math.min(full, tx + Math.max(textWidth(CONTACTS[story.speaker].name) + (story.recording ? REC_TAG_W + 5 : 0), 36) + 8) : full;
+  const lines = hide && !shout ? [] : wrap(shout ? shout.text : story.text, pw - tx - 6);
   // (Reply rows: the story's choices, or `rows` under a shout's line: a friendly ship's hail over a stray shot.)
   const nOpts = shout ? rows : story.choosing ? story.choices.length : 0;
   // What the pilot just said goes above the contact's answer.
-  const textTop = 12 + (!shout && story.replying && story.said ? 7 : 0);
+  const textTop = 12 + (!hide && !shout && story.replying && story.said ? 7 : 0);
   const h = Math.max(cockpit ? 20 : PH + 8, textTop + lines.length * 7 + 11 + (nOpts ? nOpts * 9 + 5 : 0));
   const x = inGap ? x0 + Math.floor((x1 - x0 - pw) / 2) : Math.floor((W - pw) / 2);
   const y = cockpit && !inGap && top < H ? Math.max(2, top - h - 2) : H - h - 3;
@@ -1567,18 +1575,16 @@ export function drawStrayHail(fb: FrameBuffer, world: World, me: Pilot, dt: numb
   if (textWidth(hint) <= rect.w - 12) text(fb, hint, rect.x + rect.w - 6 - textWidth(hint), rect.y + rect.h - 9, DIM);
 }
 
-export function drawComms(fb: FrameBuffer, world: World, time: number, dt: number, cockpit = false): void {
+export function drawComms(fb: FrameBuffer, world: World, time: number, dt: number, cockpit = false, hide = false): void {
   const story = world.story;
   const speaker = story.speaker;
-  const rect = commsRect(fb, world, cockpit);
+  const rect = commsRect(fb, world, cockpit, null, 0, hide);
   if (!rect) return;
   const contact = CONTACTS[speaker];
   const full = story.text;
-  const shown = full.slice(0, Math.floor(story.chars));
   const { lines, tx, textTop } = rect;
   const choosing = story.choosing;
   const opts = choosing ? story.choices : [];
-  const saidRow = story.replying && story.said ? 7 : 0;
   const pw = rect.w, ph = rect.h, px = rect.x, py = rect.y;
   const col = hex(contact.color);
   fillRect(fb, px, py, pw, ph, hex(0x0c0e18));
@@ -1594,9 +1600,9 @@ export function drawComms(fb: FrameBuffer, world: World, time: number, dt: numbe
   // A recording says so, beside the name (the status mark below gives way if the two do not both fit).
   const tagX = px + tx + textWidth(contact.name) + 5, recTag = story.recording && tagX + REC_TAG_W <= px + pw - 4;
   if (recTag) drawRecTag(fb, tagX, py + 3);
-  if (saidRow) text(fb, `YOU: ${story.said}`, px + tx, py + 12, GOLD);
+  if (!hide && story.replying && story.said) text(fb, `YOU: ${story.said}`, px + tx, py + 12, GOLD);
   // Typewriter text, wrapped exactly like the full line so words don't jump.
-  let left = shown.length;
+  let left = Math.floor(story.chars);
   lines.forEach((l, i) => {
     const part = l.slice(0, Math.max(0, left));
     left -= l.length + 1;

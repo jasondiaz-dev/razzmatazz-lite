@@ -815,6 +815,7 @@ function pageCom(L: Look, v: CockpitView, cx: number, cy: number, cw: number, ch
     const a = talking ? Math.sin(i * 0.9 + T * 23) * Math.sin(i * 0.23 - T * 5) * 2.5 : 0;
     put(tx + i, wy + Math.round(a), talking ? L.ink : L.faint);
   }
+  if (c.hide) { X0 = savedX0; return; }
   // The line so far, wrapped; the last rows that fit.
   const cols = Math.max(4, Math.floor((ww + 1) / 4)), shown = Math.min(c.text.length, Math.floor(c.chars));
   const rows = Math.max(1, Math.floor((cy + ch - (wy + 4)) / 6));

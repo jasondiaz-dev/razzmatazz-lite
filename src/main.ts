@@ -35,7 +35,7 @@ import { drawWarp } from './render/warp';
 import { SunFx } from './render/sun';
 import { sfx, sound } from './audio/sound';
 import { BPM, lookAhead, music, type Song } from './audio/music';
-import { followVoice, stopVoice, voiceNow } from './audio/voice';
+import { followVoice, preloadVoices, skipVoice, stopVoice, voiceCovers, voiceNow, voiceProgress } from './audio/voice';
 import { setWorldBeat } from './render/worldBeat';
 import { Intro } from './ui/intro';
 import { GameMenu, type MenuAction } from './ui/gameMenu';
@@ -90,14 +90,14 @@ import { chatVisible, drawChat } from './ui/chat';
 import { drawCommandConfirm } from './ui/commandConfirm';
 import {
   DockMenu, dockPadExtras, dockPointer, beginUi, drawComms, drawShout, drawStrayHail, strayRect, STRAY_ARM, drawCursor, drawJumpCharge, drawJumpMenu, drawObjective, drawPrompt,
-  drawSectorTitle, drawShipBars, drawTarget, drawTeammates, drawWarpStatus, hitAt, hitRects, commsRect, setHitSlop, type Pointer,
+  drawSectorTitle, drawShipBars, drawTarget, drawTeammates, drawWarpStatus, hitAt, hitRects, commsRect, commTextShown, setHitSlop, type Pointer,
 } from './ui/menus';
 import { PAL, hex, mix } from './render/color';
 import { BAYER4, lerp } from './core/math';
 import { Journal } from './ui/journal';
 import { SectorMap } from './ui/map';
 import { jobPos } from './game/quests';
-import type { Controls } from './game/pilot';
+import type { Controls, Pilot } from './game/pilot';
 import { makeCode, normaliseCode } from './net/code';
 import { host as openHost, join as joinHost, type TransportKind } from './net/transport';
 import { GuestSession, HostSession } from './net/session';
@@ -245,6 +245,7 @@ interface SectorGfx {
 }
 
 async function boot(): Promise<void> {
+  preloadVoices();
   // Crashes in the hosted game are reported to its server (net/pulse.ts).
   watchErrors();
   resize();
@@ -435,6 +436,8 @@ async function boot(): Promise<void> {
     vibrateToggle: () => { prefs.vibrate = prefs.vibrate === false; buzz.on = prefs.vibrate; savePrefs(prefs); },
     dashManual: () => prefs.dashManual === true,
     dashManualToggle: () => { prefs.dashManual = prefs.dashManual !== true; savePrefs(prefs); },
+    subtitles: () => prefs.subtitles === true,
+    subtitlesToggle: () => { prefs.subtitles = prefs.subtitles !== true; savePrefs(prefs); },
     controls: () => PREF_NAMES[prefs.controls],
     controlsStep: (d: number) => { const i = PREF_ORDER.indexOf(prefs.controls); prefs.controls = PREF_ORDER[(i + d + PREF_ORDER.length) % PREF_ORDER.length]; savePrefs(prefs); },
     lefty: () => prefs.lefty, leftyToggle: () => { prefs.lefty = !prefs.lefty; savePrefs(prefs); },
@@ -971,10 +974,19 @@ async function boot(): Promise<void> {
     voice: voiceNow,
   };
 
+  function storyNext(me: Pilot): void {
+    const story = world.story;
+    if (!commTextShown(prefs.subtitles, voiceCovers(story.speaker, story.text)) && story.chars < story.text.length) {
+      skipVoice();
+      story.chars = story.text.length;
+    }
+    world.storyNext(me);
+  }
+
   /** What the cockpit or bridge instruments show this frame (ui/cockpit/feed.ts: one view, kept and filled). */
   const feed = new CockpitFeed();
   const cvHead = { x: 0, y: 0, z: 0, fov: 0, sun: 0, bow: false };
-  function cockpitView(time: number, dt: number, beat: number, special: HudState['special']): CockpitView {
+  function cockpitView(time: number, dt: number, beat: number, special: HudState['special'], hideComm: boolean): CockpitView {
     const me = world.local, pl = me.crewOf ?? me.ship;
     // From the seat: where the head is, so the window frame is drawn in depth, and which side the sun lights it from.
     let head: CockpitView['head'];
@@ -994,7 +1006,7 @@ async function boot(): Promise<void> {
       feed.shout = { text: STRAY_LINE, name: hs.label, color: RACES[hs.race].color, race: hs.race };
       feed.shoutAge = world.time - hailing.t;
     }
-    const v = feed.fill(world, me, pl, time, dt, beat, prefs.worldPulse !== false, auto, blipColor, special, cockpitMap, head, world.time - missionFrom);
+    const v = feed.fill(world, me, pl, time, dt, beat, prefs.worldPulse !== false, auto, blipColor, special, cockpitMap, head, world.time - missionFrom, hideComm);
     // The missile warning sounds as the first one comes in.
     const inc = v.incoming?.n ?? 0;
     if (inc > feed.incomingWas && feed.incomingWas === 0 && dt > 0) sfx('missileWarn');
@@ -1383,7 +1395,7 @@ async function boot(): Promise<void> {
         story.choiceSel = r.sel;
         if (r.go) world.storyPick(me, r.sel);
       } else if (story.talking) {
-        if (input.pressed('Enter') || input.pressed('Space') || clicked === 'comms') world.storyNext(me);
+        if (input.pressed('Enter') || input.pressed('Space') || clicked === 'comms') storyNext(me);
       } else if (menu.handle(input, world, base, ptr, clicked)) {
         // LAUNCH: Razz walks out and climbs aboard, then the ship lifts off. The walk ends dark,
         // so space comes back through the quick dissolve (a planet's clouds follow it).
@@ -1461,7 +1473,7 @@ async function boot(): Promise<void> {
       if (input.pressed('KeyM')) world.toggleNav(me);
       if (input.pressed('Enter') || clicked === 'comms') {
         // (Picked already, the party's count still to come: ENTER is the flight's again.)
-        if (world.story.talking && !world.story.choosing) world.storyNext(me);
+        if (world.story.talking && !world.story.choosing) storyNext(me);
         else if (me.gatePrompt) world.requestJump(me);
         // Aboard a friend's warship Enter launches; alongside one with a seat free it joins her crew (a guest asks the host).
         else if (me.crewOf) world.leaveCrew(me);
@@ -1763,7 +1775,13 @@ async function boot(): Promise<void> {
     sound.engine(flying ? p.throttle : -1, p.length);
     sound.ambience(me.boarding ? 'ship' : me.docked ? (menu.view === 'bar' ? 'bar' : 'port') : 'space');
     // A main character's recorded line is spoken over the comm as it comes up (audio/voice.ts).
-    followVoice(world.story.line >= 0 ? world.story.speaker : '', world.story.text);
+    followVoice(story.line >= 0 ? story.speaker : '', story.text, story.serial);
+    const hideComm = !commTextShown(prefs.subtitles, voiceCovers(story.speaker, story.text));
+    if (hideComm) {
+      const progress = voiceProgress(story.text);
+      // Rounding up must not give the last character to a take that is still playing.
+      story.chars = Math.min(story.chars, Math.ceil(progress * story.text.length), story.text.length - (progress < 1 ? 1 : 0));
+    }
     // The music follows the scene: a boarded warship, the bar, a port, a fight, or open space.
     // Danger is an enemy with the pilot as its target close by, or a hit in the last second.
     let threat = p.alive && p.hitT < 1;
@@ -1879,7 +1897,7 @@ async function boot(): Promise<void> {
       beginUi(ptr);
       if (walk) walk.draw(fb, stacks);
       else menu.draw(fb, world, me.docked, stacks, dtRaw, story.talking);
-      drawComms(fb, world, performance.now() / 1000, dtRaw);
+      drawComms(fb, world, performance.now() / 1000, dtRaw, false, hideComm);
       if (!journal.open && !pausedMenu) drawChat(fb, world, chat);
       if (journal.open) journal.draw(fb, world, dtRaw);
       // (Under the pause menu the system pointer is the cursor.)
@@ -2212,7 +2230,7 @@ async function boot(): Promise<void> {
     const shoutNow = me.docked ? null : juice.shouts.get(performance.now(), storyBusy(world));
     // (A friendly ship's hail over a stray shot takes that place before a shout, never before the story: drawStrayHail.)
     const strayUp = !me.docked && me.strayHail !== null && !storyBusy(world) && !world.jump.menu && !me.warp.menu;
-    const comms = strayUp ? strayRect(fb, world, me, commsCockpit) : commsRect(fb, world, commsCockpit, shoutNow);
+    const comms = strayUp ? strayRect(fb, world, me, commsCockpit) : commsRect(fb, world, commsCockpit, shoutNow, 0, hideComm);
     /** By touch the context button does the prompt: its line names the action without the key. */
     // (By touch the context button says it; by pad the prompt's button is drawn: ui/prompts.ts.)
     const say = (line: string): string => (touchLive ? line.replace(/^ENTER - /, '') : keys(line, 'flight'));
@@ -2381,7 +2399,7 @@ async function boot(): Promise<void> {
         cockpitMap = { img: gfx.minimap, size: MINI, px: p.x * mm, py: MINI - p.y * mm, blips };
         // Put the shield ripple behind the cockpit frame.
         drawGlassRipple(fb, cam, stacks, world.shields, pl, world.time);
-        const view = cockpitView(t, dt, beatsNow, hud.special);
+        const view = cockpitView(t, dt, beatsNow, hud.special, hideComm);
         const fade = Math.min(1, (fpw - 0.55) / 0.35);
         const design = cockpitDesign(pl.race, pl.cls);
         if (design) {
@@ -2404,7 +2422,7 @@ async function boot(): Promise<void> {
     if (!me.docked) {
       if (!world.combatTest) drawObjective(fb, world, cam, t);
       if (world.multiplayer && flightPanels) drawTeammates(fb, world, cam);
-      drawComms(fb, world, t, dtRaw, dash.rects[6] > 0);
+      drawComms(fb, world, t, dtRaw, dash.rects[6] > 0, hideComm);
       if (strayUp) drawStrayHail(fb, world, me, dtRaw, dash.rects[6] > 0);
       else if (shoutNow) drawShout(fb, world, shoutNow, performance.now(), dtRaw, dash.rects[6] > 0);
       if (sim) drawSimHud(fb, sim, t, !pausedMenu, touchLive ? 12 : 0);
@@ -2460,7 +2478,7 @@ async function boot(): Promise<void> {
       }
     } else {
       menu.draw(fb, world, me.docked, stacks, dtRaw, story.talking);
-      drawComms(fb, world, t, dtRaw);
+      drawComms(fb, world, t, dtRaw, false, hideComm);
       if (!journal.open && !pausedMenu) drawChat(fb, world, chat);
     }
     if (journal.open) journal.draw(fb, world, dtRaw);

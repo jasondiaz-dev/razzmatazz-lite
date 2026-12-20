@@ -90,17 +90,18 @@ export class Flick {
 
 export type ControlsPref = 'auto' | 'touch' | 'keyboard';
 /** `dof`: the depth-of-field blur when zoomed in (unset = on, except by touch). `freeCam`: on a desktop, dragging with the right mouse button swings the camera round the ship. */
-export interface ControlPrefs { controls: ControlsPref; lefty: boolean; freeCam?: boolean; dof?: boolean; worldPulse?: boolean; /** OPTIONS > DISPLAY > SCREEN SHAKE (missing: off: some pilots do not like it). */ shake?: boolean; /** OPTIONS > VIBRATION, on a touch screen (missing: on). */ vibrate?: boolean; /** The cockpit's screens turn only by hand (docs/dashboards.md). */ dashManual?: boolean; /** The difficulty a new game starts at (difficulty.ts; missing: NORMAL). */ difficulty?: number; /** OPTIONS > CONTROLLER (core/gamepad.ts). */ pad?: PadSettings }
+export interface ControlPrefs { controls: ControlsPref; lefty: boolean; freeCam?: boolean; dof?: boolean; worldPulse?: boolean; /** OPTIONS > DISPLAY > SCREEN SHAKE (missing: off: some pilots do not like it). */ shake?: boolean; /** OPTIONS > DISPLAY > SUBTITLES (missing: off). */ subtitles?: boolean; /** OPTIONS > VIBRATION, on a touch screen (missing: on). */ vibrate?: boolean; /** The cockpit's screens turn only by hand (docs/dashboards.md). */ dashManual?: boolean; /** The difficulty a new game starts at (difficulty.ts; missing: NORMAL). */ difficulty?: number; /** OPTIONS > CONTROLLER (core/gamepad.ts). */ pad?: PadSettings }
 const PREFS_KEY = 'razz.controls';
 
 export function loadPrefs(): ControlPrefs {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<ControlPrefs>;
-    return { controls: p.controls === 'touch' || p.controls === 'keyboard' ? p.controls : 'auto', lefty: p.lefty === true, ...(p.freeCam ? { freeCam: true } : {}), ...(typeof p.dof === 'boolean' ? { dof: p.dof } : {}), ...(typeof p.worldPulse === 'boolean' ? { worldPulse: p.worldPulse } : {}), ...(p.shake === true ? { shake: true } : {}), ...(p.vibrate === false ? { vibrate: false } : {}), ...(p.dashManual === true ? { dashManual: true } : {}), ...(typeof p.difficulty === 'number' ? { difficulty: p.difficulty } : {}), ...(p.pad ? { pad: cleanPad(p.pad) } : {}) };
+    return { controls: p.controls === 'touch' || p.controls === 'keyboard' ? p.controls : 'auto', lefty: p.lefty === true, ...(p.freeCam ? { freeCam: true } : {}), ...(typeof p.dof === 'boolean' ? { dof: p.dof } : {}), ...(typeof p.worldPulse === 'boolean' ? { worldPulse: p.worldPulse } : {}), ...(p.shake === true ? { shake: true } : {}), ...(p.subtitles === true ? { subtitles: true } : {}), ...(p.vibrate === false ? { vibrate: false } : {}), ...(p.dashManual === true ? { dashManual: true } : {}), ...(typeof p.difficulty === 'number' ? { difficulty: p.difficulty } : {}), ...(p.pad ? { pad: cleanPad(p.pad) } : {}) };
   } catch { return { controls: 'auto', lefty: false }; }
 }
 export function savePrefs(p: ControlPrefs): void {
-  try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* private window: forget it */ }
+  const { subtitles, ...prefs } = p;
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs, ...(subtitles === true ? { subtitles: true } : {}) })); } catch { /* private window: forget it */ }
 }
 export const PREF_NAMES: Record<ControlsPref, string> = { auto: 'AUTO', touch: 'TOUCH', keyboard: 'KEYBOARD' };
 export const PREF_ORDER: ControlsPref[] = ['auto', 'touch', 'keyboard'];

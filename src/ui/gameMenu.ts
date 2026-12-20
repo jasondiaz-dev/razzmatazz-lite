@@ -124,6 +124,8 @@ export interface MenuOptions {
   /** OPTIONS > DISPLAY > COCKPIT SCREENS: they turn only by hand (docs/dashboards.md). */
   dashManual?(): boolean;
   dashManualToggle?(): void;
+  subtitles?(): boolean;
+  subtitlesToggle?(): void;
   /** RAZZ (in a game, not on the title): the look and the skin tone, changed on the spot and saved with the pilot. */
   razzLook(): 'm' | 'f';
   razzLookToggle(): void;
@@ -400,6 +402,7 @@ export class GameMenu {
         // (Phones and tablets: the buzz in the hand. Others have no motor to ask.)
         ...(this.touch ? [{ id: 'vibrate', label: 'VIBRATION', value: this.opts.vibrate?.() !== false ? 'ON' : 'OFF', detail: 'SHORT BUZZES ON HITS, KILLS AND LANDINGS' }] : []),
         { id: 'dashpages', label: 'COCKPIT SCREENS', value: this.opts.dashManual?.() ? 'MANUAL' : 'AUTO', detail: this.opts.dashManual?.() ? 'THE SCREENS TURN ONLY BY HAND: Q AND E, A RIGHT CLICK OR A TAP' : 'THE SCREENS TURN BY THEMSELVES TO A LOCK, A HARD HIT OR A CALL' },
+        { id: 'subtitles', label: 'SUBTITLES', value: this.opts.subtitles?.() ? 'ON' : 'OFF', detail: 'SHOW THE WORDS OF VOICED COMM LINES. LINES WITH NO VOICE ALWAYS SHOW THEIRS.' },
         // (A mouse's: on a touch screen two fingers already turn the view.)
         ...(this.touch ? [] : [{ id: 'freecam', label: 'FREE CAMERA', value: this.opts.freeCam() ? 'ON' : 'OFF', detail: 'RIGHT MOUSE DRAG SWINGS THE VIEW - MIDDLE BUTTON TARGETS' }]),
         { id: 'back', label: 'BACK' },
@@ -653,6 +656,7 @@ export class GameMenu {
         else if (it.id === 'shake') this.opts.shakeToggle?.();
         else if (it.id === 'vibrate') this.opts.vibrateToggle?.();
         else if (it.id === 'dashpages') this.opts.dashManualToggle?.();
+        else if (it.id === 'subtitles') this.opts.subtitlesToggle?.();
         else if (it.id === 'freecam') this.opts.freeCamToggle();
         else if (it.id === 'controls') this.opts.controlsStep(d);
         else if (it.id === 'hand') this.opts.leftyToggle();

@@ -41,7 +41,7 @@ export class CockpitFeed {
   private nearest = { b: 0, d: 0 };
   private mounts: { battery: number; reload: number; colour: number; down: boolean }[] = [];
   private wing = { out: 0, size: 0, cd: 0, down: false };
-  private comm = { face: '', name: '', color: 0, text: '', chars: 0, rec: false };
+  private comm = { face: '', name: '', color: 0, text: '', chars: 0, rec: false, hide: false };
   /** The enemy pilot shouting now (main.ts sets both each frame; null: none) and how long ago it began (s). */
   shout: { text: string; name: string; color: number; race: number } | null = null;
   shoutAge = 0;
@@ -66,7 +66,7 @@ export class CockpitFeed {
    * `mission`: seconds since she left port.
    */
   fill(world: World, me: Pilot, pl: Ship, time: number, dt: number, beat: number, pulse: boolean, auto: boolean, col: FeedColors,
-    special: CockpitView['special'], map: CockpitView['map'], head: CockpitView['head'], mission = 0): CockpitView {
+    special: CockpitView['special'], map: CockpitView['map'], head: CockpitView['head'], mission = 0, hideComm = false): CockpitView {
     const v = this.v;
     // (Not filled for a while, the cockpit was not looked at: the last frame's target and range are not this one's.)
     if (time - this.filledAt > 0.25 || time < this.filledAt) this.lastRef = null;
@@ -198,7 +198,7 @@ export class CockpitFeed {
     } else v.wing = null;
 
     // The comm: the story's contact speaking; else a teammate's line; else a hostile's hail.
-    v.comm = this.commLine(world, me);
+    v.comm = this.commLine(world, me, hideComm);
     v.feed = me.messages;
     // The hold and where the tracked job goes.
     if (me.tracked !== this.destOf || time - this.destAt > 1 || time < this.destAt) {
@@ -257,12 +257,14 @@ export class CockpitFeed {
     }
   }
 
-  private commLine(world: World, me: Pilot): CockpitView['comm'] {
+  private commLine(world: World, me: Pilot, hide: boolean): CockpitView['comm'] {
     const c = this.comm, story = world.story, who = CONTACTS[story.speaker];
     if (who && story.line >= 0 && story.text) {
+      c.hide = hide;
       c.face = story.speaker; c.name = who.name; c.color = hex(who.color); c.text = story.text; c.chars = story.chars; c.rec = story.recording;
       return c;
     }
+    c.hide = false;
     // An enemy pilot's shout (game/juice.ts): the speaker's race face on the COM screen. Story is above it, chat and calls below.
     const sh = this.shout;
     if (sh) {

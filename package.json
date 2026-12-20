@@ -24,6 +24,7 @@
     "gallery:walk": "rolldown tools/gallery/walk.ts --file .gallery/walk.mjs --platform node && node .gallery/walk.mjs",
     "gallery:opening": "rolldown tools/gallery/opening.ts --file .gallery/opening.mjs --platform node && node .gallery/opening.mjs",
     "balance": "rolldown tools/balance/sim.ts --file .gallery/balance.mjs --platform node && node .gallery/balance.mjs",
+    "test:subtitles": "rolldown tools/subtitles/test.ts --file .gallery/subtitles.mjs --platform node && node .gallery/subtitles.mjs",
     "test:story": "rolldown tools/story/routes.ts --file .gallery/routes.mjs --platform node && node .gallery/routes.mjs && rolldown tools/story/world.ts --file .gallery/storyworld.mjs --platform node && node .gallery/storyworld.mjs && rolldown tools/story/razz.ts --file .gallery/storyrazz.mjs --platform node && node .gallery/storyrazz.mjs",
     "test:tutorial": "rolldown tools/story/tutorial.ts --file .gallery/tutorial.mjs --platform node && node .gallery/tutorial.mjs",
     "test:changelog": "rolldown tools/changelog/test.ts --file .gallery/changelog.mjs --platform node && node .gallery/changelog.mjs",
