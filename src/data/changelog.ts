@@ -29,7 +29,15 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-20',
+    name: 'Voices, fixed',
+    fixed: [
+      'A spoken line no longer ends with a squeak of the old made-up babble.',
+    ],
+  },
+  {
+    date: '2026-12-20',
     name: 'Voices',
+    build: 'DISagkAj',
     added: [
       'The cast now speaks: every comm line is said aloud, over a crackly old radio channel.',
       'Razz has a voice for each look you can pick at the start.',

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { setImmediate } from 'node:timers/promises';
 import { sound } from '../../src/audio/sound';
-import { followVoice, preloadVoices, skipVoice, stopVoice, voiceKey, voiceProgress, voiceSaid, voiceSpeaker } from '../../src/audio/voice';
+import { followVoice, preloadVoices, skipVoice, stopVoice, voiceKey, voiceMouth, voiceProgress, voiceSaid, voiceSpeaker } from '../../src/audio/voice';
 import { Opening } from '../../src/ui/opening';
 
 const enter = { pressed: (code: string) => code === 'Enter' };
@@ -112,6 +112,8 @@ assert.equal(opening.waiting, false);
 opening.handle(enter, null, false);
 assert.equal(stopped, 1);
 assert.equal(voiceProgress(text), 1);
+// Said (or skipped), the line is still a voiced one: the mouth rests and the typewriter's babble keeps quiet.
+assert.equal(voiceMouth(text), 0);
 assert.equal(opening.serial, serial);
 assert.equal(opening.waiting, true);
 // Said (skipped here): the call moves on by itself, after a breath rather than at once.
@@ -130,6 +132,8 @@ assert.equal(voiceSaid(next.text), false);
 const nextSerial = opening.serial;
 skipVoice();
 muted = true;
+// With the sound off the words come back, and with them the babble.
+assert.equal(voiceMouth(next.text), -1);
 await new Promise((done) => setTimeout(done, 1300));
 opening.update(20);
 opening.moveOnSaid();

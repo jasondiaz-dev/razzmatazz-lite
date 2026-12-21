@@ -187,11 +187,11 @@ export function voiceNow(): { line: string; level: number } {
 
 /**
  * How open the speaker's mouth is (0..1) while the recording of `text` plays, from how loud it is right now;
- * 0 while its recording is still on its way; -1 when that line is not being spoken aloud (the portrait then
- * lip-syncs to the typing, with the babble).
+ * 0 while its recording is still on its way, and once it has been said (or skipped) while the line stays up;
+ * -1 when that line is not spoken aloud (the portrait then lip-syncs to the typing, with the babble).
  */
 export function voiceMouth(text: string): number {
-  if (!now) return line?.text === text && line.state === 'loading' && covered(line) ? 0 : -1;
+  if (!now) return line?.text === text && covered(line) ? 0 : -1;
   if (!text || now.text !== text) return -1;
   now.meter.getFloatTimeDomainData(wave);
   let s = 0;
