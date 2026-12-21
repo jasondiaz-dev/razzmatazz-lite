@@ -28,8 +28,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-20',
+    name: 'Voices',
+    added: [
+      'The cast now speaks: every comm line is said aloud, over a crackly old radio channel.',
+      'Razz has a voice for each look you can pick at the start.',
+      'OPTIONS > DISPLAY > SUBTITLES shows the words as well. It starts off, so a voiced line shows just the face and name.',
+    ],
+    changed: [
+      'A line said aloud moves on by itself after a breath. ENTER still skips ahead.',
+      'Lines with no voice, or with the sound off, still show their words and wait for ENTER.',
+    ],
+  },
+  {
     date: '2026-12-17',
     name: 'Friendly fire',
+    build: 'D4TH_9f7',
     changed: [
       'Your shots no longer hurt friendly merchants or patrols by accident: they fly straight through to what is behind.',
       'A ship you hit by mistake hails you: WATCH YOUR FIRE. Answer OH, I AM SORRY, or say nothing, and no standing is lost.',
