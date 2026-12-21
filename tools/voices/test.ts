@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { setImmediate } from 'node:timers/promises';
 import { sound } from '../../src/audio/sound';
-import { followVoice, preloadVoices, stopVoice, voiceKey, voiceProgress, voiceSpeaker } from '../../src/audio/voice';
+import { followVoice, preloadVoices, skipVoice, stopVoice, voiceKey, voiceProgress, voiceSaid, voiceSpeaker } from '../../src/audio/voice';
 import { Opening } from '../../src/ui/opening';
 
 const enter = { pressed: (code: string) => code === 'Enter' };
@@ -90,11 +90,12 @@ globalThis.fetch = async (url) => {
   return new Response(new Uint8Array(1));
 };
 
+let muted = false;
 preloadVoices();
 await setImmediate();
 Object.defineProperties(sound, {
   context: { get: () => ac }, speech: { get: () => ({}) },
-  muted: { get: () => false }, level: { get: () => 1 },
+  muted: { get: () => muted }, level: { get: () => 1 },
 });
 assert.equal(opening.hidesWords(false), false);
 followVoice(who, text, serial, next);
@@ -113,14 +114,28 @@ assert.equal(stopped, 1);
 assert.equal(voiceProgress(text), 1);
 assert.equal(opening.serial, serial);
 assert.equal(opening.waiting, true);
-opening.handle(enter, null, false);
+// Said (skipped here): the call moves on by itself, after a breath rather than at once.
+opening.moveOnSaid();
+assert.equal(opening.serial, serial);
+await new Promise((done) => setTimeout(done, 500));
+opening.moveOnSaid();
 assert.ok(opening.serial > serial);
 assert.deepEqual(opening.voice, next);
 followVoice(next.who, next.text, opening.serial);
 await setImmediate();
 assert.equal(started, 2);
 assert.deepEqual(fetched, ['call.mp3', 'next.mp3']);
+// A line still being said, and one with the sound off, wait (the second for ENTER).
+assert.equal(voiceSaid(next.text), false);
+const nextSerial = opening.serial;
+skipVoice();
+muted = true;
+await new Promise((done) => setTimeout(done, 1300));
+opening.update(20);
+opening.moveOnSaid();
+assert.equal(opening.serial, nextSerial);
+muted = false;
 stopVoice();
 assert.equal(opening.hidesWords(false), false);
 
-console.log('Razz voices, opening subtitles and skip, transcript coverage, and prefetch passed.');
+console.log('Razz voices, opening subtitles and skip, transcript coverage, prefetch, and lines moving on once said passed.');

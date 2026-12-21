@@ -26,7 +26,7 @@ let manifest: Manifest | null = null;
 let asked = false;
 const takes = new Map<string, Promise<AudioBuffer | null>>();
 /** The line on the channel: its manifest key, which saying of it this is (the story's serial: the same words said again are said anew), its words, when it came up (ms), and how its recording is getting on. */
-type Line = { key: string; id: string; text: string; since: number; state: 'waiting' | 'loading' | 'playing' | 'done' | 'failed' };
+type Line = { key: string; id: string; text: string; since: number; state: 'waiting' | 'loading' | 'playing' | 'done' | 'failed'; ended?: number };
 let line: Line | null = null;
 let now: { key: string; text: string; src: AudioBufferSourceNode; g: GainNode; meter: AnalyserNode; started: number; duration: number } | null = null;
 const wave = new Float32Array(512);
@@ -85,6 +85,7 @@ function play(buf: AudioBuffer, current: Line, ac: AudioContext, out: AudioNode)
     meter.disconnect();
     if (now?.src === src) {
       current.state = 'done';
+      current.ended = performance.now();
       now = null;
       music.underVoice(false);
     }
@@ -156,7 +157,21 @@ export function voiceProgress(text: string): number {
 export function skipVoice(): void {
   if (!line || !covered(line)) return;
   line.state = 'done';
+  line.ended = performance.now();
   stop();
+}
+
+/** The breath after a line said aloud, and a longer one before the call closes or Razz is asked something (s). */
+const BEAT = 0.45, LAST_BEAT = 1.2;
+
+/**
+ * Whether `text` has been said aloud (played through, or skipped) and the breath after it taken: the comm then
+ * moves on by itself, the voice keeping the pace. Never for a line that was not said aloud (no recording, or the
+ * sound off): those wait for ENTER, for reading.
+ */
+export function voiceSaid(text: string, last = false): boolean {
+  if (!line || line.text !== text || line.state !== 'done' || line.ended === undefined || !audible()) return false;
+  return performance.now() - line.ended >= (last ? LAST_BEAT : BEAT) * 1000;
 }
 
 /** Silence the comm at once and forget its line (leaving the game for the title: the frame's voice hook stops running). */

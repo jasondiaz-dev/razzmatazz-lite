@@ -26,7 +26,7 @@ import { Camera } from '../render/camera';
 import { makeInstance, type StackRenderer } from '../render/stack';
 import { hex, mix, shade } from '../render/color';
 import { sfx } from '../audio/sound';
-import { skipVoice, voiceCovers, voiceProgress, voiceSpeaker } from '../audio/voice';
+import { skipVoice, voiceCovers, voiceProgress, voiceSaid, voiceSpeaker } from '../audio/voice';
 import { ANSWER, CALL, GRUMBLE, THINK, type Item, type Option, type Say, type Who } from './openingLines';
 import { drawText, fillRect, textWidth } from './font';
 import { keys } from './prompts';
@@ -242,6 +242,18 @@ export class Opening {
       const length = this.cur.text.length;
       this.chars = Math.min(this.chars, Math.ceil(progress * length), length - (progress < 1 ? 1 : 0));
     }
+  }
+
+  /** Each frame, before the voice hook: a line said aloud in full moves on by itself after a breath (voiceSaid),
+   *  once its words are typed out if they are shown. */
+  moveOnSaid(subtitles?: boolean): void {
+    const cur = this.cur;
+    if (!cur || this.asking || this.phase === 'ship' || this.phase === 'done') return;
+    if (this.chars < cur.text.length && !this.hidesWords(subtitles)) return;
+    const next = this.queue[0];
+    if (!voiceSaid(cur.text, !next || 'ask' in next)) return;
+    this.said = '';
+    this.next();
   }
 
   /** Enter or a click: finish the line, the next line, or the rest of a timed moment. */

@@ -35,7 +35,7 @@ import { drawWarp } from './render/warp';
 import { SunFx } from './render/sun';
 import { sfx, sound } from './audio/sound';
 import { BPM, lookAhead, music, type Song } from './audio/music';
-import { followVoice, preloadVoices, skipVoice, stopVoice, voiceCovers, voiceNow, voiceProgress, voiceSpeaker } from './audio/voice';
+import { followVoice, preloadVoices, skipVoice, stopVoice, voiceCovers, voiceNow, voiceProgress, voiceSaid, voiceSpeaker } from './audio/voice';
 import { setWorldBeat } from './render/worldBeat';
 import { Intro } from './ui/intro';
 import { GameMenu, type MenuAction } from './ui/gameMenu';
@@ -1195,6 +1195,8 @@ async function boot(): Promise<void> {
       scene.update(dtRaw);
       let hideWords = false;
       if (opening) {
+        // (Before the hook, so a line that moves on is on the channel at once: its words never flash up.)
+        opening.moveOnSaid(prefs.subtitles);
         const { who, text } = opening.voice;
         // An empty speaker closes the channel here too, including when the opening is skipped.
         followVoice(who, text, opening.serial, opening.nextVoice);
@@ -1784,7 +1786,14 @@ async function boot(): Promise<void> {
     if (me.docked || !p.alive) missionFrom = world.time;
     sound.engine(flying ? p.throttle : -1, p.length);
     sound.ambience(me.boarding ? 'ship' : me.docked ? (menu.view === 'bar' ? 'bar' : 'port') : 'space');
-    // A main character's recorded line is spoken over the comm as it comes up (audio/voice.ts).
+    // A main character's recorded line is spoken over the comm as it comes up (audio/voice.ts). Said in full, it
+    // moves the call on by itself after a breath, once its words are typed out if they are shown; ENTER still moves
+    // it sooner. (A guest's comm follows the host's.)
+    if (!world.mirror && !paused && story.talking && !story.choosing && voiceSaid(story.text, !story.nextComm)
+      && (story.chars >= story.text.length || !commTextShown(prefs.subtitles, voiceCovers(voiceSpeaker(story.speaker, razzLook), story.text)))) {
+      story.chars = story.text.length;
+      world.storyNext(me);
+    }
     const who = voiceSpeaker(story.speaker, razzLook);
     const next = story.nextComm;
     followVoice(story.line >= 0 ? who : '', story.text, story.serial,
